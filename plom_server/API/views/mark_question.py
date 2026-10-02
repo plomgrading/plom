@@ -58,6 +58,10 @@ class MarkTaskNextAvailable(APIView):
         index and version.  ``min_paper_num`` and ``max_paper_num``
         restrict to a (possibly open-ended) range of paper numbers.
 
+        Query parameter ``require_tags`` is comma-separated list of
+        tags that task MUST have.  Only tasks matching ALL of them
+        will be considered.
+
         Query parameter ``tags`` states a *preferences* for tasks that
         match ANY of the included tags in a comma-separated list.
         Note its not a *requirement*: you can still receive tasks that
@@ -94,9 +98,15 @@ class MarkTaskNextAvailable(APIView):
 
         _tag: str | None = data.get("tags")
         if _tag:
-            tags = _tag.split(",")
+            prefer_tags = _tag.split(",")
         else:
-            tags = []
+            prefer_tags = []
+
+        _tag: str | None = data.get("require_tags")
+        if _tag:
+            require_tags = _tag.split(",")
+        else:
+            require_tags = []
 
         task = QuestionMarkingService.get_first_available_task(
             question_idx=question,
@@ -104,17 +114,19 @@ class MarkTaskNextAvailable(APIView):
             user=request.user,
             min_paper_num=min_paper_num,
             max_paper_num=max_paper_num,
-            tags=tags,
+            all_tags=require_tags,
+            any_tags=prefer_tags,
         )
 
-        if not task and tags:
-            # didn't find anything tagged, so try again without
+        if not task and prefer_tags:
+            # didn't find anything, so try again without prefer_tags
             task = QuestionMarkingService.get_first_available_task(
                 question_idx=question,
                 version=version,
                 user=request.user,
                 min_paper_num=min_paper_num,
                 max_paper_num=max_paper_num,
+                all_tags=require_tags,
             )
 
         if not task:

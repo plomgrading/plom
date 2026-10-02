@@ -59,7 +59,8 @@ class QuestionMarkingService:
         user: User | None = None,
         min_paper_num: int | None = None,
         max_paper_num: int | None = None,
-        tags: list[str] | None = None,
+        all_tags: list[str] = [],
+        any_tags: list[str] = [],
         exclude_tagged_for_others: bool = True,
     ) -> MarkingTask | None:
         """Return the first marking task with a 'todo' status, sorted by `marking_priority`.
@@ -79,8 +80,8 @@ class QuestionMarkingService:
                 tasks that are tagged for someone else.
             min_paper_num: optional minimum paper number of the task.
             max_paper_num: optional maximum paper number of the task.
-            tags: a task must match at least one of the strings in this
-                list.
+            all_tags: a task must match all of these strings.
+            any_tags: a task must match at least one of these strings.
             exclude_tagged_for_others: don't return papers that are
                 tagged for users other than the one in ``user``,
                 true by default.  Note if a username is explicitly
@@ -104,15 +105,18 @@ class QuestionMarkingService:
         if max_paper_num:
             available = available.filter(paper__paper_number__lte=max_paper_num)
 
-        if tags:
-            available = available.filter(markingtasktag__text__in=tags)
+        for tag in all_tags:
+            available = available.filter(markingtasktag__text=tag)
+
+        if any_tags:
+            available = available.filter(markingtasktag__text__in=any_tags)
 
         if exclude_tagged_for_others:
             users = User.objects.all()
             other_user_tags = [f"@{u}" for u in users if u != user]
             # anything explicitly in tags should not be filtered here
-            if tags:
-                other_user_tags = [x for x in other_user_tags if x not in tags]
+            other_user_tags = [x for x in other_user_tags if x not in any_tags]
+            other_user_tags = [x for x in other_user_tags if x not in all_tags]
             available = available.exclude(markingtasktag__text__in=other_user_tags)
 
         if not available.exists():
