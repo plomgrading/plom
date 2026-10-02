@@ -62,13 +62,16 @@ class MarkTaskNextAvailable(APIView):
         tags that task MUST have.  Only tasks matching ALL of them
         will be considered.
 
-        Query parameter ``tags`` states a *preferences* for tasks that
+        Query parameter ``prefer_tags`` (or the weakly-deprecated
+        alias ``tags``) states a *preferences* for tasks that
         match ANY of the included tags in a comma-separated list.
         Note its not a *requirement*: you can still receive tasks that
         do not match the tags.  E.g., if user "carla" asks for tasks
         tagged for ``@carla``, they can still get untagged tasks, or
-        tasks with other tags.  However, papers tagged for *other
-        users* will generally be EXCLUDED: "carla" will not get tasks
+        tasks with other tags.
+
+        Note papers tagged for *other users* will generally be
+        EXCLUDED: user "carla" will not get tasks
         tagged ``@darren`` (unless she was to specifically ask for
         them).  This exclusion behaviour is changeable at the service
         level (via `exclude_tagged_for_others`) but not currently
@@ -96,13 +99,15 @@ class MarkTaskNextAvailable(APIView):
         except ValueError as e:
             return _400(e)
 
-        _tag: str | None = data.get("tags")
+        prefer_tags = []
+        _tag: str | None = data.get("prefer_tags")
         if _tag:
-            prefer_tags = _tag.split(",")
-        else:
-            prefer_tags = []
+            prefer_tags.extend(_tag.split(","))
+        _tag = data.get("tags")
+        if _tag:
+            prefer_tags.extend(_tag.split(","))
 
-        _tag: str | None = data.get("require_tags")
+        _tag = data.get("require_tags")
         if _tag:
             require_tags = _tag.split(",")
         else:
