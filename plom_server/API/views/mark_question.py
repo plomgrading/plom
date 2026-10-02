@@ -71,14 +71,13 @@ class MarkTaskNextAvailable(APIView):
         exposed by this API).
 
         In addition to query parameters, which tasks are returned is
-        influenced by there "marking priority" which can be controlled
+        influenced by their "marking priority" which can be controlled
         elsewhere.
 
         Returns:
             200: An available task exists, returns the task code as a string.
             204: There are no available tasks.
             400: malformed options
-
         """
         data = request.query_params
 

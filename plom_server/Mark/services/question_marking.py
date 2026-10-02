@@ -82,7 +82,7 @@ class QuestionMarkingService:
             tags: a task must match at least one of the strings in this
                 list.
             exclude_tagged_for_others: don't return papers that are
-                tagged for users other than the one in ``self.user``,
+                tagged for users other than the one in ``user``,
                 true by default.  Note if a username is explicitly
                 listed in ``tags`` that takes precedence.
 
