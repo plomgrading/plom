@@ -30,76 +30,94 @@ class Paper(models.Model):
         return f"Paper (paper_number={self.paper_number})"
 
 
-class MobilePage(models.Model):
-    """Mobile pages represent pages in a paper that not tied to a physical page, are "unexpected" in some way, such as without QR codes.
+class PaperSegment(models.Model):
+    """A segment of a particular paper.
 
-    The "fixed" or "expected" pages typically have QR codes on a hardcopy.
-    But for example, any scrap work or extra pages might be attached to the paper.
-    Or the paper might have no particular "fixed" structure ("homework" mode).
-    This table represents these extra pages.
+    Each segment refers to a part of a paper which can be inspected
+    and versioned independently.
 
     paper: a link to a Paper object.
-    image: a link to an Image object.  Multiple pages could share a common Image.
     question_index: which question to associate this page to, indexed from 1.
-        Can also be a value of ``MobilePage.DNM_qidx`` for pages that are not
-        associated with a question.  These will
-        join the "DNM" pool of pages that are not generally marked.
-        ``MobilePage.DNM_qidx`` is probably -1 but you should not rely on this.
     version: if you know the version of this page, it can be set here.  It can
         be zero or None, although presumably only if question_index is also
         zero/None.
 
+    This will eventually be junction table between Paper and SpecQuestion,
+    but that's too big a change to do all at once.
+    """
+
+    QUESTION = "Q"
+    ID = "ID"
+    DNM = "DNM"
+    # SegmentTypeChoices = models.TextChoices("SegmentType", "QUESTION ID DNM")
+    SegmentTypeChoices = (
+        (QUESTION, "Q"),
+        (ID, "ID"),
+        (DNM, "DNM"),
+    )
+
+    paper = models.ForeignKey(Paper, null=False, on_delete=models.CASCADE)
+    # the next three fields should be replaced by FK to SpecQuestion
+    # (after it's generalised to SpecSegment).
+    version = models.PositiveIntegerField(null=False)
+    segment_type = models.CharField(
+        max_length=3, choices=SegmentTypeChoices, null=False, blank=False
+    )
+    # This must be NULL when type is not QUESTION
+    # TODO: where are some invariants that are not enforced yet
+    question_index = models.PositiveIntegerField(null=True, blank=True)
+
+
+class MobilePage(models.Model):
+    """Mobile pages represent pages not expected to be submitted, such as extra pages.
+
+    The "fixed" or "expected" pages typically have QR codes on a hardcopy.
+    But for example, scrap or extra work might be attached to the paper that
+    wasn't part of the original assessment.
+    Or the paper might have no particular "fixed" structure ("homework" mode).
+    This table represents these extra pages.
+
+    paper: a link to a PaperSegment object.
+    image: a link to an Image object.  Multiple pages could share a common Image.
+
     Its perfectly fine to create two MobilePages sharing a common Image to be
-    associated with different question indices.  Such a page would appear
-    in the work for both questions.  However, sharing an Image between the
-    DNM pool and a question is frowned upon and undefined: at best its
+    associated with different PaperSegments.  Such a page would appear
+    in the work for both questions.  However, sharing an Image between a
+    DNM segment and a question segment is frowned upon and undefined: at best its
     likely to confuse end-users.
 
     Note there is no particular ordering to mobile pages specified in
-    this table beyond that of ``question_index``.  Services using this
-    table might infer (in fact currently *do infer* and should infer)
-    an ordering from the IDs (the primary key ``.pk``). so you should
-    create entries in the "correct order", the one that reflects how
-    you would want them represented to users.  If its too late, e.g.,
-    you'd like to "insert" a new MobilePage *before* one you already
-    added, well too bad, there is currently no way to do that.
+    this table.  Services using this table might infer (in fact currently
+    *do infer* and should infer) an ordering from the IDs (the primary
+    key ``.pk``). so you should create entries in the "correct order",
+    the one that reflects how you would want them represented to users.
+    If its too late, e.g., you'd like to "insert" a new MobilePage *before*
+    one you already added, well too bad, there is currently no way to
+    do that.
     """
 
-    # symbolic constant to be used for question_index, instead of literal -1
-    DNM_qidx = -1
-
-    paper = models.ForeignKey(Paper, null=False, on_delete=models.CASCADE)
+    paper_segment = models.ManyToManyField(PaperSegment)
     image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
-    question_index = models.IntegerField(null=False, blank=False)
-    version = models.IntegerField(null=True, default=None)
+    # TODO: user modifiable order/index field?
 
 
 class FixedPage(models.Model):
     """Table to store information about the "fixed"/expected pages within a given paper.
 
-    Every "fixed" page has a definite page-number and version-number,
-    related to the assessment specification.
+    Every "fixed" page has a definite page-number related to the source
+    .pdf file(s).
 
-    If you're searching on FixedPage, you may want to search on the `page_type`
-    field to be more specific about what kind of one pages your looking for.
-
-    paper: the Paper to which this FixedPage belongs.
     image: a reference to an Image of the page, see notes below.
     page_number: the integer position of this page within the paper,
-        starting from one.
-        Note that (paper, page_number) is NOT unique: there could be two
-        or more FixedPages sharing a page_number.  This happens when
-        "shared pages" are being used.  Thus be careful not to assume
-        this commonly-thought-but-incorrect invariant.  In particular,
-        one should generally NOT call
-        ``.get(paper__paper_number=..., page_number=)``.
-    version: the integer version of this paper/page as determined by
-        the qvmap.
-    page_type: There are various sorts of pages.  QuestionPage can share
-        a physical page.  IDPage and DNMPage also point to a particular
-        FixedPage.  Currently DNMPages always have version 1.
-    question_index: which question to associate this page to, indexed from 1.
-        Must be NULL if this isn't a QuestionPage.
+        starting from one. This can be used as the canonical position
+        of the page as it's scans are uploaded to the server, but it
+        doesn't determine what the page refers to - the paper_segment
+        should be used for this.
+    paper_segment: the paper segment to which this fixed page belongs.
+        Note that this should be used to determine where the page
+        belongs in the paper.
+        This should always point to something (even if it's a default
+        DNM paper segment).
 
     Note that the image associated to a fixed page is allowed to be
     None.
@@ -116,23 +134,6 @@ class FixedPage(models.Model):
     is scanned and pushed.
     """
 
-    QUESTIONPAGE = "QP"
-    IDPAGE = "ID"
-    DNMPAGE = "DNM"
-    # PageTypeChoices = models.TextChoices("PageType", "QUESTIONPAGE IDPAGE DNMPAGE")
-    PageTypeChoices = (
-        (QUESTIONPAGE, "QuestionPage"),
-        (IDPAGE, "IDPage"),
-        (DNMPAGE, "DNMPage"),
-    )
-
-    paper = models.ForeignKey(Paper, null=False, on_delete=models.CASCADE)
+    paper_segment = models.ManyToManyField(PaperSegment)
     image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
     page_number = models.PositiveIntegerField(null=False)
-    version = models.PositiveIntegerField(null=False)
-    page_type = models.CharField(
-        max_length=3, choices=PageTypeChoices, null=False, blank=False
-    )
-    # This must be NULL when type is not QUESTIONPAGE
-    # TODO: where are some invariants that are not enforced yet
-    question_index = models.PositiveIntegerField(null=True, blank=True)
