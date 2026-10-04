@@ -176,6 +176,7 @@ INSTALLED_APPS = [
     "plom_server.Rectangles",
     "plom_server.QuestionTags",
     "plom_server.QuestionClustering",
+    "schema_graph",
 ]
 
 MIDDLEWARE = [
