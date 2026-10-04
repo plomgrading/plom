@@ -10,7 +10,8 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django_htmx.http import HttpResponseClientRedirect, HttpResponseClientRefresh
 
-from plom_server.Papers.services import SpecificationService, fixedpage_version_count
+from plom_server.Papers.services import SpecificationService, papersegment_version_count
+from plom_server.Papers.models import PaperSegment
 from plom_server.Base.base_group_views import (
     IdentifierOrManagerView,
     ManagerRequiredView,
@@ -85,8 +86,7 @@ class IDPredictionHXDeleteView(ManagerRequiredView):
 class IDPredictionLaunchHXPutView(ManagerRequiredView):
     def put(self, request: HttpRequest) -> HttpResponse:
         # make sure all required rectangles set
-        id_page_number = SpecificationService.get_id_page_number()
-        id_version_counts = fixedpage_version_count(id_page_number)
+        id_version_counts = papersegment_version_count(PaperSegment.ID)
         id_version_rectangles: dict[int, dict[str, float] | None] = {
             v: get_idbox_rectangle(v) for v in id_version_counts.keys()
         }
@@ -191,7 +191,7 @@ class GetIDBoxesRectangleView(ManagerRequiredView):
 class IDBoxParentView(ManagerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
         id_page_number = SpecificationService.get_id_page_number()
-        id_version_counts = fixedpage_version_count(id_page_number)
+        id_version_counts = papersegment_version_count(PaperSegment.ID)
         unused_id_versions = []
         the_idpages = []
         for v in SpecificationService.get_list_of_versions():

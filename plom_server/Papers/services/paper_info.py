@@ -9,17 +9,19 @@ import logging
 from django.db import transaction
 from django.db.models import Count
 
-from ..models import Paper, FixedPage
+from ..models import Paper, FixedPage, PaperSegment
 from .paper_creator import PaperCreatorService
 
 log = logging.getLogger(__name__)
 
 
-def fixedpage_version_count(page_number: int) -> dict[int, int]:
-    """Get the number of papers using each version of the given page number."""
+# TODO: haven't tested that this works properly
+# also not very useful outside of ID pages.
+def papersegment_version_count(segment_type: str) -> dict[int, int]:
+    """Get the number of papers using each version of the given paper segment type."""
     return {
         dat["version"]: dat["count"]
-        for dat in FixedPage.objects.filter(page_number=page_number)
+        for dat in PaperSegment.objects.filter(segment_type=segment_type)
         .values("version")
         .annotate(count=Count("version"))
     }
@@ -50,6 +52,7 @@ class PaperInfoService:
         """List which papers have been created in the database."""
         return list(Paper.objects.values_list("paper_number", flat=True))
 
+    # TODO: this is going to be really annoying - use segment_type question index for now.
     @staticmethod
     @transaction.atomic
     def get_version_from_paper_page(paper_number: int, page_number: int) -> int:
@@ -106,8 +109,8 @@ class PaperInfoService:
         try:
             # to find the version, find the first fixed question page of that paper/question
             # and extract the version from that. Note - use "filter" and not "get" here.
-            page = FixedPage.objects.filter(
-                page_type=FixedPage.QUESTIONPAGE,
+            segment = PaperSegment.objects.filter(
+                segment_type=PaperSegment.QUESTION,
                 paper=paper,
                 question_index=question_idx,
             )[0]
@@ -115,24 +118,24 @@ class PaperInfoService:
             # to raise the exception. blah.first() will return None if
             # no such object exists. Hence this will either fail with
             # a does-not-exist or index-out-of-range
-        except (FixedPage.DoesNotExist, IndexError):
+        except (PaperSegment.DoesNotExist, IndexError):
             raise ValueError(
                 f"Question {question_idx} of paper {paper_number}"
                 " does not exist in the database."
             )
-        return page.version
+        return segment.version
 
     @staticmethod
     def get_paper_numbers_containing_page(
         page_number: int,
         *,
         version: int | None = None,
-        scanned: bool = True,
         limit: int | None = None,
     ) -> list[int]:
         """Return a sorted list of paper numbers that contain a particular page number and optionally, version.
 
         Note: the paper numbers are ensured to be unique
+        TODO: move this into Scan app.
 
         Args:
             page_number: which page number.
@@ -140,19 +143,9 @@ class PaperInfoService:
         Keyword Args:
             version: which version, if omitted (or None) then return paper numbers
                 independent of version.
-            scanned: By default, we only return paper numbers based on FixedPage
-                objects that have actually been scanned.  If False, then return
-                more results (TODO: presumably from all rows of the paper database).
-                but be aware that these papers might be partially (or perhaps, TODO)
-                not all all scanned.
             limit: At most how many unique papers to be returns. If not provided, then return all papers
         """
-        if scanned:
-            query = FixedPage.objects.filter(
-                page_number=page_number, image__isnull=False
-            )
-        else:
-            query = FixedPage.objects.filter(page_number=page_number)
+        query = FixedPage.objects.filter(page_number=page_number, image__isnull=False)
         if version is not None:
             query = query.filter(version=version)
         # Note lazy evaluation: no query should be actually performed until now
@@ -181,22 +174,22 @@ class PaperInfoService:
 
         # huey also operates on the fixed pages table, so we want to fetch
         # everything in a single query to avoid inconsistent data.
-        fixedpage_queryset = (
-            FixedPage.objects.filter(
-                page_type__in=[FixedPage.QUESTIONPAGE, FixedPage.IDPAGE]
+        papersegment_queryset = (
+            PaperSegment.objects.filter(
+                segment_type__in=[PaperSegment.QUESTION, PaperSegment.ID]
             )
             .prefetch_related("paper")
             .order_by("paper__paper_number")
         )
 
-        for page in fixedpage_queryset:
-            pn = page.paper.paper_number
+        for segment in papersegment_queryset:
+            pn = segment.paper.paper_number
 
-            if page.page_type == FixedPage.QUESTIONPAGE:
-                pqvmapping.setdefault(pn, {})[page.question_index] = page.version
-            elif page.page_type == FixedPage.IDPAGE:
-                pqvmapping.setdefault(pn, {})["id"] = page.version
+            if segment.segment_type == PaperSegment.QUESTION:
+                pqvmapping.setdefault(pn, {})[segment.question_index] = segment.version
+            elif segment.segment_type == PaperSegment.ID:
+                pqvmapping.setdefault(pn, {})["id"] = segment.version
             else:
-                raise RuntimeError('page type "{page.page_type}" unhandled')
+                raise RuntimeError('segment type "{segment.segment_type}" unhandled')
 
         return pqvmapping

@@ -6,5 +6,5 @@
 """Services of the Plom Server Paper app."""
 
 from .paper_creator import PaperCreatorService
-from .paper_info import PaperInfoService, fixedpage_version_count
+from .paper_info import PaperInfoService, papersegment_version_count
 from .image_bundle import ImageBundleService
