@@ -21,7 +21,7 @@ from plom_server.Preparation.services.preparation_dependency_service import (
     assert_can_modify_qv_mapping_database,
 )
 from ..services import SpecificationService
-from ..models import Paper, FixedPage, PopulateEvacuateDBChore
+from ..models import Paper, PaperSegment, PopulateEvacuateDBChore
 
 log = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ def huey_evacuate_whole_db(
     PopulateEvacuateDBChore.transition_to_running(
         tracker_pk, task.id, msg="Deleting all papers from database..."
     )
-    all_papers = Paper.objects.all().prefetch_related("fixedpage_set")
+    all_papers = Paper.objects.all().prefetch_related("papersegment_set")
     N = all_papers.count()
     for idx, papernum in PaperCreatorService._evacuate_qvmapping():
         if idx % 16 == 0:
@@ -161,7 +161,7 @@ def huey_evacuate_then_populate_whole_db(
     PopulateEvacuateDBChore.transition_to_running(
         tracker_pk, task.id, msg="Deleting all papers from database..."
     )
-    all_papers = Paper.objects.all().prefetch_related("fixedpage_set")
+    all_papers = Paper.objects.all().prefetch_related("papersegment_set")
     num_papers_old = all_papers.count()
 
     for idx, papernum in PaperCreatorService._evacuate_qvmapping():
@@ -299,10 +299,12 @@ class PaperCreatorService:
             IntegrityError: that paper number already exists.
             KeyError: problem with qvmap input.
         """
+        # TODO: we don't need id or dnm page numbers anymore
         if id_page_number is None:
             id_page_number = SpecificationService.get_id_page_number()
         if dnm_page_numbers is None:
             dnm_page_numbers = SpecificationService.get_dnm_pages()
+        # TODO: we only need the question indexes now
         if question_page_numbers is None:
             question_page_numbers = SpecificationService.get_question_pages()
 
@@ -311,42 +313,39 @@ class PaperCreatorService:
         # we do this to improve race conditions
         paper_obj = Paper.objects.select_for_update().get(id=paper_obj.id)
 
-        fixed_pages = []
-        fixed_pages.append(
-            FixedPage(
-                page_type=FixedPage.IDPAGE,
+        paper_segments = []
+        # ID
+        paper_segments.append(
+            PaperSegment(
+                segment_type=PaperSegment.ID,
                 paper=paper_obj,
-                image=None,
-                page_number=id_page_number,
                 version=qv_row.get("id", 1),
+                question_index=None,
             )
         )
         # currently DNM pages are always taken from version 1
-        for pg in dnm_page_numbers:
-            fixed_pages.append(
-                FixedPage(
-                    page_type=FixedPage.DNMPAGE,
-                    paper=paper_obj,
-                    image=None,
-                    page_number=pg,
-                    version=1,
-                )
+        # TODO: multiple DNM segments, then allow user to differentiate
+        paper_segments.append(
+            PaperSegment(
+                segment_type=PaperSegment.DNM,
+                paper=paper_obj,
+                version=1,
+                question_index=None,
             )
-        for index, q_pages in question_page_numbers.items():
+        )
+        # 1 segment per question
+        for index, _ in question_page_numbers.items():
             q_idx = int(index)
             version = int(qv_row[q_idx])
-            for pg in q_pages:
-                fixed_pages.append(
-                    FixedPage(
-                        page_type=FixedPage.QUESTIONPAGE,
-                        paper=paper_obj,
-                        image=None,
-                        page_number=int(pg),
-                        question_index=q_idx,
-                        version=version,
-                    )
+            paper_segments.append(
+                PaperSegment(
+                    segment_type=PaperSegment.QUESTION,
+                    paper=paper_obj,
+                    version=version,
+                    question_index=q_idx,
                 )
-        FixedPage.objects.bulk_create(fixed_pages)
+            )
+        PaperSegment.objects.bulk_create(paper_segments)
 
     @staticmethod
     def _evacuate_qvmapping() -> Iterator[tuple[int, int]]:
@@ -360,20 +359,20 @@ class PaperCreatorService:
             As a tuple: the running count of the number of papers removed and the
             paper number of the most recently removed paper.
         """
-        all_papers = Paper.objects.all().prefetch_related("fixedpage_set")
+        all_papers = Paper.objects.all().prefetch_related("papersegment_set")
 
         for idx, paper_obj in enumerate(all_papers):
-            # TODO: is this even necessary? Model says fixedpage cascades from paper...
+            # TODO: is this even necessary? Model says papersegment cascades from paper...
             # Django/DB would probably handle this more efficiently
             with transaction.atomic():
-                paper_obj.fixedpage_set.all().delete()
+                paper_obj.papersegment_set.all().delete()
                 papernum = paper_obj.paper_number
                 paper_obj.delete()
             yield idx, papernum
         # TODO - decide if we should delete by table rather than by paper.
         # Table delete code follows below
         # with transaction.atomic():
-        #     FixedPage.objects.all().delete()
+        #     PaperSegment.objects.all().delete()
         #     Paper.objects.all().delete()
 
     @staticmethod
