@@ -377,6 +377,31 @@ def get_question_indices() -> list[int]:
         return []
 
 
+def get_page_contents() -> dict[int, list[int | str]]:
+    """Get a dict of what's on each page.
+
+    You can expect lists containing qidx, "ID", or "DNM";
+    the lists are keyed by page number.
+    """
+    idpages = [get_id_page_number()]
+    dnmpages = get_dnm_pages()
+    qpages = get_question_pages()
+
+    page_contents = {pagenum: [] for pagenum in get_list_of_pages()}
+
+    for idpagenum in idpages:
+        page_contents[idpagenum].append("ID")
+
+    for dnmpagenum in dnmpages:
+        page_contents[dnmpagenum].append("DNM")
+
+    for qidx, qpagenums in qpages.items():
+        for qpagenum in qpagenums:
+            page_contents[qpagenum].append(qidx)
+
+    return page_contents
+
+
 @transaction.atomic
 def get_n_pages() -> int:
     """Get the number of pages in the test.
