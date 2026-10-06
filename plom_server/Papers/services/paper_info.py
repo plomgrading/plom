@@ -10,6 +10,7 @@ from django.db import transaction
 from django.db.models import Count
 
 from ..models import Paper, FixedPage, PaperSegment
+from ..services import SpecificationService
 from .paper_creator import PaperCreatorService
 
 log = logging.getLogger(__name__)
@@ -52,18 +53,17 @@ class PaperInfoService:
         """List which papers have been created in the database."""
         return list(Paper.objects.values_list("paper_number", flat=True))
 
-    # TODO: this is going to be really annoying - use segment_type question index for now.
     @staticmethod
     @transaction.atomic
     def get_version_from_paper_page(paper_number: int, page_number: int) -> int:
         """Given a paper_number and page_number, return the version of that page.
 
         .. warning::
-            This is a bit poorly defined; if two questions share a page
-            their versions are allowed to differ.  Our tooling
-            does not create this situation but someone doing something
-            exotic creating their own PDF tests could: they will get a
-            return value of zero.
+            This is a bit poorly defined; pages no longer have versions
+            and two questions may share a page while having different
+            versions.  Our tooling does not create this situation but
+            someone doing something exotic creating their own PDF tests
+            could: they will get a return value of zero.
 
         Args:
             paper_number: which paper.
@@ -79,12 +79,29 @@ class PaperInfoService:
             paper = Paper.objects.get(paper_number=paper_number)
         except Paper.DoesNotExist:
             raise ValueError(f"Paper {paper_number} does not exist in the database.")
-        pages = FixedPage.objects.filter(paper=paper, page_number=page_number)
-        if not pages:
-            raise ValueError(
-                f"Page {page_number} of paper {paper_number} does not exist in the database."
+        paper_segments = PaperSegment.objects.filter(paper=paper)
+        supposed_page_contents = SpecificationService.get_page_contents()
+
+        try:
+            content_list = [content for content in supposed_page_contents[page_number]]
+        except KeyError:
+            raise ValueError(f"Page {page_number} isn't defined for this assessment.")
+
+        qidx_list = [c for c in content_list if c not in ["ID", "DNM"]]
+        relevant_paper_segments = paper_segments.filter(question_index__in=qidx_list)
+        # This generalisation may cause trouble if multiple ID or DNM segments
+        # permitted, but it's fine to assume only one for now.
+        if "ID" in content_list:
+            relevant_paper_segments |= paper_segments.filter(
+                segment_type=PaperSegment.ID
             )
-        vers = [pg.version for pg in pages]
+        if "DNM" in content_list:
+            relevant_paper_segments |= paper_segments.filter(
+                segment_type=PaperSegment.DNM
+            )
+
+        vers = [segment.version for segment in relevant_paper_segments]
+
         try:
             (ver,) = set(vers)
             return ver
