@@ -8,9 +8,8 @@
 # Copyright (C) 2025-2026 Aidan Murphy
 
 from django.contrib.auth.models import User
-from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
-from django.db.models import QuerySet, Count, Q, OuterRef, Exists
+from django.db.models import QuerySet, OuterRef, Exists
 
 from plom.common.exceptions import PlomPushCollisionException
 from plom.common.misc_utils import format_int_list_with_runs
@@ -24,9 +23,11 @@ from ..models import (
     FixedPage,
     MobilePage,
     Paper,
+    PaperSegment,
 )
-from .paper_info import PaperInfoService
 from . import SpecificationService
+
+from typing import Any
 
 
 class ImageBundleService:
@@ -137,7 +138,7 @@ class ImageBundleService:
         # fixed-pages and associated structures in O(1) - I hope
         new_mobile_pages = []
         new_discard_pages = []
-        updated_fixed_pages = []
+        new_fixed_pages = []
         # we need all the fixed pages that are touched by these new images
         # to get that we find all the papers that are touched and
         # then get **all** the fixed pages from those papers.
@@ -146,17 +147,37 @@ class ImageBundleService:
             for staged in bundle_images
             if staged.image_type == StagingImage.KNOWN
         )
-        # make look-up dict to more-easily get fixed pages from (papernum, pagenum)
-        # note that a given pn/page may have multiple fixed pages (e.g., when
-        # questions share pages).
-        fixedpage_by_pn_pg: dict[tuple[int, int], list[FixedPage]] = {}
-        for fp in (
-            FixedPage.objects.select_for_update()
-            .filter(paper__paper_number__in=paper_numbers)
-            .prefetch_related("paper")
+        # query over this space, rather than all paper segments
+        relevant_paper_segments = PaperSegment.objects.select_related("paper").filter(
+            paper__paper_number__in=paper_numbers
+        )
+
+        question_pages = SpecificationService.get_question_pages()
+
+        # build a dict with paper/page as the key (i.e., FixedPage),
+        # and the list of paper segments it should point to as the values
+        paper_segment_dict = {}
+        # questions
+        for segment in relevant_paper_segments.filter(
+            segment_type=PaperSegment.QUESTION
         ):
-            key = (fp.paper.paper_number, fp.page_number)
-            fixedpage_by_pn_pg.setdefault(key, []).append(fp)
+            qidx = segment.question_index
+            pages = question_pages[qidx]
+            for pagenum in pages:
+                key = (segment.paper.paper_number, pagenum)
+                paper_segment_dict.setdefault(key, []).append(segment)
+        # id
+        id_pages = [SpecificationService.get_id_page_number()]
+        for segment in relevant_paper_segments.filter(segment_type=PaperSegment.ID):
+            for pagenum in id_pages:
+                key = (segment.paper.paper_number, pagenum)
+                paper_segment_dict.setdefault(key, []).append(segment)
+        # dnm
+        dnm_pages = SpecificationService.get_dnm_pages()
+        for segment in relevant_paper_segments.filter(segment_type=PaperSegment.DNM):
+            for pagenum in dnm_pages:
+                key = (segment.paper.paper_number, pagenum)
+                paper_segment_dict.setdefault(key, []).append(segment)
 
         # MobilePage ordering is effected by the order they are created, so loop
         # these in bundle order, and hope the bulk_create code below will be
@@ -183,40 +204,42 @@ class ImageBundleService:
 
             if staged.image_type == StagingImage.KNOWN:
                 # This handles all types of FixedPages: Question, ID and DNM
-                fp_list = fixedpage_by_pn_pg[(staged.paper_number, staged.page_number)]
-                if len(fp_list) == 0:
-                    raise ObjectDoesNotExist(
-                        f"Paper {staged.paper_number}"
-                        f" page {staged.page_number} does not exist"
-                    )
-                for fp in fp_list:
-                    fp.image = image
-                    updated_fixed_pages.append(fp)
+                new_fixed_pages.append(
+                    {
+                        "paper_segments": paper_segment_dict[
+                            (staged.paper_number, staged.page_number)
+                        ],
+                        "image": image,
+                        "page_number": staged.page_number,
+                    }
+                )
 
             elif staged.image_type == StagingImage.EXTRA:
-                # need to make one mobile page for each question in the question-list
-                paper = Paper.objects.get(paper_number=staged.paper_number)
-                for q in staged.question_idx_list:
-                    # get the version from the paper/question info
-                    v = PaperInfoService.get_version_from_paper_question(
-                        staged.paper_number, q
+                paper_segments = list(
+                    relevant_paper_segments.filter(
+                        paper__paper_number=staged.paper_number
                     )
-                    # defer actual DB creation to bulk operation later
-                    new_mobile_pages.append(
-                        MobilePage(
-                            paper=paper, image=image, question_index=q, version=v
-                        )
-                    )
+                )
+                user_chosen_paper_segments = []
+                for seg in paper_segments:
+                    if seg.question_index in staged.question_idx_list:
+                        user_chosen_paper_segments.append(seg)
                 # otherwise, if question index list empty, make a non-marked MobilePage
                 if not staged.question_idx_list:
-                    new_mobile_pages.append(
-                        MobilePage(
-                            paper=paper,
-                            image=image,
-                            question_index=MobilePage.DNM_qidx,
-                            version=0,
-                        )
+                    user_chosen_paper_segments.extend(
+                        [
+                            seg
+                            for seg in paper_segments
+                            if seg.segment_type == PaperSegment.DNM
+                        ]
                     )
+
+                new_mobile_pages.append(
+                    {
+                        "paper_segments": user_chosen_paper_segments,
+                        "image": image,
+                    }
+                )
             elif staged.image_type == StagingImage.DISCARD:
                 new_discard_pages.append(
                     DiscardPage(image=image, discard_reason=staged.discard_reason)
@@ -225,9 +248,11 @@ class ImageBundleService:
                 raise ValueError(
                     f"Pushed images must be known, extra or discards - found {staged.image_type}"
                 )
-        MobilePage.objects.bulk_create(new_mobile_pages)
+        # many-to-many fields aren't handled efficiently by standard bulk create
+        # so use custom functions
+        cls.bulk_create_mobile_pages(new_mobile_pages)
         DiscardPage.objects.bulk_create(new_discard_pages)
-        FixedPage.objects.bulk_update(updated_fixed_pages, ["image"])
+        cls.bulk_create_fixed_pages(new_fixed_pages)
 
         from plom_server.Mark.services import MarkingTaskService
         from plom_server.Identify.services import IdentifyTaskService
@@ -236,11 +261,8 @@ class ImageBundleService:
         # bulk create the associated marking tasks in O(1)
         ready = cls._get_ready_questions_in_bundle(uploaded_bundle)
         MarkingTaskService.bulk_create_and_update_marking_tasks(ready)
-
         # bulk create the associated ID tasks in O(1).
-        papers = [
-            id_page.paper for id_page in cls._get_id_pages_in_bundle(uploaded_bundle)
-        ]
+        papers = list(cls._get_id_page_papers_in_bundle(uploaded_bundle))
         IdentifyTaskService.bulk_create_id_tasks(papers)
         # now create any prename-predictions
         IDReaderService.bulk_add_or_update_prename_ID_predictions(user_obj, papers)
@@ -381,9 +403,11 @@ class ImageBundleService:
 
         return colliding_staged_imgs
 
-    @staticmethod
+    @classmethod
     @transaction.atomic
-    def _get_ready_questions_in_bundle(bundle: Bundle) -> list[tuple[int, int, int]]:
+    def _get_ready_questions_in_bundle(
+        cls, bundle: Bundle
+    ) -> list[tuple[int, int, int]]:
         """Find ready questions across all papers affected by this bundle.
 
         A question is ready when either it has all of its
@@ -399,54 +423,34 @@ class ImageBundleService:
             A list containing tuples of paper_number, question_index, version,
             for each paper question pair that's 'ready'.
         """
-        question_pages = FixedPage.objects.filter(
-            image__bundle=bundle, page_type=FixedPage.QUESTIONPAGE
+        paper_segs = PaperSegment.objects.filter(
+            fixedpage__image__bundle=bundle
+        ).distinct()
+        ready_paper_segs = cls._get_ready_paper_question_pairs(
+            papersegment_queryset=paper_segs
         )
-        extras = MobilePage.objects.filter(image__bundle=bundle)
-        # Note ready/nonready is about *questions*, so any MobilePages attached to DNM don't
-        # count (including them will lead to bugs, Issue #3925); we filter them out.
-        extras = extras.exclude(question_index=MobilePage.DNM_qidx)
+        ready_pqv_list = []
+        for seg in ready_paper_segs:
+            ready_pqv_list.append(
+                (seg.paper.paper_number, seg.question_index, seg.version)
+            )
 
-        # version isn't necessary for the readiness check
-        # but it can be fetched here with little additional overhead
-        # remove duplicates by casting to a set
-        papers_questions_versions_updated_by_bundle = set(
-            list(
-                question_pages.values_list(
-                    "paper__paper_number", "question_index", "version"
-                )
-            )
-            + list(
-                extras.values_list("paper__paper_number", "question_index", "version")
-            )
-        )
-
-        # now check if pq pairs are markable
-        paper_question_pairs_dict = (
-            ImageBundleService.check_if_paper_question_pairs_ready(
-                [t[:2] for t in papers_questions_versions_updated_by_bundle]
-            )
-        )
-        pqv_updated_and_ready = [
-            t
-            for t in papers_questions_versions_updated_by_bundle
-            if paper_question_pairs_dict[t[:2]]
-        ]
-        return pqv_updated_and_ready
+        return ready_pqv_list
 
     @staticmethod
-    def _get_id_pages_in_bundle(bundle: Bundle) -> QuerySet[FixedPage]:
-        """Get all of the ID pages in an uploaded bundle, in order to initialize ID tasks.
+    def _get_id_page_papers_in_bundle(bundle: Bundle) -> QuerySet[Paper]:
+        """Get papers with ID pages in an uploaded bundle.
 
         Args:
-            bundle: a Bundle instance
+            bundle: a Bundle instance.
 
         Returns:
-            A query of only the ID pages in the input bundle
+            A queryset of the Papers with ID pages in the input bundle
         """
-        return FixedPage.objects.filter(
-            image__bundle=bundle, page_type=FixedPage.IDPAGE
-        ).prefetch_related("paper")
+        id_bundle_segments = PaperSegment.objects.filter(
+            fixedpage__image__bundle=bundle, segment_type=PaperSegment.ID
+        )
+        return Paper.objects.filter(pk__in=id_bundle_segments.values("paper_id"))
 
     @staticmethod
     def is_given_paper_ready_for_id_ing(paper_obj: Paper) -> bool:
@@ -458,15 +462,94 @@ class ImageBundleService:
         Returns:
             bool: true when paper is ready for id-ing (ie the ID page has an image)
         """
-        return FixedPage.objects.filter(
-            paper=paper_obj,
-            page_type=FixedPage.IDPAGE,
-            image__isnull=False,
-        ).exists()
+        required_pages = [SpecificationService.get_id_page_number()]
+        seg = PaperSegment.objects.get(paper=paper_obj)
+        for fp in seg.fixedpage_set.distinct():
+            try:
+                required_pages.remove(fp.page_number)
+            except ValueError:
+                pass
+        # if required_pages empty, it's ready for marking
+        return not required_pages
+
+    @staticmethod
+    def bulk_create_fixed_pages(fixed_page_dicts: list[dict[str, Any]]) -> None:
+        """Create and save a large number of fixed pages efficiently.
+
+        The many-to-many relationship with PaperSegment makes this tricky,
+        you will likely need to read the django docs before editing this.
+
+        Args:
+            fixed_page_dicts: a list of dicts for each desired FixedPage.
+                There should be a key for each field except PaperSegment,
+                which should instead be key "paper_segments" with mapped
+                to a list of existing PaperSegment db objects.
+        """
+        # https://stackoverflow.com/a/10116452
+        # Many-to-many is always a junction table; Django abstracts
+        # this away for the most part, but it can't do bulk create :(
+        # We must deal with the junction table (JunctionModel) ourselves
+
+        # first make the FixedPage rows without paper_segment
+        new_fixed_pages = [
+            FixedPage(image=d["image"], page_number=d["page_number"])
+            for d in fixed_page_dicts
+        ]
+        with transaction.atomic():
+            fixed_page_objects = FixedPage.objects.bulk_create(new_fixed_pages)
+
+            # now create the junction rows
+            JunctionModel = FixedPage.paper_segment.through
+            new_junction_rows = []
+            # TODO: there's probably a better way to do this
+            for fp_dict, fp_obj in zip(fixed_page_dicts, fixed_page_objects):
+                for seg in fp_dict["paper_segments"]:
+                    new_junction_rows.append(
+                        JunctionModel(papersegment_id=seg.id, fixedpage_id=fp_obj.id)
+                    )
+            JunctionModel.objects.bulk_create(new_junction_rows)
+        return
+
+    @staticmethod
+    def bulk_create_mobile_pages(mobile_page_dicts: list[dict[str, Any]]) -> None:
+        """Create and save a large number of mobile pages efficiently.
+
+        The many-to-many relationship with PaperSegment makes this tricky,
+        you will likely need to read the django docs before editing this.
+
+        Args:
+            mobile_page_dicts: a list of dicts for each desired MobilePage.
+                There should be a key for each field except PaperSegment,
+                which should instead be key "paper_segments" with mapped
+                to a list of existing PaperSegment db objects.
+        """
+        # https://stackoverflow.com/a/10116452
+        # Many-to-many is always a junction table; Django abstracts
+        # this away for the most part, but it can't do bulk create :(
+        # We must deal with the junction table (JunctionModel) ourselves
+
+        # first make the MobilePage rows without paper_segment
+        new_mobile_pages = [MobilePage(image=d["image"]) for d in mobile_page_dicts]
+        with transaction.atomic():
+            mobile_page_objects = MobilePage.objects.bulk_create(new_mobile_pages)
+
+            # now create the junction rows
+            JunctionModel = MobilePage.paper_segment.through
+            new_junction_rows = []
+            # TODO: there's probably a better way to do this
+            for mp_dict, mp_obj in zip(mobile_page_dicts, mobile_page_objects):
+                for seg in mp_dict["paper_segments"]:
+                    new_junction_rows.append(
+                        JunctionModel(papersegment_id=seg.id, mobilepage_id=mp_obj.id)
+                    )
+            JunctionModel.objects.bulk_create(new_junction_rows)
+        return
 
     @staticmethod
     @transaction.atomic
-    def _get_ready_paper_question_pairs() -> list[tuple[int, int]]:
+    def _get_ready_paper_question_pairs(
+        *, papersegment_queryset: QuerySet[PaperSegment] = PaperSegment.objects.all()
+    ) -> list[PaperSegment]:
         """Get all paper question pairs that are ready for marking.
 
         This function queries database images directly to determine
@@ -479,64 +562,53 @@ class ImageBundleService:
             number of mobile pages), or
           * have no fixed pages with images but some mobile pages
 
+        Keyword Args:
+            papersegment_queryset: a queryset to of PaperSegments to check, if
+                you don't care about _all_ papersegments. If unspecified, it
+                will check over all PaperSegments, but this may be unperformant.
+
         Returns:
             a list of tuples, each containing a paper number and question pair
             TODO: ideally this would return a lazy queryset, but that requires
             a common relation for mobile and question pages (#2871)
         """
-        # get all scanned pages (relevant to questions)
-        filled_qpages = FixedPage.objects.filter(
-            image__isnull=False, page_type=FixedPage.QUESTIONPAGE
-        )
-        mpages = MobilePage.objects.all()
-        # Note ready/nonready is about *questions*, so any MobilePages attached to DNM don't
-        # count (including them will lead to bugs, Issue #3925); we filter them out.
-        mpages = mpages.exclude(question_index=MobilePage.DNM_qidx)
-
-        # number of pages per question
-        test_page_dict = SpecificationService.get_question_pages()
-        qidx_spec_page_count = {
-            key: len(values) for key, values in test_page_dict.items()
-        }
-
-        # case 1 - all fixed pages have images
-        filled_qpages_counts = filled_qpages.values(
-            "paper__paper_number", "question_index"
-        ).annotate(page_count=Count("id"))
-        all_pages_filter = Q()
-        for qidx, spec_page_count in qidx_spec_page_count.items():
-            all_pages_filter |= Q(question_index=qidx, page_count__gte=spec_page_count)
-
-        ready_pairs_1 = (
-            filled_qpages_counts.filter(all_pages_filter)
-            .values_list("paper__paper_number", "question_index")
-            .distinct()
+        # Get all paper segments (relevant to questions)
+        # This could be a really heavy join if there are lots of papers,
+        # it's better to narrow down the range with the kwarg
+        question_paper_segments = (
+            papersegment_queryset.filter(segment_type=PaperSegment.QUESTION)
+            .select_related("paper")
+            .prefetch_related("fixedpage_set", "mobilepage_set")
         )
 
-        # case 2 - all fixed pages have no images, but there's mobile pages
+        qp_dict = SpecificationService.get_question_pages()
 
-        # we are emulating this query:
-        # SELECT mp.paper, mp.question_index
-        # FROM MobilePage mp LEFT OUTER JOIN QuestionPage_withimage qp
-        # ON mp.paper = qp.paper AND mp.question_index = qp.question_index
-        subquery = filled_qpages.filter(
-            paper=OuterRef("paper"),
-            question_index=OuterRef("question_index"),
-        )
-        mpages_filtered = mpages.annotate(nofixed=~Exists(subquery))
+        ready_paper_segs = []
+        for paper_segment in question_paper_segments:
 
-        ready_pairs_2 = (
-            mpages_filtered.filter(
-                nofixed=True, question_index__in=list(test_page_dict.keys())
-            )
-            .values_list("paper__paper_number", "question_index")
-            .distinct()
-        )
-        # By design, case 1 and case 2 pairs will never collide
-        ready = list(ready_pairs_1) + list(ready_pairs_2)
+            required_pages = qp_dict[paper_segment.question_index]
+            fp_in_segment = [
+                fp.page_number for fp in paper_segment.fixedpage_set.distinct()
+            ]
 
-        return ready
+            # if all required fixed pages in segment
+            if set(required_pages).issubset(fp_in_segment):
+                ready_paper_segs.append(paper_segment)
+                continue
 
+            # if some fixed pages, but not all, it's not ready
+            # TODO: check whole paper for fixedpages, not just this question segment
+            if fp_in_segment:
+                continue
+
+            # perhaps it's a homework page
+            if paper_segment.mobilepage_set.distinct():
+                ready_paper_segs.append(paper_segment)
+                continue
+
+        return ready_paper_segs
+
+    # TODO: merge this function with the above.
     @classmethod
     def check_if_paper_question_pairs_ready(
         cls, paper_qidx_pairs: list[tuple[int, int]]
