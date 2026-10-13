@@ -40,7 +40,7 @@
             {% else %}
                 Processing pages:
                 <div class="progress" role="progressbar">
-                    <div class="progress-bar progress-bar-striped bg-success"
+                    <div class="progress-bar progress-bar-striped {% if is_possibly_stuck %}bg-warning{% endif %}"
                          style="width: {{ percent_split }}%">{{ number_of_split_pages }}</div>
                 </div>
             {% endif %}
@@ -101,7 +101,7 @@
                     <li>
                         Reading qr-codes:
                         <div class="progress" role="progressbar">
-                            <div class="progress-bar progress-bar-striped bg-success"
+                            <div class="progress-bar progress-bar-striped {% if is_possibly_stuck %}bg-warning{% endif %}"
                                  style="width: {{ percent_read }}%">{{ number_of_read_pages }}</div>
                         </div>
                     </li>
