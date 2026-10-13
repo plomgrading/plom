@@ -2,7 +2,7 @@
 # Copyright (C) 2022 Edith Coates
 # Copyright (C) 2022 Brennen Chiu
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2025 Colin B. Macdonald
+# Copyright (C) 2025-2026 Colin B. Macdonald
 
 """Services of the Plom Server Scan app."""
 
@@ -21,3 +21,6 @@ from .util import (
 
 from .manage_scan import ManageScanService
 from .manage_discard import ManageDiscardService
+
+# maybe pure module doesn't need importing here
+# import chore_management as chore_management

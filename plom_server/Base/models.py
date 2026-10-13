@@ -440,3 +440,29 @@ def on_huey_parent_task_timeout(signal, task: huey.api.Task):
             msg += f" (prev: {task_obj.message})"
         task_obj.message = msg
         task_obj.save()
+
+
+@main_queue.signal(huey.signals.SIGNAL_REVOKED, huey.signals.SIGNAL_CANCELED)
+def on_huey_task_not_executed(signal, task: huey.api.Task):
+    """Action to take when a Huey task was not executed."""
+    log.warning(f"Huey task not executed: {task.id} {task.name} {signal}")
+
+    # Note: using filter except of a exception on DoesNotExist because I think
+    # the exception handling was rewinding some atomic transactions
+    if not HueyTaskTracker.objects.filter(huey_id=task.id).exists():
+        # tracker deleted under us, did not exist yet, or this huey task not being tracked
+        log.warning(
+            f" Task {task.id} {task.name} with args {task.args}"
+            " has no HueyTaskTracker (or maybe its not supposed to?)"
+        )
+        return
+
+    with transaction.atomic():
+        tracker = HueyTaskTracker.objects.get(huey_id=task.id)
+        # TODO: maybe we should track the CANCEL/REVOKE state separately?
+        tracker.status = HueyTaskTracker.ERROR
+        msg = "Huey task was revoked/cancelled before executing"
+        if tracker.message:
+            msg += f" (prev: {tracker.message})"
+        tracker.message = msg
+        tracker.save()
