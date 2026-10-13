@@ -461,7 +461,7 @@ def on_huey_task_not_executed(signal, task: huey.api.Task):
         tracker = HueyTaskTracker.objects.get(huey_id=task.id)
         # TODO: maybe we should track the CANCEL/REVOKE state separately?
         tracker.status = HueyTaskTracker.ERROR
-        msg = "Huey task was revoked/cancelled before executing"
+        msg = "Background chore was revoked/cancelled before executing"
         if tracker.message:
             msg += f" (prev: {tracker.message})"
         tracker.message = msg
