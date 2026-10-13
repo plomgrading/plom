@@ -8,11 +8,16 @@
 <td>
     <div class="bundle-thumb">
         {% if is_waiting_or_processing %}
-            <img src="{% static 'ball_triangle.svg' %}"
-                 hx-get="{% url 'scan_get_staged_bundle_fragment' bundle_id %}"
-                 hw-swap="innerHTML"
-                 hx-trigger="load delay:2s"
-                 hx-target="#bundle{{ slug }}" />
+            {% if is_possibly_stuck %}
+                <i class="bi bi-question-circle fs-1"></i>
+                <p class="fw-light small lh-1 mt-0">might be stuck?</p>
+            {% else %}
+                <img src="{% static 'ball_triangle.svg' %}"
+                     hx-get="{% url 'scan_get_staged_bundle_fragment' bundle_id %}"
+                     hw-swap="innerHTML"
+                     hx-trigger="load delay:2s"
+                     hx-target="#bundle{{ slug }}" />
+            {% endif %}
         {% elif is_error %}
             <p class="alert alert-danger p-1 mb-0">
                 Error <i class="bi bi-exclamation-diamond-fill text-warning"></i>
@@ -162,6 +167,12 @@
                             hx-post="{% url 'scan_get_staged_bundle_fragment' bundle_id %}"
                             hx-disabled-elt="this">Read QR</button>
                 {% endif %}
+            {% endif %}
+            {% if is_possibly_stuck %}
+                <button class="btn btn-outline-danger"
+                        hx-confirm="This chore started at XXX and has been running for YYY.  It might be stuck.  Would you like to try to force it into an error state?"
+                        hx-delete=""
+                        title="Cancel/revoke queued job">Force cancel</button>
             {% endif %}
             <a class="btn btn-secondary"
                target="_"
