@@ -27,64 +27,40 @@ class ManageDiscardService:
 
     @transaction.atomic
     def _discard_mobile_page(
-        self, user_obj: User, mpage_obj: MobilePage, *, cascade: bool = False
+        self, user_obj: User, mpage_obj: MobilePage
     ) -> None | DiscardPage:
-        """Delete a MobilePage object.
-
-        This function **must** do all three things (hence the transaction decorator):
-        (1) delete the MobilePage.
-        (2) check if the MobilePage was relevant to any MarkingTask objects.
-        If it was, out of date those MarkingTask objects.
-        (3) Check if the page image in the discarded MobilePage is still
-        referenced by other MobilePages. If not, create a DiscardPage referencing it.
+        """Delete a MobilePage object and replace it with a DiscardPage.
 
         Args:
             user_obj: The user to attribute this action to.
             mpage_obj: The mobile page object to discard.
 
-        Keyword Args:
-            cascade: Whether this function should find other MobilePage objects
-                referencing the same img, and also delete those.
-
         Returns:
             The DiscardPage object, if one was created, or None.
         """
-        page_img = mpage_obj.image
-        if cascade:
-            mobile_pages = page_img.mobilepage_set.all().select_related("paper")
-        else:
-            # turns the MobilePage into a queryset, but +1 query
-            mobile_pages = MobilePage.objects.filter(id=mpage_obj.id)
-        paper_qidx_dicts = [
-            {"paper_number": m.paper.paper_number, "question_index": m.question_index}
-            for m in mobile_pages
-        ]
-
-        # (1)
-        mobile_pages.delete()
-
-        # (2)
+        segments = mpage_obj.paper_segment.select_related("paper").all()
+        used_in = []
         mts = MarkingTaskService()
-        for pqdict in paper_qidx_dicts:
-            if pqdict["question_index"] == MobilePage.DNM_qidx:
-                continue
-            mts.set_paper_marking_task_outdated(
-                pqdict["paper_number"], pqdict["question_index"]
-            )
+        for seg in segments:
+            papernum = seg.paper.paper_number
+            if seg.segment_type == PaperSegment.DNM:
+                used_in.append(f"Paper {papernum} DNM")
+            elif seg.segment_type == PaperSegment.QUESTION:
+                mts.set_paper_marking_task_outdated(
+                    seg.paper.paper_number, seg.question_index
+                )
+                # MarkingTaskService.unMark(seg.paper, seg.question_index)
+                used_in.append(f"Paper {papernum} Q{seg.question_index}")
+            # TODO: ID segment
+            else:
+                raise RuntimeError(f"Unexpected segment type {seg.segment_type}")
 
-        # (3)
-        # short-circuit `or` saves a db query when `cascade` deletes all mobile pages
-        if cascade or page_img.mobilepage_set.count() < 1:
-            outdated_tasks = ", ".join(
-                [f"{d['paper_number']}-{d['question_index']}" for d in paper_qidx_dicts]
-            )
-            return DiscardPage.objects.create(
-                image=page_img,
-                discard_reason=(
-                    f"User {user_obj.username} discarded mobile attached "
-                    "to marking tasks (paper number, question index): " + outdated_tasks
-                ),
-            )
+        reason = (
+            f"Mobile page {mpage_obj.id} discarded by {user_obj.username}."
+            f" It was used in {', '.join(used_in)}."
+        )
+        DiscardPage.objects.create(image=mpage_obj.image, discard_reason=reason)
+        mpage_obj.delete()
 
         return None
 
@@ -222,14 +198,14 @@ class ManageDiscardService:
             papernum = seg.paper.paper_number
             # no action required
             if seg.segment_type == PaperSegment.DNM:
-                used_in.append("Paper {papernum} DNM")
+                used_in.append(f"Paper {papernum} DNM")
             elif seg.segment_type == PaperSegment.ID:
                 # IdTaskService.unID(seg.paper, seg.question_index)
-                used_in.append("Paper {papernum} ID")
+                used_in.append(f"Paper {papernum} ID")
                 pass
             elif seg.segment_type == PaperSegment.QUESTION:
                 # MarkingTaskService.unMark(seg.paper, seg.question_index)
-                used_in.append("Paper {papernum} Q{seg.question_index}")
+                used_in.append(f"Paper {papernum} Q{seg.question_index}")
             else:
                 raise RuntimeError(f"Unexpected segment type {seg.segment_type}")
 
@@ -286,7 +262,7 @@ class ManageDiscardService:
 
         Args:
             user_obj: the user to attribute this action to.
-            image_pk: the id of the image to discard and cascade.
+            image_pk: the id of the image to discard.
         """
         try:
             image_obj = Image.objects.get(pk=image_pk)
@@ -298,9 +274,8 @@ class ManageDiscardService:
                 user_obj, image_obj.fixedpage_set.first().pk, dry_run=False
             )
         elif image_obj.mobilepage_set.exists():
-            self._discard_mobile_page(
-                user_obj, image_obj.mobilepage_set.first(), cascade=True
-            )
+            for mp_obj in image_obj.mobilepage_set.all():
+                self._discard_mobile_page(user_obj, mp_obj)
         else:
             pass
 
