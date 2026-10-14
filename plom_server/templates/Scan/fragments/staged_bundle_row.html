@@ -169,7 +169,8 @@
                 {% endif %}
             {% endif %}
             {% if is_possibly_stuck %}
-                <button class="btn btn-outline-danger"
+                <button type="button"
+                        class="btn btn-outline-danger"
                         hx-confirm="This chore started at XXX and has been running for YYY.  It might be stuck.  Would you like to try to force it into an error state?"
                         hx-delete=""
                         title="Cancel/revoke queued job">Force cancel</button>
