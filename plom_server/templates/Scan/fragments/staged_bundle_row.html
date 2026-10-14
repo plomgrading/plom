@@ -175,6 +175,15 @@
                         hx-delete=""
                         title="Cancel/revoke queued job">Force cancel</button>
             {% endif %}
+            {% if is_waiting_or_processing %}
+                {# TODO: mock-up button not wired up to anything: could still remove it #}
+                {# TODO: check what happens with QR reading: does this state include that or not? #}
+                <button type="button"
+                        class="btn btn-outline-danger"
+                        title="Cancel/revoke queued job">
+                    <i class="bi bi-slash-circle"></i>
+                </button>
+            {% endif %}
             <a class="btn btn-secondary"
                target="_"
                href="{% url 'scan_get_bundle' bundle_id %}"
