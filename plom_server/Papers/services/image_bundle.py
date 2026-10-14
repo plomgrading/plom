@@ -139,7 +139,7 @@ class ImageBundleService:
         new_mobile_pages = []
         new_discard_pages = []
         new_fixed_pages = []
-        # we need all the fixed pages that are touched by these new images
+        # we need all the fixed pages will be touched by these new images
         # to get that we find all the papers that are touched and
         # then get **all** the fixed pages from those papers.
         paper_numbers = set(
@@ -148,9 +148,9 @@ class ImageBundleService:
             if staged.image_type == StagingImage.KNOWN
         )
         # query over this space, rather than all paper segments
-        relevant_paper_segments = PaperSegment.objects.select_related("paper").filter(
-            paper__paper_number__in=paper_numbers
-        )
+        fixed_relevant_paper_segments = PaperSegment.objects.select_related(
+            "paper"
+        ).filter(paper__paper_number__in=paper_numbers)
 
         question_pages = SpecificationService.get_question_pages()
 
@@ -158,7 +158,7 @@ class ImageBundleService:
         # and the list of paper segments it should point to as the values
         paper_segment_dict = {}
         # questions
-        for segment in relevant_paper_segments.filter(
+        for segment in fixed_relevant_paper_segments.filter(
             segment_type=PaperSegment.QUESTION
         ):
             qidx = segment.question_index
@@ -168,16 +168,31 @@ class ImageBundleService:
                 paper_segment_dict.setdefault(key, []).append(segment)
         # id
         id_pages = [SpecificationService.get_id_page_number()]
-        for segment in relevant_paper_segments.filter(segment_type=PaperSegment.ID):
+        for segment in fixed_relevant_paper_segments.filter(
+            segment_type=PaperSegment.ID
+        ):
             for pagenum in id_pages:
                 key = (segment.paper.paper_number, pagenum)
                 paper_segment_dict.setdefault(key, []).append(segment)
         # dnm
         dnm_pages = SpecificationService.get_dnm_pages()
-        for segment in relevant_paper_segments.filter(segment_type=PaperSegment.DNM):
+        for segment in fixed_relevant_paper_segments.filter(
+            segment_type=PaperSegment.DNM
+        ):
             for pagenum in dnm_pages:
                 key = (segment.paper.paper_number, pagenum)
                 paper_segment_dict.setdefault(key, []).append(segment)
+
+        # now fetch the paper numbers relevant to mobile pages
+        mobile_paper_numbers = set(
+            staged.paper_number
+            for staged in bundle_images
+            if staged.image_type == StagingImage.EXTRA
+        )
+        # query over this space, rather than all paper segments
+        mobile_relevant_paper_segments = PaperSegment.objects.select_related(
+            "paper"
+        ).filter(paper__paper_number__in=mobile_paper_numbers)
 
         # MobilePage ordering is effected by the order they are created, so loop
         # these in bundle order, and hope the bulk_create code below will be
@@ -216,7 +231,7 @@ class ImageBundleService:
 
             elif staged.image_type == StagingImage.EXTRA:
                 paper_segments = list(
-                    relevant_paper_segments.filter(
+                    mobile_relevant_paper_segments.filter(
                         paper__paper_number=staged.paper_number
                     )
                 )
