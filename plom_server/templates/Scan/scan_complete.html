@@ -43,12 +43,12 @@
                                                             hx-target="#imageHere"
                                                             hx-replace="innerHTML">{{ fp.page_number }}</button>
                                                 {% endfor %}
-                                                {% for mp in pages.mobile|dictsort:"question_idx" %}
+                                                {% for mp in pages.mobile %}
                                                     <button type="button"
                                                             class="btn btn-outline-info"
                                                             hx-get="{% url 'pushed_img_wrap' 'mobile' mp.page_pk %}"
                                                             hx-target="#imageHere"
-                                                            hx-replace="innerHTML">{{ mp.page_label }}</button>
+                                                            hx-replace="innerHTML">{{ mp.page_label_list }}</button>
                                                 {% endfor %}
                                             </td>
                                         </tr>

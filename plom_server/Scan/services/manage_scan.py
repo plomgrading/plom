@@ -201,45 +201,38 @@ class ManageScanService:
         complete: dict[int, Any] = {}  # more precise typing in defn
         for paper in complete_papers_queryset:
             fixed_by_pk = {}
-            mobile_entries = []
+            mobile_by_pk = {}
             for seg in paper.papersegment_set.all():
                 for fp in seg.fixedpage_set.all():
                     # a fixed page can be linked to several segments, dedupe here
-                    if fp.image_id is not None:
-                        fixed_by_pk[fp.pk] = fp
+                    fixed_by_pk.setdefault(fp, []).append(seg)
                 for mp in seg.mobilepage_set.all():
-                    # one entry per (mobile page, segment) pair, so each question
-                    # the page belongs to gets its own question_idx/page_label
-                    mobile_entries.append(
-                        (
-                            mp.pk,
-                            {
-                                "question_idx": seg.question_index,
-                                "img_pk": mp.image_id,
-                                "page_pk": mp.pk,
-                                "page_label": (
-                                    "dnm"
-                                    if seg.segment_type == PaperSegment.DNM
-                                    else f"qi.{seg.question_index}"
-                                ),
-                            },
-                        )
-                    )
+                    mobile_by_pk.setdefault(mp, []).append(seg)
 
             complete[paper.paper_number] = {
                 "fixed": [
                     {
                         "page_number": fp.page_number,
-                        "img_pk": fp.image_id,
+                        "img_pk": fp.image.id,
                         "page_pk": fp.pk,
                     }
-                    for fp in sorted(
-                        fixed_by_pk.values(), key=lambda fp: fp.page_number
-                    )
+                    for fp in sorted(fixed_by_pk.keys(), key=lambda fp: fp.page_number)
                 ],
                 # mobile pages have no defined order, so sort by pk (per model docs)
                 "mobile": [
-                    entry for _, entry in sorted(mobile_entries, key=lambda t: t[0])
+                    {
+                        "question_idx_list": [
+                            seg.question_index for seg in segment_list
+                        ],
+                        "img_pk": mp.image.id,
+                        "page_pk": mp.pk,
+                        "page_label_list": [
+                            f"qi.{seg.question_index}" for seg in segment_list
+                        ],
+                    }
+                    for mp, segment_list in sorted(
+                        mobile_by_pk.items(), key=lambda t: t[0].id
+                    )
                 ],
             }
         return complete
@@ -278,41 +271,59 @@ class ManageScanService:
         incomplete: dict[int, Any] = {}  # more precise typing in defn
         for paper in incomplete_papers_queryset:
             fixed_by_pk = {}
-            mobile_entries = []
+            mobile_by_pk = {}
             # .all() on prefetched relations uses the cache: no extra queries here
             for seg in paper.papersegment_set.all():
                 for fp in seg.fixedpage_set.all():
-                    # a fixed page may be linked to several segments: dedupe by pk,
-                    # keeping the first segment we see (used for "kind" below)
-                    if fp.pk not in fixed_by_pk:
-                        fixed_by_pk[fp.pk] = (fp, seg)
+                    # a fixed page may be linked to several segments,
+                    # we can't use "distinct()" without more queries
+                    # so dedupe with a dict here:
+                    fixed_by_pk.setdefault(fp, []).append(seg)
                 for mp in seg.mobilepage_set.all():
-                    # one entry per (mobile page, segment) pair
-                    mobile_entries.append(
-                        (
-                            mp.pk,
-                            {
-                                "question_idx": seg.question_index,
-                                "img_pk": mp.image_id,
-                                "page_pk": mp.pk,
-                                "page_label": (
-                                    "dnm"
-                                    if seg.segment_type == PaperSegment.DNM
-                                    else f"qi.{seg.question_index}"
-                                ),
-                            },
+                    # a mobile page may be linked to several segments,
+                    # we can't use "distinct()" without more queries
+                    # so dedupe with a dict here:
+                    mobile_by_pk.setdefault(mp, []).append(seg)
+
+            mobile_entries = []
+            for mp, segment_list in mobile_by_pk.items():
+                label_list = []
+                for seg in segment_list:
+                    if seg.segment_type == PaperSegment.DNM:
+                        label_list.append("dnm")
+                    elif seg.segment_type == PaperSegment.QUESTION:
+                        label_list.append(f"qi.{seg.question_index}")
+                    else:
+                        raise ValueError(
+                            "Mobile Page assigned to segment of unknown type: {seg.segment_type}"
                         )
+                mobile_entries.append(
+                    (
+                        mp.pk,
+                        {
+                            "question_idx_list": [
+                                seg.question_index for seg in segment_list
+                            ],
+                            "img_pk": mp.image.id,
+                            "page_pk": mp.pk,
+                            "page_label_list": label_list,
+                        },
                     )
+                )
+            mobile = [d for pk, d in sorted(mobile_entries, key=lambda t: t[0])]
 
             fixed = []
-            for fp, seg in sorted(fixed_by_pk.values(), key=lambda t: t[0].page_number):
-                if fp.image_id is not None:
+            for fp, segment_list in sorted(
+                fixed_by_pk.items(), key=lambda t: t[0].page_number
+            ):
+                # fp will always be there, how to find missing pages?
+                if True:
                     fixed.append(
                         {
                             "status": "present",
                             "page_number": fp.page_number,
                             "page_pk": fp.pk,
-                            "img_pk": fp.image_id,
+                            "img_pk": fp.image.id,
                         }
                     )
                 else:
@@ -332,9 +343,7 @@ class ManageScanService:
             incomplete[paper.paper_number] = {
                 "fixed": fixed,
                 # mobile pages have no defined order, so sort by pk (stable)
-                "mobile": [
-                    entry for _, entry in sorted(mobile_entries, key=lambda t: t[0])
-                ],
+                "mobile": mobile,
             }
         return incomplete
 
