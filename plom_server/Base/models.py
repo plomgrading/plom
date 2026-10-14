@@ -435,7 +435,7 @@ def on_huey_parent_task_timeout(signal, task: huey.api.Task):
     with transaction.atomic():
         task_obj = HueyTaskTracker.objects.get(huey_id=task.id)
         task_obj.status = HueyTaskTracker.ERROR
-        msg = "Huey task timed out."
+        msg = "Background chore timed out,"
         if task_obj.message:
             msg += f" (prev: {task_obj.message})"
         task_obj.message = msg
@@ -461,7 +461,7 @@ def on_huey_task_not_executed(signal, task: huey.api.Task):
         tracker = HueyTaskTracker.objects.get(huey_id=task.id)
         # TODO: maybe we should track the CANCEL/REVOKE state separately?
         tracker.status = HueyTaskTracker.ERROR
-        msg = "Background chore was revoked/cancelled before executing"
+        msg = "Background chore was revoked/cancelled before executing."
         if tracker.message:
             msg += f" (prev: {tracker.message})"
         tracker.message = msg
