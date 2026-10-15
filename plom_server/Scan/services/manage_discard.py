@@ -46,9 +46,7 @@ class ManageDiscardService:
             if seg.segment_type == PaperSegment.DNM:
                 used_in.append(f"Paper {papernum} DNM")
             elif seg.segment_type == PaperSegment.QUESTION:
-                mts.set_paper_marking_task_outdated(
-                    seg.paper.paper_number, seg.question_index
-                )
+                mts.set_paper_marking_task_outdated(papernum, seg.question_index)
                 # MarkingTaskService.unMark(seg.paper, seg.question_index)
                 used_in.append(f"Paper {papernum} Q{seg.question_index}")
             # TODO: ID segment
@@ -194,17 +192,19 @@ class ManageDiscardService:
 
         segments = fp_obj.paper_segment.select_related("paper").all()
         used_in = []
+        its = IdentifyTaskService()
+        mts = MarkingTaskService()
         for seg in segments:
             papernum = seg.paper.paper_number
             # no action required
             if seg.segment_type == PaperSegment.DNM:
                 used_in.append(f"Paper {papernum} DNM")
             elif seg.segment_type == PaperSegment.ID:
-                # IdTaskService.unID(seg.paper, seg.question_index)
+                its.set_paper_idtask_outdated(papernum)
                 used_in.append(f"Paper {papernum} ID")
                 pass
             elif seg.segment_type == PaperSegment.QUESTION:
-                # MarkingTaskService.unMark(seg.paper, seg.question_index)
+                mts.set_paper_marking_task_outdated(papernum, seg.question_index)
                 used_in.append(f"Paper {papernum} Q{seg.question_index}")
             else:
                 raise RuntimeError(f"Unexpected segment type {seg.segment_type}")
