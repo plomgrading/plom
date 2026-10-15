@@ -16,6 +16,7 @@ from plom_server.Papers.models import (
     DiscardPage,
     Image,
 )
+from plom_server.Papers.services import SpecificationService
 from plom_server.Identify.services import IdentifyTaskService
 from plom_server.Mark.services import MarkingTaskService
 
@@ -332,36 +333,31 @@ class ManageDiscardService:
             raise ValueError(f"Cannot find a paper with number = {paper_number}") from e
 
         with transaction.atomic():
-            fixed_pages = FixedPage.objects.filter(
-                paper=paper_obj, page_number=page_number
+            fp_obj = FixedPage.objects.create(
+                image=discard_obj.image,
+                page_number=page_number,
             )
-            if not fixed_pages:
-                raise ValueError(
-                    f"Paper {paper_number} does not have fixed pages with page number {page_number}"
-                )
-            for fpage_obj in fixed_pages:
-                if fpage_obj.image:
-                    # TODO: annoying corner case if 1 hasn't but 2 has?
-                    raise ValueError(
-                        f"Fixed page {page_number} of paper {paper_number} already has an image."
-                    )
-                # assign the image to the fixed page
-                fpage_obj.image = discard_obj.image
-                fpage_obj.save()
-                if fpage_obj.page_type == FixedPage.DNMPAGE:
-                    pass
-                elif fpage_obj.page_type == FixedPage.IDPAGE:
-                    IdentifyTaskService().set_paper_idtask_outdated(paper_number)
-                elif fpage_obj.page_type == FixedPage.QUESTIONPAGE:
-                    MarkingTaskService().set_paper_marking_task_outdated(
-                        paper_number, fpage_obj.question_index
-                    )
+            paper_segment_list = list(PaperSegment.objects.filter(paper=paper_obj))
+            page_contents = SpecificationService.get_page_contents()[int(page_number)]
+            relevant_paper_segments = []
+            # TODO: inefficient, iterate over page contents instead
+            for seg in paper_segment_list:
+                if seg.segment_type == PaperSegment.DNM:
+                    if "DNM" in page_contents:
+                        relevant_paper_segments.append(seg)
+                elif seg.segment_type == PaperSegment.ID:
+                    if "ID" in page_contents:
+                        relevant_paper_segments.append(seg)
+                elif seg.segment_type == PaperSegment.QUESTION:
+                    if seg.question_index in page_contents:
+                        relevant_paper_segments.append(seg)
                 else:
-                    raise RuntimeError(
-                        "Tertium non datur: all FixedPage must be DNM, ID, or QuestionPage"
-                        f" pk = {fpage_obj.pk} in paper {paper_number} page {page_number}."
-                    )
-            # finally (and still inside the atomic) delete the discard page
+                    raise ValueError(f"Unknown segment type: {seg.segment_type}")
+
+            # this makes one db query per iteration, not efficient for bulk creation.
+            for seg in relevant_paper_segments:
+                fp_obj.paper_segment.add(seg)
+
             discard_obj.delete()
 
     @transaction.atomic
@@ -371,7 +367,7 @@ class ManageDiscardService:
         paper_number: int,
         assign_to_question_indices: list[int],
     ) -> None:
-        """Low-level routine to assign a discard image by attaching it to one or more questions in an ad hoc way.
+        """Low-level routine to assign a discard image by attaching it to one or more questions.
 
         Generally, this will be a page without QR codes such as a self-scanned
         "homework" page or an "oops that wasn't scrap" or a sheet of plain paper.
@@ -382,6 +378,7 @@ class ManageDiscardService:
             paper_number: which paper to assign it o.
             assign_to_question_indices: which questions, by a list of
                 one-based indices, should we assign this discarded page to.
+                Any empty list indicates the page should be DNM.
         """
         try:
             discard_obj = DiscardPage.objects.get(pk=discard_pk)
@@ -393,39 +390,31 @@ class ManageDiscardService:
         except ObjectDoesNotExist as e:
             raise ValueError(f"Cannot find a paper with number = {paper_number}") from e
 
-        for qi in assign_to_question_indices:
-            # TODO: what if there are no question pages?  Maybe this should query the version map instead?
-            # get the version from an associated question-page
-            # (first() is used instead of get() b/c multiple QuestionPages can share a physical
-            # page; in Plom's tooling they would have a common version, although that restriction
-            # should be relaxed in the future, hence the TODO above about using qvmap here.)
-            version = (
-                FixedPage.objects.filter(
-                    paper=paper_obj, question_index=qi, page_type=FixedPage.QUESTIONPAGE
-                )
-                .first()
-                .version
-            )
-            MobilePage.objects.create(
-                paper=paper_obj,
-                question_index=qi,
+        with transaction.atomic():
+            mp_obj = MobilePage.objects.create(
                 image=discard_obj.image,
-                version=version,
             )
-        # otherwise, if question index list empty, make a non-marked MobilePage
-        if not assign_to_question_indices:
-            MobilePage.objects.create(
-                paper=paper_obj,
-                image=discard_obj.image,
-                question_index=MobilePage.DNM_qidx,
-                version=0,
-            )
+            paper_segment_list = list(PaperSegment.objects.filter(paper=paper_obj))
+            relevant_paper_segments = []
+            # TODO: iterate over question_indices instead
+            for seg in paper_segment_list:
+                if seg.segment_type == PaperSegment.DNM:
+                    if assign_to_question_indices == []:
+                        relevant_paper_segments.append(seg)
+                elif seg.segment_type == PaperSegment.ID:
+                    if "ID" in assign_to_question_indices:
+                        relevant_paper_segments.append(seg)
+                elif seg.segment_type == PaperSegment.QUESTION:
+                    if seg.question_index in assign_to_question_indices:
+                        relevant_paper_segments.append(seg)
+                else:
+                    raise ValueError(f"Unknown segment type: {seg.segment_type}")
 
-        # delete the discard page
-        discard_obj.delete()
-        # reset the associated marking tasks
-        for qi in assign_to_question_indices:
-            MarkingTaskService().set_paper_marking_task_outdated(paper_number, qi)
+            # this makes one db query per iteration, not efficient for bulk creation.
+            for seg in relevant_paper_segments:
+                mp_obj.paper_segment.add(seg)
+
+            discard_obj.delete()
 
     @classmethod
     def assign_discard_page_to_fixed_page(
