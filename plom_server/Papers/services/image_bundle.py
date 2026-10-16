@@ -478,7 +478,7 @@ class ImageBundleService:
             bool: true when paper is ready for id-ing (ie the ID page has an image)
         """
         required_pages = [SpecificationService.get_id_page_number()]
-        seg = PaperSegment.objects.get(paper=paper_obj)
+        seg = PaperSegment.objects.get(paper=paper_obj, segment_type=PaperSegment.ID)
         for fp in seg.fixedpage_set.distinct():
             try:
                 required_pages.remove(fp.page_number)
