@@ -647,7 +647,10 @@ class ImageBundleService:
             ValueError: asking about invalid question indices.
         """
         valid_question_indices = SpecificationService.get_question_indices()
-        ready_pairs = cls._get_ready_paper_question_pairs()
+        ready_pairs = [
+            (seg.paper.paper_number, seg.question_index)
+            for seg in cls._get_ready_paper_question_pairs()
+        ]
         pq_pair_ready = {}
         for pair in paper_qidx_pairs:
             if pair[1] not in valid_question_indices:
