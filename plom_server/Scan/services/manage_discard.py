@@ -41,6 +41,12 @@ class ManageDiscardService:
         """
         segments = mpage_obj.paper_segment.select_related("paper").all()
         used_in = []
+
+        image = mpage_obj.image
+        mpage_id = mpage_obj.id
+        # we must delete this before we update the marking tasks
+        mpage_obj.delete()
+
         mts = MarkingTaskService()
         for seg in segments:
             papernum = seg.paper.paper_number
@@ -48,18 +54,16 @@ class ManageDiscardService:
                 used_in.append(f"Paper {papernum} DNM")
             elif seg.segment_type == PaperSegment.QUESTION:
                 mts.set_paper_marking_task_outdated(papernum, seg.question_index)
-                # MarkingTaskService.unMark(seg.paper, seg.question_index)
                 used_in.append(f"Paper {papernum} Q{seg.question_index}")
             # TODO: ID segment
             else:
                 raise RuntimeError(f"Unexpected segment type {seg.segment_type}")
 
         reason = (
-            f"Mobile page {mpage_obj.id} discarded by {user_obj.username}."
+            f"Mobile page {mpage_id} discarded by {user_obj.username}."
             f" It was used in {', '.join(used_in)}."
         )
-        DiscardPage.objects.create(image=mpage_obj.image, discard_reason=reason)
-        mpage_obj.delete()
+        DiscardPage.objects.create(image=image, discard_reason=reason)
 
         return None
 
@@ -193,6 +197,12 @@ class ManageDiscardService:
 
         segments = fp_obj.paper_segment.select_related("paper").all()
         used_in = []
+
+        image = fp_obj.image
+        fp_id = fp_obj.id
+        # we must delete this before we update the marking tasks
+        fp_obj.delete()
+
         its = IdentifyTaskService()
         mts = MarkingTaskService()
         for seg in segments:
@@ -211,11 +221,10 @@ class ManageDiscardService:
                 raise RuntimeError(f"Unexpected segment type {seg.segment_type}")
 
         reason = (
-            f"Fixed page {fp_obj.id} discarded by {user_obj.username}."
+            f"Fixed page {fp_id} discarded by {user_obj.username}."
             f" It was used in {', '.join(used_in)}."
         )
-        DiscardPage.objects.create(image=fp_obj.image, discard_reason="Fixed Page {}")
-        fp_obj.delete()
+        DiscardPage.objects.create(image=image, discard_reason=reason)
 
         return reason
 
@@ -354,9 +363,18 @@ class ManageDiscardService:
                 else:
                     raise ValueError(f"Unknown segment type: {seg.segment_type}")
 
+            mts = MarkingTaskService()
+            its = IdentifyTaskService()
             # this makes one db query per iteration, not efficient for bulk creation.
             for seg in relevant_paper_segments:
+                # order matters here - must add segment, then check readiness
                 fp_obj.paper_segment.add(seg)
+                if seg.segment_type == PaperSegment.QUESTION:
+                    mts.set_paper_marking_task_outdated(
+                        paper_number, seg.question_index
+                    )
+                elif seg.segment_type == PaperSegment.ID:
+                    its.set_paper_idtask_outdated(paper_number)
 
             discard_obj.delete()
 
@@ -410,9 +428,18 @@ class ManageDiscardService:
                 else:
                     raise ValueError(f"Unknown segment type: {seg.segment_type}")
 
+            mts = MarkingTaskService()
+            its = IdentifyTaskService()
             # this makes one db query per iteration, not efficient for bulk creation.
             for seg in relevant_paper_segments:
+                # order matters here - must add segment, then update marking task
                 mp_obj.paper_segment.add(seg)
+                if seg.segment_type == PaperSegment.QUESTION:
+                    mts.set_paper_marking_task_outdated(
+                        paper_number, seg.question_index
+                    )
+                elif seg.segment_type == PaperSegment.ID:
+                    its.set_paper_idtask_outdated(paper_number)
 
             discard_obj.delete()
 
