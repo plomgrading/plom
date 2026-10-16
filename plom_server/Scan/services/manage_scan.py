@@ -125,15 +125,12 @@ class ManageScanService:
                 segment_type__in=[PaperSegment.DNM, PaperSegment.ID]
             )
             # only segments that have at least one mobile page attached
-            .filter(mobilepage__isnull=False)
-            .values("paper")
-            .values_list("paper", flat=True)
+            .filter(mobilepage__isnull=False, paper=OuterRef("pk"))
         )
         # Get papers with 0 fixed pages
         fixed_pages = FixedPage.objects.filter(paper_segment__paper=OuterRef("pk"))
-        papers_without_fixed_pages = Paper.objects.filter(Exists(fixed_pages))
         no_fixed_but_all_mobile = Paper.objects.filter(
-            ~Exists(papers_without_fixed_pages), pk__in=papers_with_all_mobile
+            ~Exists(fixed_pages), Exists(papers_with_all_mobile)
         )
 
         complete_papers_queryset = papers_all_fixed_pages | no_fixed_but_all_mobile
