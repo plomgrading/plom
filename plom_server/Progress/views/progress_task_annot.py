@@ -161,7 +161,7 @@ class OriginalImageWrapView(LeadMarkerOrManagerView):
         img_list = PageDataService.get_pagedata(
             paper, question_index=question, _include_pagenames=False
         )
-        img_list = [x for x in img_list if x["included"]]
+        img_list = [x for x in img_list if question in x["contents"]]
 
         # update this to include an angle which is (-1)*orientation - for css transforms
         for X in img_list:

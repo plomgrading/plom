@@ -188,7 +188,7 @@ class MgetPageDataQuestionInContext(APIView):
     """Get page metadata for a paper optionally with a question highlighted.
 
     APIs backed by this routine return a JSON response with a list of
-    dicts, where each dict has keys: `pagename`, `md5`, `included`,
+    dicts, where each dict has keys: `pagename`, `md5`, `contents`,
     `order`, `id`, `orientation`, `server_path` as documented below.
 
     This routine returns all pages, including ID pages, DNM pages and
@@ -201,7 +201,8 @@ class MgetPageDataQuestionInContext(APIView):
     `pagename`
         A string something like `"t2"`.  Reasonable to use
         as a thumbnail label for the image or in other cases where
-        a very short string label is required.
+        a very short string label is required. This doesn't have a
+        consistent format and shouldn't be used to filter the data.
 
     `md5`
         A string of the md5sum of the image.
@@ -244,21 +245,23 @@ class MgetPageDataQuestionInContext(APIView):
         stores the file in this location, although the current
         implementation does.
 
-    `included`
-        boolean, did the server *originally* have this page
-        included in question index `question`?.  Note that clients
-        may pull other pages into their annotating; you can only
-        rely on this information for initializing a new annotating
-        session.  If you're e.g., editing an existing annotation,
-        you should rely on the info from that existing annotation
-        instead of this.
+    `contents`
+        A list of integers (and/or possibly "ID" or "DNM"). The
+        *original* contents of the page according to the server,
+        where an integer is a question index, "ID" is an identifying
+        page, and "DNM" means "do-not-mark".
+        Note that clients may pull other pages into their annotating;
+        you can only rely on this information for initializing a new
+        annotating session.  If you're e.g., editing an existing
+        annotation, you should rely on the info from that existing
+        annotation instead of this.
 
     Example::
 
         [
           {'pagename': 't2',
            'md5': 'e4e131f476bfd364052f2e1d866533ea',
-           'included': False,
+           'contents': [2],
            'order': None,
            'id': 19',
            'orientation': 0
@@ -266,7 +269,7 @@ class MgetPageDataQuestionInContext(APIView):
           },
           {'pagename': 't3',
            'md5': 'a896cb05f2616cb101df175a94c2ef95',
-           'included': True,
+           'contents': ['ID', 1],
            'order': 1,
            'id': 20,
            'orientation': 270
