@@ -279,6 +279,8 @@ class MgetPageDataQuestionInContext(APIView):
         self, request: Request, *, papernum: int, questionidx: int | None = None
     ) -> Response:
         """Get page metadata for a paper optionally with a question highlighted."""
+        include_idpages = request.query_params.get("include_idpages", "")
+        include_idpages = False if include_idpages.lower() == "false" else True
         try:
             # we need include_idpage here b/c this APIView Class serves two different
             # API calls: one of which wants all pages.  Its also documented above that
@@ -288,7 +290,7 @@ class MgetPageDataQuestionInContext(APIView):
             pagedata = PageDataService.get_pagedata(
                 papernum,
                 question_index=questionidx,
-                include_idpage=True,
+                include_idpage=include_idpages,
                 include_dnmpages=True,
                 _include_pagenames=True,  # TODO: used by client in some cases
             )
