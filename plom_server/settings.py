@@ -146,6 +146,7 @@ INSTALLED_APPS = [
     # for more sophisticated mathematics in templates (eg progressbars)
     "mathfilters",
     "huey.contrib.djhuey",
+    "huey.contrib.djhuey.stats",
     "django_htmx",
     # REST framework
     "rest_framework",
