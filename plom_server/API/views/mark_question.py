@@ -120,19 +120,8 @@ class MarkTaskNextAvailable(APIView):
             min_paper_num=min_paper_num,
             max_paper_num=max_paper_num,
             all_tags=require_tags,
-            any_tags=prefer_tags,
+            prefer_tags=prefer_tags,
         )
-
-        if not task and prefer_tags:
-            # didn't find anything, so try again without prefer_tags
-            task = QuestionMarkingService.get_first_available_task(
-                question_idx=question,
-                version=version,
-                user=request.user,
-                min_paper_num=min_paper_num,
-                max_paper_num=max_paper_num,
-                all_tags=require_tags,
-            )
 
         if not task:
             return Response(status=status.HTTP_204_NO_CONTENT)

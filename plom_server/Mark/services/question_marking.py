@@ -11,6 +11,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from django.contrib.auth.models import User
 from django.db import transaction
+from django.db.models import Count, Q
 
 from plom.common.misc_utils import unpack_task_code
 from plom.common.exceptions import (
@@ -60,7 +61,7 @@ class QuestionMarkingService:
         min_paper_num: int | None = None,
         max_paper_num: int | None = None,
         all_tags: list[str] = [],
-        any_tags: list[str] = [],
+        prefer_tags: list[str] = [],
         exclude_tagged_for_others: bool = True,
     ) -> MarkingTask | None:
         """Return the first marking task with a 'todo' status, sorted by `marking_priority`.
@@ -81,7 +82,8 @@ class QuestionMarkingService:
             min_paper_num: optional minimum paper number of the task.
             max_paper_num: optional maximum paper number of the task.
             all_tags: a task must match all of these strings.
-            any_tags: a task must match at least one of these strings.
+            prefer_tags: tasks are chosen preferentially by how many of
+                these strings match the task's tags.
             exclude_tagged_for_others: don't return papers that are
                 tagged for users other than the one in ``user``,
                 true by default.  Note if a username is explicitly
@@ -108,24 +110,32 @@ class QuestionMarkingService:
         for tag in all_tags:
             available = available.filter(markingtasktag__text=tag)
 
-        if any_tags:
-            available = available.filter(markingtasktag__text__in=any_tags)
+        # Count how many of each task's tags appear in prefer_tags
+        # Note: "alias" prevents "num_prefer_tags_match" leak; could change to "annotate"
+        available = available.alias(
+            num_prefer_tags_match=Count(
+                "markingtasktag_set",
+                filter=Q(markingtasktag__text__in=prefer_tags),
+            )
+        )
 
         if exclude_tagged_for_others:
             users = User.objects.all()
             other_user_tags = [f"@{u}" for u in users if u != user]
             # anything explicitly in tags should not be filtered here
-            other_user_tags = [x for x in other_user_tags if x not in any_tags]
+            other_user_tags = [x for x in other_user_tags if x not in prefer_tags]
             other_user_tags = [x for x in other_user_tags if x not in all_tags]
             available = available.exclude(markingtasktag__text__in=other_user_tags)
 
         if not available.exists():
             return None
 
-        first_task = available.order_by(
-            "-marking_priority", "paper__paper_number", "question_index"
+        return available.order_by(
+            "-num_prefer_tags_match",
+            "-marking_priority",
+            "paper__paper_number",
+            "question_index",
         ).first()
-        return first_task
 
     @staticmethod
     def _user_can_update_task(user: User, task: MarkingTask) -> bool:

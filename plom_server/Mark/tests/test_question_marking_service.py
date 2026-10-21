@@ -46,3 +46,43 @@ class QuestionMarkingServiceTests(TestCase):
 
         next_task = QuestionMarkingService.get_first_available_task()
         self.assertEqual(next_task, task5)
+
+    def test_get_first_available_task_sorts_by_prefer_tags(self) -> None:
+        from ..models import MarkingTaskTag
+
+        t1 = baker.make(MarkingTask, status=MarkingTask.TO_DO, paper__paper_number=1)
+        t2 = baker.make(MarkingTask, status=MarkingTask.TO_DO, paper__paper_number=2)
+        t3 = baker.make(MarkingTask, status=MarkingTask.TO_DO, paper__paper_number=3)
+
+        tag_a = baker.make(MarkingTaskTag, text="a")
+        tag_b = baker.make(MarkingTaskTag, text="b")
+        tag_c = baker.make(MarkingTaskTag, text="c")
+        tag_a.task.add(t1)
+        tag_a.task.add(t2)
+        tag_b.task.add(t2)
+        tag_c.task.add(t3)
+
+        # w/o prefer_tags, the lowest paper number wins (all equal priority).
+        task = QuestionMarkingService.get_first_available_task()
+        self.assertEqual(task, t1)
+
+        # with prefer_tags, sort by count of matching tags: t2 (2) beats t1 (1).
+        task = QuestionMarkingService.get_first_available_task(
+            prefer_tags=["a", "b"]
+        )
+        self.assertEqual(task, t2)
+
+        # t2 out; next best is t1 (1 match), then t3 (0 matches)
+        t2.status = MarkingTask.OUT
+        t2.save()
+        task = QuestionMarkingService.get_first_available_task(
+            prefer_tags=["a", "b"]
+        )
+        self.assertEqual(task, t1)
+
+        t1.status = MarkingTask.OUT
+        t1.save()
+        task = QuestionMarkingService.get_first_available_task(
+            prefer_tags=["a", "b"]
+        )
+        self.assertEqual(task, t3)
