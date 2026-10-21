@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025 Bryan Tanady
 # Copyright (C) 2025-2026 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 import json
 from typing import Any
@@ -37,13 +38,12 @@ class TestMarkQuestionAPI:
         self.non_auth_client: APIClient = minimum_client_setup["non_auth_client"]
         self.auth_client: APIClient = minimum_client_setup["auth_client"]
 
-        # this stuff is bad, how to use @config_test?
         self.paper: Paper = Paper.objects.get(paper_number=1)
+        self.all_tasks = MarkingTask.objects.all()
         self.task: MarkingTask = MarkingTask.objects.get(
             paper=self.paper,
             question_index=2,
         )
-        print(self.task.code)
         self.tag: MarkingTaskTag = MarkingTaskTag.objects.create(text="tag")
         self.tag.task.add(self.task)
         self.tag.save()
@@ -84,7 +84,8 @@ class TestMarkQuestionAPI:
 
     def test_claim_non_existent_task(self) -> None:
         """Test PATCH: /MK/tasks/{code} for non-existent task."""
-        code = "0001g1"
+        # lazy, we assume Q400 doesn't exist
+        code = "0001g400"
         url = reverse("api_mark_task", kwargs={"code": code})
         resp = self.auth_client.patch(url)
         assert resp.status_code == status.HTTP_404_NOT_FOUND
@@ -191,7 +192,8 @@ class TestMarkQuestionAPI:
 
         Ensures that server responds with status 410.
         """
-        code = "0001g1"
+        # assume Q400 doesn't exist
+        code = "0001g400"
         url = reverse("api_mark_task", kwargs={"code": code})
 
         # Prepare mock file
@@ -228,12 +230,13 @@ class TestMarkQuestionAPI:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.json() == self.task.code
 
-        # claim the only one task in the setup
-        url = reverse("api_mark_task", kwargs={"code": self.task.code})
-        resp = self.auth_client.patch(url, {"version": 0})
-        assert resp.status_code == status.HTTP_200_OK
+        # claim all tasks in the setup
+        for t in self.all_tasks:
+            url = reverse("api_mark_task", kwargs={"code": t.code})
+            resp = self.auth_client.patch(url, {"version": 0})
+            assert resp.status_code == status.HTTP_200_OK
 
-        # now get the task again
+        # now try to claim another task
         url = reverse("api_mark_task_next")
         resp = self.auth_client.get(url, {"q": self.task.question_index})
         assert resp.status_code == status.HTTP_204_NO_CONTENT
@@ -290,7 +293,7 @@ class TestMarkQuestionAPI:
 
         response_body = response.json()
 
-        assert response_body["total_tasks"] == 1
+        assert response_body["total_tasks"] == 10
         assert response_body["total_tasks_marked"] == 1
 
     def test_submit_too_much_data(self) -> None:
