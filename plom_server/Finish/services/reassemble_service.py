@@ -21,9 +21,9 @@ from django.core.files import File
 from django.db import transaction
 from django.db.models import Q
 from django.utils.text import slugify
-from django_huey import db_task, get_queue
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.contrib.djhuey import HUEY as huey
+from huey.api import Task
 import zipfly
 
 from plom.finish import make_cover_page, reassemble
@@ -627,7 +627,7 @@ class ReassembleService:
         )
         chore.set_as_obsolete()
         if chore.huey_id:
-            queue = get_queue("chores")
+            queue = huey
             queue.revoke_by_id(str(chore.huey_id))
         if chore.status in (ReassemblePaperChore.STARTING, ReassemblePaperChore.QUEUED):
             chore.transition_to_error("never ran: forcibly dequeued")
@@ -646,7 +646,7 @@ class ReassembleService:
             before the reached the queue).
         """
         N = 0
-        queue = get_queue("chores")
+        queue = huey
         with transaction.atomic(durable=True):
             for chore in ReassemblePaperChore.objects.filter(
                 Q(status=ReassemblePaperChore.STARTING)
@@ -684,7 +684,7 @@ class ReassembleService:
         ).get()
         chore.set_as_obsolete()
         if chore.status == HueyTaskTracker.QUEUED:
-            queue = get_queue("chores")
+            queue = huey
             queue.revoke_by_id(str(chore.huey_id))
             chore.transition_to_error("never ran: forcibly dequeued")
         if chore.status == HueyTaskTracker.RUNNING:
@@ -738,7 +738,7 @@ class ReassembleService:
         tries = 10
         blocking_wait = total_wait - tries * 1
 
-        queue = get_queue("chores")
+        queue = huey
 
         # I believe all this is racey and we cannot prevent something from slipping
         # between cases: we do multiple passes through to hopefully resolve that but
@@ -937,7 +937,7 @@ class ReassembleService:
 
 # The decorated function returns a ``huey.api.Result``
 # TODO: investigate "preserve=True" here if we want to wait on them?
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_reassemble_paper(
     paper_number: int,
     *,
@@ -946,7 +946,7 @@ def huey_reassemble_paper(
     total_score_list: None | list[float] = None,
     question_score_lists: None | dict[int, list[float]] = None,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: Task | None = None,
 ) -> bool:
     """Reassemble a single paper, updating the database with progress and resulting PDF.
 

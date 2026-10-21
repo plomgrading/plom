@@ -128,7 +128,7 @@ def launch_huey_processes() -> list[subprocess.Popen]:
     """Launch the Huey consumer for performing background chores."""
     print("Launching Huey consumer for performing background chores.")
     return [
-        popen_django_manage_command("djangohuey --queue chores"),
+        popen_django_manage_command("run_huey"),
     ]
 
 

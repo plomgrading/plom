@@ -5,7 +5,7 @@
 
 import logging
 
-from django_huey import get_queue
+from huey.contrib.djhuey import HUEY as huey
 
 from ..models import PagesToImagesChore, ManageParseQRChore
 
@@ -35,7 +35,7 @@ def revoke_chores_for_bundle(bundle_id: int) -> int:
         the number actually revoked due to timing issues, or old stuck
         chores, etc.
     """
-    queue = get_queue("chores")
+    queue = huey
     num_revoked = 0
     for x in PagesToImagesChore.objects.filter(bundle__id=bundle_id):
         if x.status in (

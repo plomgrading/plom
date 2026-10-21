@@ -14,7 +14,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.generic import View
 from django_htmx.http import HttpResponseClientRedirect
-from django_huey import get_queue
+from huey.contrib.djhuey import HUEY as huey
 
 from plom.common.exceptions import PlomDependencyConflict, PlomDatabaseCreationError
 from plom_server.Authentication.services import AuthService
@@ -81,7 +81,7 @@ class ServerStatusView(ManagerRequiredView):
         queues = []
         for queue_name in ("chores",):
             # TODO: fails with KeyError if no such queue...
-            queue = get_queue(queue_name)
+            queue = huey
             # state = "ok?"
             # print("= = " * 80)
             # print(queue_name)

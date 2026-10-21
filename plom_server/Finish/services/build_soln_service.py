@@ -21,9 +21,9 @@ from django.core.files import File
 from django.db import transaction
 from django.db.models import Q
 from django.utils.text import slugify
-from django_huey import db_task, get_queue
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.contrib.djhuey import HUEY as huey
+from huey.api import Task
 
 from plom_server.Scan.services import ManageScanService
 from plom_server.Base.models import HueyTaskTracker
@@ -226,7 +226,7 @@ class BuildSolutionService:
         ).get()
         chore.set_as_obsolete()
         if chore.status == HueyTaskTracker.QUEUED:
-            queue = get_queue("chores")
+            queue = huey
             queue.revoke_by_id(str(chore.huey_id))
             chore.transition_to_error("never ran: forcibly dequeued")
         if chore.status == HueyTaskTracker.RUNNING:
@@ -368,7 +368,7 @@ class BuildSolutionService:
         )
         chore.set_as_obsolete()
         if chore.huey_id:
-            queue = get_queue("chores")
+            queue = huey
             queue.revoke_by_id(str(chore.huey_id))
         if chore.status in (
             BuildSolutionPDFChore.STARTING,
@@ -394,7 +394,7 @@ class BuildSolutionService:
             Not expected to raise anything.
         """
         N = 0
-        queue = get_queue("chores")
+        queue = huey
         with transaction.atomic(durable=True):
             for chore in BuildSolutionPDFChore.objects.filter(
                 Q(status=BuildSolutionPDFChore.STARTING)
@@ -445,13 +445,13 @@ class BuildSolutionService:
 
 # The decorated function returns a ``huey.api.Result``
 # TODO: investigate "preserve=True" here if we want to wait on them?
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_build_soln_for_paper(
     paper_number: int,
     *,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: Task | None = None,
 ) -> bool:
     """Build a solution pdf for a single paper, updating the database with progress and resulting PDF.
 
