@@ -23,20 +23,27 @@ from plom_server.TestingSupport.utils import config_test
 class TestMarkQuestionAPI:
 
     @pytest.fixture(autouse=True)
-    @config_test({"test_spec": "demo"})
+    @config_test(
+        {
+            "test_spec": "demo",
+            "test_sources": "demo",
+            "classlist": "demo",
+            "num_to_produce": 10,
+            "auto_init_tasks": True,
+        }
+    )
     def setup(self, minimum_client_setup) -> None:
         """For each testcase we call this setup."""
         self.non_auth_client: APIClient = minimum_client_setup["non_auth_client"]
         self.auth_client: APIClient = minimum_client_setup["auth_client"]
 
         # this stuff is bad, how to use @config_test?
-        self.paper: Paper = Paper.objects.create(paper_number=1)
-        self.task: MarkingTask = MarkingTask.objects.create(
+        self.paper: Paper = Paper.objects.get(paper_number=1)
+        self.task: MarkingTask = MarkingTask.objects.get(
             paper=self.paper,
             question_index=2,
-            question_version=1,
-            code="0001g2",
         )
+        print(self.task.code)
         self.tag: MarkingTaskTag = MarkingTaskTag.objects.create(text="tag")
         self.tag.task.add(self.task)
         self.tag.save()
