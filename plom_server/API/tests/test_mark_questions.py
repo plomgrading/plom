@@ -18,21 +18,28 @@ from plom_server.Mark.models import MarkingTask, MarkingTaskTag
 from plom_server.Mark.services import QuestionMarkingService, PageDataService
 from plom_server.TestingSupport.utils import config_test
 
-# TODO: some mess here about our custom config_test and the pytest.fixture stuff...
 
-
-@pytest.mark.usefixtures("marking_test_setup")
-@config_test({"test_spec": "demo"})
+@pytest.mark.usefixtures("minimum_client_setup")
 class TestMarkQuestionAPI:
 
     @pytest.fixture(autouse=True)
-    def setup(self, marking_test_setup) -> None:
+    @config_test({"test_spec": "demo"})
+    def setup(self, minimum_client_setup) -> None:
         """For each testcase we call this setup."""
-        self.non_auth_client: APIClient = marking_test_setup["non_auth_client"]
-        self.auth_client: APIClient = marking_test_setup["auth_client"]
-        self.paper: Paper = marking_test_setup["paper"]
-        self.task: MarkingTask = marking_test_setup["task"]
-        self.tag: MarkingTaskTag = marking_test_setup["tag"]
+        self.non_auth_client: APIClient = minimum_client_setup["non_auth_client"]
+        self.auth_client: APIClient = minimum_client_setup["auth_client"]
+
+        # this stuff is bad, how to use @config_test?
+        self.paper: Paper = Paper.objects.create(paper_number=1)
+        self.task: MarkingTask = MarkingTask.objects.create(
+            paper=self.paper,
+            question_index=2,
+            question_version=1,
+            code="0001g2",
+        )
+        self.tag: MarkingTaskTag = MarkingTaskTag.objects.create(text="tag")
+        self.tag.task.add(self.task)
+        self.tag.save()
 
         # marking/annot data
         self.fake_mark_data: dict[str, Any] = {
@@ -89,7 +96,7 @@ class TestMarkQuestionAPI:
             b. If attempting to claim an assigned task return a 409 (CONFLICT) status.
         """
         # mock PageDataService that provides question_data
-        dummy_question_data = [{"a": 1, "b": 2, "included": True}]
+        dummy_question_data = [{"a": 1, "b": 2, "contents": [2]}]
 
         mocker.patch.object(
             PageDataService,
