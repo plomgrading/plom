@@ -1,3 +1,4 @@
+// @license https://creativecommons.org/licenses/by/3.0/ CC-BY-3.0
 /*
     SPDX-License-Identifier: CC-BY-3.0
     Copyright (C) 2011-2024 The Bootstrap Authors
@@ -11,3 +12,4 @@ function setTheme() {
 }
 setTheme();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setTheme);
+// @license-end
