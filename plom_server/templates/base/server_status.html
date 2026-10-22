@@ -90,8 +90,8 @@
                         <div class="row my-3">
                             <div class="col">
                                 <button type="button"
-                                        class="btn btn-sm btn-danger py-0"
-                                        disabled>KILL (not implemented yet)</button>
+                                        hx-delete="{% url 'huey_task_manage' h.id %}"
+                                        class="btn btn-sm btn-danger py-0">REVOKE</button>
                             </div>
                             <div class="col">{{ h.task }}</div>
                             <div class="col">{{ h.id }}</div>
@@ -104,12 +104,22 @@
                 </div>
                 <hr />
                 <p class="fw-light small lh-1 mb-0">
-                    As of early 2025, the management of these chores
+                    As of late 2026, the management of these chores
                     has proven to be a frequent source of bugs in
                     Plom, for example, because the error messages if
                     one fails are not always displayed to users and
                     because they are occasionally killed by the OS
                     during low-memory situations.
+                </p>
+                <p class="fw-light small lh-1 mb-0">
+                    Cancelling these chores "in-flight" is tricky
+                    to do safely. If a background job seems to be stuck
+                    you can "revoke" the task; huey then records it as
+                    such, and relies on the task to intermittently check
+                    on its status while it's executing. If the "revoke"
+                    button doesn't halt the task in 20-30 seconds,
+                    ask your sysadmin to restart your server and
+                    file a bug report.
                 </p>
             </div>
         </div>

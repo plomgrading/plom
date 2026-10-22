@@ -3,6 +3,7 @@
 # Copyright (C) 2024 Aden Chan
 # Copyright (C) 2024 Andrew Rechnitzer
 # Copyright (C) 2025 Philip D. Loewen
+# Copyright (C) 2026 Aidan Murphy
 
 import importlib.metadata
 
@@ -13,7 +14,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.generic import View
-from django_htmx.http import HttpResponseClientRedirect
+from django_htmx.http import HttpResponseClientRedirect, HttpResponseClientRefresh
 from huey.contrib.djhuey import HUEY as huey
 
 from plom.common.exceptions import PlomDependencyConflict, PlomDatabaseCreationError
@@ -134,6 +135,15 @@ class ServerStatusView(ManagerRequiredView):
             }
         )
         return render(request, "base/server_status.html", context)
+
+
+class HueyTaskManageView(ManagerRequiredView):
+    """Class for managing huey Tasks."""
+
+    def delete(self, request: HttpRequest, *, task_id: str) -> HttpResponse:
+        """Revoke a huey task by id."""
+        huey.revoke_by_id(task_id)
+        return HttpResponseClientRefresh()
 
 
 class ResetView(ManagerRequiredView):
