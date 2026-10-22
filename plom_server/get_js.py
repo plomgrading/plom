@@ -33,6 +33,20 @@ log = logging.getLogger(__name__)
 # license_definitions.json).  In particular the MIT/X11 license is called
 # "Expat" by LibreJS, so we use "Expat" rather than "MIT".  "0BSD" is not
 # (yet) in LibreJS's database.
+
+#: canonical URL for each LibreJS license identifier.  This includes
+#: the identifiers used in the table below (for third-party libraries)
+#: and the ones used by Plom's own JavaScript.  Imported by
+#: plom_server.Base.services.javascript_licensing so the URL mapping
+#: lives in one place.
+LIBREJS_LICENSE_URLS = {
+    "AGPL-3.0": "https://www.gnu.org/licenses/agpl-3.0.html",
+    "CC-BY-3.0": "https://creativecommons.org/licenses/by/3.0/",
+    "Expat": "http://www.jclark.com/xml/copying.txt",
+    "X11": "magnet:?xt=urn:btih:5305d91886084f776adcf57509a648432709a7c7&dn=x11.txt",
+    "0BSD": "https://opensource.org/license/0bsd/",
+}
+
 table = [
     {
         "name": "Bootstrap-js",

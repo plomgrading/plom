@@ -9,6 +9,7 @@ that LibreJS reads to determine whether Plom's scripts are free
 software.
 """
 
+import re
 from pathlib import Path
 
 from django.conf import settings
@@ -23,45 +24,42 @@ class JavascriptLicensingService:
     https://www.gnu.org/software/librejs/free-your-javascript.html#step3)
     that LibreJS reads to determine whether Plom's scripts are free
     software.
-
-    Entries in the table correspond to dicts with keys:
-
-    - ``script``: a path relative to the static root at which the
-      script is served, e.g. ``js/frontend_utils.js``.
-    - ``license_name``: a name LibreJS can recognise, e.g. ``AGPL-3.0``
-      or ``CC-BY-3.0`` (see LibreJS's license_definitions.json).
-    - ``license_url``: a canonical URL for the licence, if any.
-    - ``source_url``: a URL at which the source of the script can be
-      obtained, if any.
     """
 
-    #: licence for Plom's own JavaScript
-    _PLOM_LICENSE = "AGPL-3.0"
-    _PLOM_LICENSE_URL = "https://www.gnu.org/licenses/agpl-3.0.html"
-
-    #: licence of the vendored Bootstrap colour-mode toggler
-    _BOOTSTRAP_LICENSE = "CC-BY-3.0"
-    _BOOTSTRAP_LICENSE_URL = "https://creativecommons.org/licenses/by/3.0/"
-
-    #: where Plom's first-party JS lives in the repository
+    # where Plom's first-party JS lives in the repository
     _SOURCE_PREFIX = "https://gitlab.com/plom/plom/-/blob/main/plom_server/static"
 
-    #: canonical URL for each LibreJS license identifier used in the
-    #: get_js.py table (e.g. "Expat" is what LibreJS calls MIT).
-    _LIBREJS_LICENSE_URLS = {
-        "Expat": "http://www.jclark.com/xml/copying.txt",
-        "X11": "magnet:?xt=urn:btih:5305d91886084f776adcf57509a648432709a7c7&dn=x11.txt",
-        "0BSD": "https://opensource.org/license/0bsd/",
+    # map SPDX identifiers, as written in the headers of Plom's own
+    # JavaScript files, to the identifiers LibreJS recognises.  SPDX
+    # and LibreJS sometimes spell the same licence differently, e.g.
+    # "AGPL-3.0-or-later" versus "AGPL-3.0".
+    _SPDX_TO_LIBREJS = {
+        "AGPL-3.0-or-later": "AGPL-3.0",
+        "CC-BY-3.0": "CC-BY-3.0",
     }
+
+    @classmethod
+    def _spdx_identifier(cls, script: Path) -> str:
+        """Return the SPDX license identifier declared in a script's header.
+
+        Raises:
+            ValueError: if the file does not declare an SPDX identifier.
+        """
+        text = script.read_text(errors="replace")
+        m = re.search(r"SPDX-License-Identifier:\s*(\S+)", text[:2048])
+        if m is None:
+            raise ValueError(f"no SPDX license identifier in {script}")
+        return m.group(1)
 
     @classmethod
     def first_party_entries(cls) -> list[dict]:
         """Return licence entries for Plom's own JavaScript.
 
-        These live under ``plom_server/static/js/``.  The ``script``
-        key is a path relative to the static root, suitable for the
-        ``{% static %}`` template tag, so that it matches the URL at
-        which the browser actually loads the script.
+        These live under ``plom_server/static/js/`` and their licence
+        comes from the SPDX identifier in each file's header.  The
+        ``script`` key is a path relative to the static root, suitable
+        for the ``{% static %}`` template tag, so that it matches the
+        URL at which the browser actually loads the script.
         """
         entries: list[dict] = []
         static_dir = Path(settings.BASE_DIR) / "static"
@@ -70,17 +68,18 @@ class JavascriptLicensingService:
             return entries
         for script in sorted(js_dir.glob("*.js")):
             static_path = f"js/{script.name}"
-            if script.name == "bootstrap_lightdark_mode.js":
-                license_name = cls._BOOTSTRAP_LICENSE
-                license_url = cls._BOOTSTRAP_LICENSE_URL
-            else:
-                license_name = cls._PLOM_LICENSE
-                license_url = cls._PLOM_LICENSE_URL
+            spdx = cls._spdx_identifier(script)
+            try:
+                license_name = cls._SPDX_TO_LIBREJS[spdx]
+            except KeyError:
+                raise ValueError(
+                    f"no LibreJS identifier for SPDX license {spdx!r} in {script}"
+                ) from None
             entries.append(
                 {
                     "script": static_path,
                     "license_name": license_name,
-                    "license_url": license_url,
+                    "license_url": get_js.LIBREJS_LICENSE_URLS[license_name],
                     "source_url": f"{cls._SOURCE_PREFIX}/{static_path}",
                 }
             )
@@ -114,7 +113,7 @@ class JavascriptLicensingService:
         for row in get_js.table:
             assert isinstance(row, dict)
             license_name = row.get("license")
-            license_url = cls._LIBREJS_LICENSE_URLS.get(license_name)
+            license_url = get_js.LIBREJS_LICENSE_URLS.get(license_name)
             if row.get("files"):
                 for f in row["files"]:
                     filename = f.get("filename")
