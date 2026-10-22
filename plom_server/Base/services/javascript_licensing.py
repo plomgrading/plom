@@ -24,7 +24,7 @@ class JavascriptLicensingService:
     that LibreJS reads to determine whether Plom's scripts are free
     software.
 
-    Entries are dicts with keys:
+    Entries in the table correspond to dicts with keys:
 
     - ``script``: a path relative to the static root at which the
       script is served, e.g. ``js/frontend_utils.js``.
@@ -46,30 +46,13 @@ class JavascriptLicensingService:
     #: where Plom's first-party JS lives in the repository
     _SOURCE_PREFIX = "https://gitlab.com/plom/plom/-/blob/main/plom_server/static"
 
-    #: map the ``license`` strings used in the get_js.py downloader table to
-    #: what LibreJS's license_definitions.json calls them (and a canonical URL)
-    _LICENSE_URLS = {
-        "MIT": ("Expat", "http://www.jclark.com/xml/copying.txt"),
-        "X11": (
-            "X11",
-            "magnet:?xt=urn:btih:5305d91886084f776adcf57509a648432709a7c7&dn=x11.txt",
-        ),
-        # 0BSD is not in LibreJS's license_definitions.json
-        "0BSD": ("0BSD", "https://opensource.org/license/0bsd/"),
+    #: canonical URL for each LibreJS license identifier used in the
+    #: get_js.py table (e.g. "Expat" is what LibreJS calls MIT).
+    _LIBREJS_LICENSE_URLS = {
+        "Expat": "http://www.jclark.com/xml/copying.txt",
+        "X11": "magnet:?xt=urn:btih:5305d91886084f776adcf57509a648432709a7c7&dn=x11.txt",
+        "0BSD": "https://opensource.org/license/0bsd/",
     }
-
-    @classmethod
-    def _librejs_license(cls, license_name: str) -> tuple[str, str | None]:
-        """Map a table license string to a LibreJS-recognizable name and URL.
-
-        Returns a ``(name, url)`` pair.  If the license is unknown to
-        LibreJS the name is passed through unchanged (so the page is
-        still informative) with a ``None`` URL.
-        """
-        mapped = cls._LICENSE_URLS.get(license_name)
-        if mapped:
-            return mapped
-        return (license_name, None)
 
     @classmethod
     def first_party_entries(cls) -> list[dict]:
@@ -130,7 +113,8 @@ class JavascriptLicensingService:
         entries: list[dict] = []
         for row in get_js.table:
             assert isinstance(row, dict)
-            license_name, license_url = cls._librejs_license(row.get("license"))
+            license_name = row.get("license")
+            license_url = cls._LIBREJS_LICENSE_URLS.get(license_name)
             if row.get("files"):
                 for f in row["files"]:
                     filename = f.get("filename")

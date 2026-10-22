@@ -29,10 +29,14 @@ log = logging.getLogger(__name__)
 #
 # Bump these sometimes!
 
+# Note: "license" here uses the names that GNU LibreJS recognises (see its
+# license_definitions.json).  In particular the MIT/X11 license is called
+# "Expat" by LibreJS, so we use "Expat" rather than "MIT".  "0BSD" is not
+# (yet) in LibreJS's database.
 table = [
     {
         "name": "Bootstrap-js",
-        "license": "MIT",
+        "license": "Expat",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js",
@@ -54,7 +58,7 @@ table = [
     },
     {
         "name": "Bootstrap-Icons",
-        "license": "MIT",
+        "license": "Expat",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.css",
@@ -92,7 +96,7 @@ table = [
     },
     {
         "name": "Alpine",
-        "license": "MIT",
+        "license": "Expat",
         "files": [
             {
                 "url": "https://unpkg.com/alpinejs@3.17.4/dist/cdn.min.js",
@@ -103,7 +107,7 @@ table = [
     },
     {
         "name": "chart.js",
-        "license": "MIT",
+        "license": "Expat",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.js",
@@ -124,7 +128,7 @@ table = [
     {
         # SortableJS (note not Sorttable!) https://github.com/SortableJS/Sortable
         "name": "SortableJS",
-        "license": "MIT",
+        "license": "Expat",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js",
@@ -135,7 +139,7 @@ table = [
     {
         # Unfortunate that we use both "Tablesort" and "sorttable"; they seem similar
         "name": "Tablesort",
-        "license": "MIT",
+        "license": "Expat",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/tablesort@5.7.1/dist/tablesort.min.js",
@@ -149,7 +153,7 @@ table = [
     },
     {
         "name": "select2",
-        "license": "MIT",
+        "license": "Expat",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/js/select2.min.js",
@@ -164,7 +168,7 @@ table = [
     # Not many pages use this, so those that import it should be checked if this is bumped
     {
         "name": "JQuery",
-        "license": "MIT",
+        "license": "Expat",
         "files": [
             {
                 "url": "https://code.jquery.com/jquery-3.7.1.min.js",
