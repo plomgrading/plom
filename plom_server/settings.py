@@ -385,6 +385,11 @@ HUEY = {
     },
 }
 
+HUEY_STATS = {
+    "retention_hours": 48,
+    "max_events": 2000,
+}
+
 # This var is used as the default timeout for many individual asynchronous
 # huey jobs. A default timeout (seemingly) isn't a standard huey feature,
 # so we copy this variable manually into each "chore" definition.

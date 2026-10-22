@@ -103,6 +103,15 @@ class ServerStatusView(ManagerRequiredView):
             }
             queues.append(info)
 
+        # stats are behind huey._stats , can change without notice...
+        # https://github.com/coleifer/huey/blob/09f28bb17cd77f537e0ee438e5f7b087a211ef3d/huey/contrib/djhuey/stats/admin.py#L54
+        # otherwise can use maintainer's suggestion:
+        # https://github.com/coleifer/huey/issues/488#issuecomment-1011381796
+        huey_stats = getattr(huey, "_stats", None)
+        huey_inflight = None
+        if huey_stats:
+            huey_inflight = huey_stats.inflight()
+
         # Caution: nginx might be in the way
         # server_url = f"{request.scheme}://{request.get_host()}"
         # Helper code also checks some env vars etc
@@ -118,6 +127,7 @@ class ServerStatusView(ManagerRequiredView):
                 "pymupdf_version": pymupdf_version,
                 "zxingcpp_version": importlib.metadata.version("zxing-cpp"),
                 "queues": queues,
+                "huey_inflight": huey_inflight,
                 "papersize": Settings.get_paper_size(),
                 "papersize_pts": Settings.get_paper_size_in_pts(),
                 "database_metadata": database_service.get_database_metadata(),

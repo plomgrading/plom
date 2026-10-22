@@ -78,6 +78,31 @@
                 <div class="clearfix m-0 p-0">
                     <!-- placeholder to end the floats -->
                 </div>
+                <h5>in-flight huey tasks</h5>
+                <div class="container mx-0 px-0">
+                    <div class="row">
+                        <div class="col"><!-- kill task column --></div>
+                        <div class="col">Internal task name</div>
+                        <div class="col">ID</div>
+                        <div class="col">Current execution time (s)</div>
+                    </div>
+                    {% for h in huey_inflight %}
+                        <div class="row my-3">
+                            <div class="col">
+                                <button type="button"
+                                        class="btn btn-sm btn-danger py-0"
+                                        disabled>KILL (not implemented yet)</button>
+                            </div>
+                            <div class="col">{{ h.task }}</div>
+                            <div class="col">{{ h.id }}</div>
+                            <div class="col">{{ h.elapsed|floatformat:2 }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="clearfix m-0 p-0">
+                    <!-- placeholder to end the floats -->
+                </div>
+                <hr />
                 <p class="fw-light small lh-1 mb-0">
                     As of early 2025, the management of these chores
                     has proven to be a frequent source of bugs in
