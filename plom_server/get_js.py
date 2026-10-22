@@ -29,28 +29,10 @@ log = logging.getLogger(__name__)
 #
 # Bump these sometimes!
 
-# Note: "license" here uses the names that GNU LibreJS recognises (see its
-# license_definitions.json).  In particular the MIT/X11 license is called
-# "Expat" by LibreJS, so we use "Expat" rather than "MIT".  "0BSD" is not
-# (yet) in LibreJS's database.
-
-#: canonical URL for each LibreJS license identifier.  This includes
-#: the identifiers used in the table below (for third-party libraries)
-#: and the ones used by Plom's own JavaScript.  Imported by
-#: plom_server.Base.services.javascript_licensing so the URL mapping
-#: lives in one place.
-LIBREJS_LICENSE_URLS = {
-    "AGPL-3.0": "https://www.gnu.org/licenses/agpl-3.0.html",
-    "CC-BY-3.0": "https://creativecommons.org/licenses/by/3.0/",
-    "Expat": "http://www.jclark.com/xml/copying.txt",
-    "X11": "magnet:?xt=urn:btih:5305d91886084f776adcf57509a648432709a7c7&dn=x11.txt",
-    "0BSD": "https://opensource.org/license/0bsd/",
-}
-
 table = [
     {
         "name": "Bootstrap-js",
-        "license": "Expat",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js",
@@ -72,7 +54,7 @@ table = [
     },
     {
         "name": "Bootstrap-Icons",
-        "license": "Expat",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.css",
@@ -90,7 +72,7 @@ table = [
     },
     {
         "name": "HTMX",
-        "license": "0BSD",
+        "spdx_license": "0BSD",
         "files": [
             {
                 "url": "https://unpkg.com/htmx.org@2.0.11/dist/htmx.js",
@@ -100,7 +82,7 @@ table = [
     },
     {
         "name": "htmx-ext-response-targets",
-        "license": "0BSD",  # ?? probably same as htmx
+        "spdx_license": "0BSD",  # ?? probably same as htmx
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/htmx-ext-response-targets@2.0.4/dist/response-targets.js",
@@ -110,7 +92,7 @@ table = [
     },
     {
         "name": "Alpine",
-        "license": "Expat",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://unpkg.com/alpinejs@3.17.4/dist/cdn.min.js",
@@ -121,7 +103,7 @@ table = [
     },
     {
         "name": "chart.js",
-        "license": "Expat",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.js",
@@ -132,7 +114,7 @@ table = [
     {
         # Sorttable by Stuart Langridge, https://github.com/stuartlangridge/sorttable
         "name": "sorttable",
-        "license": "X11",  # https://www.kryogenix.org/code/browser/sorttable/#licence
+        "spdx_license": "X11",  # https://www.kryogenix.org/code/browser/sorttable/#licence
         # No, blocks direct download:
         # "url": "https://www.kryogenix.org/code/browser/sorttable/sorttable.js",
         "hash": "sha256-n3657FhpVO0BrpRmnXeQho7yfKvMVBh0QcoYkQr2O8w=",
@@ -142,7 +124,7 @@ table = [
     {
         # SortableJS (note not Sorttable!) https://github.com/SortableJS/Sortable
         "name": "SortableJS",
-        "license": "Expat",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js",
@@ -153,7 +135,7 @@ table = [
     {
         # Unfortunate that we use both "Tablesort" and "sorttable"; they seem similar
         "name": "Tablesort",
-        "license": "Expat",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/tablesort@5.7.1/dist/tablesort.min.js",
@@ -167,7 +149,7 @@ table = [
     },
     {
         "name": "select2",
-        "license": "Expat",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/js/select2.min.js",
@@ -182,7 +164,7 @@ table = [
     # Not many pages use this, so those that import it should be checked if this is bumped
     {
         "name": "JQuery",
-        "license": "Expat",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://code.jquery.com/jquery-3.7.1.min.js",
