@@ -29,14 +29,8 @@ class JavascriptLicensingService:
     # where Plom's first-party JS lives in the repository
     _SOURCE_PREFIX = "https://gitlab.com/plom/plom/-/blob/main/plom_server/static"
 
-    # map SPDX license identifiers (as written in the headers of Plom's
-    # own JS files, and in the ``spdx_license`` field of the get_js.py
-    # downloader table) to the identifiers GNU LibreJS recognises,
-    # together with a canonical URL for the licence.  SPDX and LibreJS
-    # sometimes spell the same licence differently, e.g. SPDX's
-    # "AGPL-3.0-or-later" versus LibreJS's "AGPL-3.0", and SPDX's
-    # "MIT" versus LibreJS's "Expat".  "0BSD" is not (yet) in LibreJS's
-    # database, so it is carried through unchanged.
+    # map SPDX licenses to something GNU LibreJS recognises, and a canonical
+    # URL/magnet link (e.g. SPDX's "MIT" versus LibreJS's "Expat").
     _SPDX_TO_LIBREJS = {
         "AGPL-3.0-or-later": (
             "AGPL-3.0",
@@ -50,18 +44,6 @@ class JavascriptLicensingService:
         ),
         "0BSD": ("0BSD", "https://opensource.org/license/0bsd/"),
     }
-
-    @classmethod
-    def _spdx_to_librejs(cls, spdx: str) -> tuple[str, str | None]:
-        """Map an SPDX license identifier to a LibreJS name and URL.
-
-        Returns a ``(name, url)`` pair.  Raises ``ValueError`` if the
-        identifier is not one we know how to present.
-        """
-        try:
-            return cls._SPDX_TO_LIBREJS[spdx]
-        except KeyError:
-            raise ValueError(f"no LibreJS mapping for SPDX license {spdx!r}") from None
 
     @classmethod
     def _spdx_identifier(cls, script: Path) -> str:
@@ -78,14 +60,7 @@ class JavascriptLicensingService:
 
     @classmethod
     def first_party_entries(cls) -> list[dict]:
-        """Return licence entries for Plom's own JavaScript.
-
-        These live under ``plom_server/static/js/`` and their licence
-        comes from the SPDX identifier in each file's header.  The
-        ``script`` key is a path relative to the static root, suitable
-        for the ``{% static %}`` template tag, so that it matches the
-        URL at which the browser actually loads the script.
-        """
+        """Return licence entries for Plom's own JavaScript."""
         entries: list[dict] = []
         static_dir = Path(settings.BASE_DIR) / "static"
         js_dir = static_dir / "js"
@@ -94,10 +69,7 @@ class JavascriptLicensingService:
         for script in sorted(js_dir.glob("*.js")):
             static_path = f"js/{script.name}"
             spdx = cls._spdx_identifier(script)
-            try:
-                license_name, license_url = cls._spdx_to_librejs(spdx)
-            except ValueError as err:
-                raise ValueError(f"{err} in {script}") from None
+            license_name, license_url = cls._SPDX_TO_LIBREJS[spdx]
             entries.append(
                 {
                     "script": static_path,
@@ -109,41 +81,19 @@ class JavascriptLicensingService:
         return entries
 
     @classmethod
-    def _third_party_static_path(cls, filename: str) -> str:
-        """Return the static-relative path for a downloaded third-party file.
-
-        Mirrors the filetype routing in ``get_js.download_javascript_and_css_to_static``.
-        """
-        fcf = filename.casefold()
-        if fcf.endswith(".js") or fcf.endswith(".js.map"):
-            return f"js3rdparty/{filename}"
-        elif fcf.endswith(".css") or fcf.endswith(".css.map"):
-            return f"css3rdparty/{filename}"
-        elif fcf.endswith(".woff") or fcf.endswith(".woff2"):
-            return f"css3rdparty/fonts/{filename}"
-        else:
-            raise RuntimeError(f"unexpected filetype: {filename}")
-
-    @classmethod
     def third_party_entries(cls) -> list[dict]:
-        """Return licence entries for the third-party JavaScript and CSS.
-
-        These are downloaded by ``get_js.py`` and served from
-        ``plom_extra_static/{js,css}3rdparty/``.  The licences come
-        from the ``spdx_license`` field of the downloader table, mapped
-        here to the identifiers LibreJS recognises.
-        """
+        """Return licence entries for the third-party JavaScript and CSS."""
         entries: list[dict] = []
         for row in get_js.table:
             assert isinstance(row, dict)
             spdx = row.get("spdx_license")
-            license_name, license_url = cls._spdx_to_librejs(spdx)
+            license_name, license_url = cls._SPDX_TO_LIBREJS[spdx]
             if row.get("files"):
                 for f in row["files"]:
                     filename = f.get("filename")
                     if not filename:
                         filename = f["url"].split("/")[-1]
-                    static_path = cls._third_party_static_path(filename)
+                    static_path = get_js.third_party_static_path(filename)
                     entries.append(
                         {
                             "script": static_path,
@@ -154,7 +104,7 @@ class JavascriptLicensingService:
                     )
             elif row.get("zip"):
                 filename = row["filename"]
-                static_path = cls._third_party_static_path(filename)
+                static_path = get_js.third_party_static_path(filename)
                 entries.append(
                     {
                         "script": static_path,

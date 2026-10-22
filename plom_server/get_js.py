@@ -261,6 +261,27 @@ def check_file(f, hash: str | None = None) -> None:
             )
 
 
+def third_party_static_path(filename: str) -> str:
+    """Return the static-relative path for a downloaded third-party file.
+
+    e.g. ``bootstrap.bundle.min.js`` -> ``js3rdparty/bootstrap.bundle.min.js``,
+    ``bootstrap.min.css`` -> ``css3rdparty/bootstrap.min.css``, and
+    ``bootstrap-icons.woff2`` -> ``css3rdparty/fonts/bootstrap-icons.woff2``.
+
+    Raises:
+        RuntimeError: for unexpected filetypes.
+    """
+    fcf = filename.casefold()
+    if fcf.endswith(".js") or fcf.endswith(".js.map"):
+        return f"js3rdparty/{filename}"
+    elif fcf.endswith(".css") or fcf.endswith(".css.map"):
+        return f"css3rdparty/{filename}"
+    elif fcf.endswith(".woff") or fcf.endswith(".woff2"):
+        return f"css3rdparty/fonts/{filename}"
+    else:
+        raise RuntimeError(f"unexpected filetype: {filename}")
+
+
 def download_javascript_and_css_to_static(
     destdir: None | str = None, *, check_only: bool = False
 ):
@@ -272,13 +293,9 @@ def download_javascript_and_css_to_static(
         # Note: defaults to same dir mentioned in plom_server/settings.py
         destdir = "plom_extra_static"
     static_js = Path(destdir) / "js3rdparty"
-    static_css = Path(destdir) / "css3rdparty"
-    static_css_fonts = Path(destdir) / "css3rdparty/fonts"
 
     Path(destdir).mkdir(exist_ok=True)
     static_js.mkdir(exist_ok=True)
-    static_css.mkdir(exist_ok=True)
-    static_css_fonts.mkdir(exist_ok=True)
     if check_only:
         log.info("Checking for vendored JavaScript and CSS:")
     else:
@@ -290,24 +307,14 @@ def download_javascript_and_css_to_static(
                 filename = f.get("filename")
                 if not filename:
                     filename = f["url"].split("/")[-1]
-                fcf = filename.casefold()
-                if fcf.endswith(".js"):
-                    where = static_js
-                elif fcf.endswith(".js.map"):
-                    where = static_js
-                elif fcf.endswith(".css"):
-                    where = static_css
-                elif fcf.endswith(".css.map"):
-                    where = static_css
-                elif fcf.endswith(".woff") or fcf.endswith(".woff2"):
-                    where = static_css_fonts
-                else:
-                    raise RuntimeError(f"unexpected filetype: {f}")
+                relpath = third_party_static_path(filename)
+                where = Path(destdir) / relpath
+                where.parent.mkdir(parents=True, exist_ok=True)
                 if check_only:
-                    check_present(where / filename, hash=f.get("hash"))
+                    check_present(where, hash=f.get("hash"))
                 else:
                     check_or_download_file(
-                        f["url"], where, filename, hash=f.get("hash")
+                        f["url"], where.parent, filename, hash=f.get("hash")
                     )
         elif row.get("zip"):
             # special case for zip
