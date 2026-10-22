@@ -13,14 +13,16 @@ from pathlib import Path
 
 from django.conf import settings
 
+from plom_server import get_js
+
 
 class JavascriptLicensingService:
     """Collect licence information about the JavaScript Plom serves.
 
-    This is deliberately independent of the downloader table in
-    ``plom_server/get_js.py`` (which also knows the licences) so that
-    we do not need to import that module (it pulls in ``requests``
-    etc.) just to render a web page.
+    This powers the "Web Labels" page (see
+    https://www.gnu.org/software/librejs/free-your-javascript.html#step3)
+    that LibreJS reads to determine whether Plom's scripts are free
+    software.
 
     Entries are dicts with keys:
 
@@ -43,6 +45,31 @@ class JavascriptLicensingService:
 
     #: where Plom's first-party JS lives in the repository
     _SOURCE_PREFIX = "https://gitlab.com/plom/plom/-/blob/main/plom_server/static"
+
+    #: map the ``license`` strings used in the get_js.py downloader table to
+    #: what LibreJS's license_definitions.json calls them (and a canonical URL)
+    _LICENSE_URLS = {
+        "MIT": ("Expat", "http://www.jclark.com/xml/copying.txt"),
+        "X11": (
+            "X11",
+            "magnet:?xt=urn:btih:5305d91886084f776adcf57509a648432709a7c7&dn=x11.txt",
+        ),
+        # 0BSD is not in LibreJS's license_definitions.json
+        "0BSD": ("0BSD", "https://opensource.org/license/0bsd/"),
+    }
+
+    @classmethod
+    def _librejs_license(cls, license_name: str) -> tuple[str, str | None]:
+        """Map a table license string to a LibreJS-recognizable name and URL.
+
+        Returns a ``(name, url)`` pair.  If the license is unknown to
+        LibreJS the name is passed through unchanged (so the page is
+        still informative) with a ``None`` URL.
+        """
+        mapped = cls._LICENSE_URLS.get(license_name)
+        if mapped:
+            return mapped
+        return (license_name, None)
 
     @classmethod
     def first_party_entries(cls) -> list[dict]:
@@ -77,11 +104,67 @@ class JavascriptLicensingService:
         return entries
 
     @classmethod
+    def _third_party_static_path(cls, filename: str) -> str:
+        """Return the static-relative path for a downloaded third-party file.
+
+        Mirrors the filetype routing in ``get_js.download_javascript_and_css_to_static``.
+        """
+        fcf = filename.casefold()
+        if fcf.endswith(".js") or fcf.endswith(".js.map"):
+            return f"js3rdparty/{filename}"
+        elif fcf.endswith(".css") or fcf.endswith(".css.map"):
+            return f"css3rdparty/{filename}"
+        elif fcf.endswith(".woff") or fcf.endswith(".woff2"):
+            return f"css3rdparty/fonts/{filename}"
+        else:
+            raise RuntimeError(f"unexpected filetype: {filename}")
+
+    @classmethod
+    def third_party_entries(cls) -> list[dict]:
+        """Return licence entries for the third-party JavaScript and CSS.
+
+        These are downloaded by ``get_js.py`` and served from
+        ``plom_extra_static/{js,css}3rdparty/``.  The licences come
+        from the downloader table.
+        """
+        entries: list[dict] = []
+        for row in get_js.table:
+            assert isinstance(row, dict)
+            license_name, license_url = cls._librejs_license(row.get("license"))
+            if row.get("files"):
+                for f in row["files"]:
+                    filename = f.get("filename")
+                    if not filename:
+                        filename = f["url"].split("/")[-1]
+                    static_path = cls._third_party_static_path(filename)
+                    entries.append(
+                        {
+                            "script": static_path,
+                            "license_name": license_name,
+                            "license_url": license_url,
+                            "source_url": f.get("url"),
+                        }
+                    )
+            elif row.get("zip"):
+                filename = row["filename"]
+                static_path = cls._third_party_static_path(filename)
+                entries.append(
+                    {
+                        "script": static_path,
+                        "license_name": license_name,
+                        "license_url": license_url,
+                        "source_url": row.get("zip"),
+                    }
+                )
+            else:
+                raise RuntimeError(f"unexpected format in row {row}")
+        return entries
+
+    @classmethod
     def entries(cls) -> list[dict]:
         """Return all JavaScript licence entries.
 
-        Currently this is only Plom's own JavaScript; third-party
-        libraries declare their licences with ``@license`` tags that
-        ``get_js.py`` adds to the files it downloads.
+        This includes Plom's own JavaScript and the third-party
+        libraries downloaded by ``get_js.py``.
         """
-        return cls.first_party_entries()
+        return cls.first_party_entries() + cls.third_party_entries()

@@ -24,9 +24,9 @@
             <p>
                 Plom's own JavaScript is licensed under the
                 <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General
-                Public License version 3 (or later)</a>; third-party libraries
-                are licensed under their own free licences, and declare them with
-                <code>@license</code> tags in the files themselves.
+                Public License version 3 (or later)</a>; the third-party libraries
+                Plom downloads are licensed under their own free licences (MIT, 0BSD,
+                X11, etc.).  This page lists them all.
             </p>
         </div>
     </div>
@@ -48,10 +48,14 @@
                                 <a href="{% static entry.script %}">{{ entry.script }}</a>
                             </td>
                             <td>
-                                <a href="{{ entry.license_url }}">{{ entry.license_name }}</a>
+                                {% if entry.license_url %}
+                                    <a href="{{ entry.license_url }}">{{ entry.license_name }}</a>
+                                {% else %}
+                                    {{ entry.license_name }}
+                                {% endif %}
                             </td>
                             <td>
-                                <a href="{{ entry.source_url }}">Plom repository</a>
+                                <a href="{{ entry.source_url }}">{{ entry.source_url }}</a>
                             </td>
                         </tr>
                     {% endfor %}
