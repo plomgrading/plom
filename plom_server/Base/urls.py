@@ -6,6 +6,7 @@ from django.urls import path
 from .views import TroublesAfootGenericErrorView
 from .views import ExternalServiceStatusView
 from .views import Home, ServerStatusView, ResetView
+from .views import JavascriptLicensingView
 
 urlpatterns = [
     path("", Home.as_view(), name="home"),
@@ -20,5 +21,10 @@ urlpatterns = [
         "external_service_status/<str:service_name>",
         ExternalServiceStatusView.as_view(),
         name="external_service_status",
+    ),
+    path(
+        "javascript_licensing",
+        JavascriptLicensingView.as_view(),
+        name="javascript_licensing",
     ),
 ]

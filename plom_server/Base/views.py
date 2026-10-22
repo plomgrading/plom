@@ -20,7 +20,9 @@ from django_huey import get_queue
 from plom.common.exceptions import PlomDependencyConflict, PlomDatabaseCreationError
 from plom_server.Authentication.services import AuthService
 from plom_server.Base.base_group_views import RoleRequiredView
-from plom_server.Base.services import Settings, database_service, externalStatusService
+from plom_server.Base.services import Settings, database_service
+from plom_server.Base.services.javascript_licensing import JavascriptLicensingService
+from plom_server.Base.services import externalStatusService
 from plom_server.Papers.services import SpecificationService
 from plom_server.Scan.services import ScanService
 
@@ -206,3 +208,21 @@ class ResetView(ManagerRequiredView):
 
         messages.success(request, "Plom instance successfully wiped.")
         return HttpResponseClientRedirect(reverse("home"))
+
+
+class JavascriptLicensingView(View):
+    """Render a "Web Labels" page describing the JavaScript licences.
+
+    LibreJS (and other free-JavaScript tools) look for a
+    ``<link rel="jslicense" href="...">`` element in the page and fetch
+    the linked page to determine whether the site's scripts are free
+    software.  See
+    https://www.gnu.org/software/librejs/free-your-javascript.html#step3
+    """
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Handle the GET request for the Web Labels page."""
+        context = {
+            "js_license_entries": JavascriptLicensingService.entries(),
+        }
+        return render(request, "base/javascript_licensing.html", context)
