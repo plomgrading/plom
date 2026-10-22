@@ -78,6 +78,25 @@
                 <div class="clearfix m-0 p-0">
                     <!-- placeholder to end the floats -->
                 </div>
+                <h5>pending tasks</h5>
+                <div class="container mx-0 px-0">
+                    <div class="row">
+                        <div class="col"><!-- kill all column --></div>
+                        <div class="col">Internal task name</div>
+                        <div class="col">Number queued</div>
+                    </div>
+                    {% for task_name, count in huey_pending.items %}
+                        <div class="row my-3">
+                            <div class="col">
+                                <button type="button"
+                                        class="btn btn-sm btn-danger py-0"
+                                        disabled>REVOKE ALL (not implemented)</button>
+                            </div>
+                            <div class="col">{{ task_name }}</div>
+                            <div class="col">{{ count }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
                 <h5>in-flight huey tasks</h5>
                 <div class="container mx-0 px-0">
                     <div class="row">

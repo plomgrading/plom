@@ -113,6 +113,13 @@ class ServerStatusView(ManagerRequiredView):
         if huey_stats:
             huey_inflight = huey_stats.inflight()
 
+        all_pending_huey_tasks = huey.pending()
+        huey_pending_task_counts: dict[str, int] = {}
+        for t in all_pending_huey_tasks:
+            huey_pending_task_counts[t.name] = (
+                huey_pending_task_counts.get(t.name, 0) + 1
+            )
+
         # Caution: nginx might be in the way
         # server_url = f"{request.scheme}://{request.get_host()}"
         # Helper code also checks some env vars etc
@@ -129,6 +136,7 @@ class ServerStatusView(ManagerRequiredView):
                 "zxingcpp_version": importlib.metadata.version("zxing-cpp"),
                 "queues": queues,
                 "huey_inflight": huey_inflight,
+                "huey_pending": huey_pending_task_counts,
                 "papersize": Settings.get_paper_size(),
                 "papersize_pts": Settings.get_paper_size_in_pts(),
                 "database_metadata": database_service.get_database_metadata(),
