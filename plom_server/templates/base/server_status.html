@@ -91,7 +91,9 @@
                             <div class="col">
                                 <button type="button"
                                         class="btn btn-sm btn-danger py-0"
-                                        hx-delete="{% url 'huey_pending_task_bulk_manage' task_name %}">REVOKE ALL</button>
+                                        hx-delete="{% url 'huey_pending_task_bulk_manage' task_name %}"
+                                        hx-target="this"
+                                        hx-swap="outerHTML">REVOKE ALL</button>
                             </div>
                             <div class="col">{{ task_name }}</div>
                             <div class="col">{{ count }}</div>
@@ -111,6 +113,8 @@
                             <div class="col">
                                 <button type="button"
                                         hx-delete="{% url 'huey_task_manage' h.id %}"
+                                        hx-target="this"
+                                        hx-swap="outerHTML"
                                         class="btn btn-sm btn-danger py-0">REVOKE</button>
                             </div>
                             <div class="col">{{ h.task }}</div>

@@ -154,6 +154,7 @@ class HueyTaskView(ManagerRequiredView):
     def delete(self, request: HttpRequest, *, task_id: str) -> HttpResponse:
         """Revoke a huey task by id."""
         huey.revoke_by_id(task_id)
+        log.debug(f"Revoked task: ({task_id})")
         return HttpResponse("Success")
 
 
@@ -164,10 +165,12 @@ class HueyPendingTaskBulkView(ManagerRequiredView):
         """Revoke all pending huey tasks with a given task name."""
         count = 0
         # django db objects
+        # TODO: this is really slow, not sure how to fix.
+        # Possibly some handlers on the signal could improve it.
         for t_obj in huey.pending():
             if t_obj.name != task_name:
                 continue
-            log.debug(f"revoking pending task: {t_obj.__dict__}")
+            log.debug(f" attempting to revoke pending task: {t_obj.name} ({t_obj.id})")
             huey.revoke_by_id(t_obj.id)
             count += 1
 
