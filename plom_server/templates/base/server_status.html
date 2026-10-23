@@ -79,6 +79,7 @@
                     <!-- placeholder to end the floats -->
                 </div>
                 <h5>pending tasks</h5>
+                The "REVOKE ALL" is a blunt tool, use with caution.
                 <div class="container mx-0 px-0">
                     <div class="row">
                         <div class="col"><!-- kill all column --></div>
@@ -90,7 +91,7 @@
                             <div class="col">
                                 <button type="button"
                                         class="btn btn-sm btn-danger py-0"
-                                        disabled>REVOKE ALL (not implemented)</button>
+                                        hx-delete="{% url 'huey_pending_task_bulk_manage' task_name %}">REVOKE ALL</button>
                             </div>
                             <div class="col">{{ task_name }}</div>
                             <div class="col">{{ count }}</div>

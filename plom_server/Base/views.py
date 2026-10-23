@@ -6,6 +6,7 @@
 # Copyright (C) 2026 Aidan Murphy
 
 import importlib.metadata
+import logging
 
 from django.contrib import messages
 from django.contrib.sites.shortcuts import get_current_site
@@ -14,7 +15,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.generic import View
-from django_htmx.http import HttpResponseClientRedirect, HttpResponseClientRefresh
+from django_htmx.http import HttpResponseClientRedirect
 from huey.contrib.djhuey import HUEY as huey
 
 from plom.common.exceptions import PlomDependencyConflict, PlomDatabaseCreationError
@@ -26,6 +27,8 @@ from plom_server.Scan.services import ScanService
 
 from .base_group_views import ManagerRequiredView
 from .services import big_red_button
+
+log = logging.getLogger(__name__)
 
 
 class Home(RoleRequiredView):
@@ -145,13 +148,30 @@ class ServerStatusView(ManagerRequiredView):
         return render(request, "base/server_status.html", context)
 
 
-class HueyTaskManageView(ManagerRequiredView):
+class HueyTaskView(ManagerRequiredView):
     """Class for managing huey Tasks."""
 
     def delete(self, request: HttpRequest, *, task_id: str) -> HttpResponse:
         """Revoke a huey task by id."""
         huey.revoke_by_id(task_id)
-        return HttpResponseClientRefresh()
+        return HttpResponse("Success")
+
+
+class HueyPendingTaskBulkView(ManagerRequiredView):
+    """Class for managing pending huey tasks in bulk."""
+
+    def delete(self, request: HttpRequest, *, task_name: str) -> HttpResponse:
+        """Revoke all pending huey tasks with a given task name."""
+        count = 0
+        # django db objects
+        for t_obj in huey.pending():
+            if t_obj.name != task_name:
+                continue
+            log.debug(f"revoking pending task: {t_obj.__dict__}")
+            huey.revoke_by_id(t_obj.id)
+            count += 1
+
+        return HttpResponse(f"Revoked {count} tasks")
 
 
 class ResetView(ManagerRequiredView):
