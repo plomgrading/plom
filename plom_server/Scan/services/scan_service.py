@@ -1778,7 +1778,6 @@ def huey_split_bundle_chore(
 
     with tempfile.TemporaryDirectory() as _tmpdir:
         tmpdir = Path(_tmpdir)
-        print(tmpdir)
         rendered_page_info = []
         with pymupdf.open(bundle_obj.pdf_file.path) as pdf_doc:
             for i, page in enumerate(pdf_doc):
@@ -1844,8 +1843,6 @@ def huey_split_bundle_chore(
                     _task.save()
                 # TODO: I don't like how this reaches 100% but then lots of DB work
                 # still to do, see also read_qr
-                print(dir(task))
-                print(task.__dict__)
                 if order % 50 == 0 and huey.is_revoked(task):
                     raise CancelExecution(retry=False)
 
