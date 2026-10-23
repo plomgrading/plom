@@ -81,40 +81,22 @@ class ServerStatusView(ManagerRequiredView):
         from pymupdf import __version__ as pymupdf_version
 
         context = self.build_context()
-        # TODO: need a service?
-        queues = []
-        for queue_name in ("chores",):
-            # TODO: fails with KeyError if no such queue...
-            queue = huey
-            # state = "ok?"
-            # print("= = " * 80)
-            # print(queue_name)
-            # print(queue)
-            # print(queue.storage.enqueued_items())
-            # print(type(queue.storage.enqueued_items()))
-            # print(queue.result_store_size())
-            pending3 = queue.pending(limit=3)
-            # TODO: is a list of of things like
-            # <class 'plom_server.Finish.services.reassemble_service.huey_reassemble_paper'>
-            # <ckass 'plom_server.Papers.services.paper_creator.huey_populate_whole_db'>
-            info = {
-                "name": queue_name,
-                "queue": queue,
-                "length": len(queue),
-                "result_count": queue.result_count(),
-                "other_info": queue.storage_kwargs,
-                "pending3": pending3,
-            }
-            queues.append(info)
+        # TODO: need a service
+        huey_info = {
+            "name": "huey",
+            "length": len(huey),
+            "result_count": huey.result_count(),
+            "other_info": huey.storage_kwargs,
+            "pending3": huey.pending(limit=3),
+        }
 
         # stats are behind huey._stats , can change without notice...
         # https://github.com/coleifer/huey/blob/09f28bb17cd77f537e0ee438e5f7b087a211ef3d/huey/contrib/djhuey/stats/admin.py#L54
         # otherwise can use maintainer's suggestion:
         # https://github.com/coleifer/huey/issues/488#issuecomment-1011381796
         huey_stats = getattr(huey, "_stats", None)
-        huey_inflight = None
         if huey_stats:
-            huey_inflight = huey_stats.inflight()
+            huey_info["inflight"] = huey_stats.inflight()
 
         all_pending_huey_tasks = huey.pending()
         huey_pending_task_counts: dict[str, int] = {}
@@ -122,6 +104,7 @@ class ServerStatusView(ManagerRequiredView):
             huey_pending_task_counts[t.name] = (
                 huey_pending_task_counts.get(t.name, 0) + 1
             )
+        huey_info["pending_counts"] = huey_pending_task_counts
 
         # Caution: nginx might be in the way
         # server_url = f"{request.scheme}://{request.get_host()}"
@@ -137,9 +120,7 @@ class ServerStatusView(ManagerRequiredView):
                 "huey_version": importlib.metadata.version("huey"),
                 "pymupdf_version": pymupdf_version,
                 "zxingcpp_version": importlib.metadata.version("zxing-cpp"),
-                "queues": queues,
-                "huey_inflight": huey_inflight,
-                "huey_pending": huey_pending_task_counts,
+                "huey_info": huey_info,
                 "papersize": Settings.get_paper_size(),
                 "papersize_pts": Settings.get_paper_size_in_pts(),
                 "database_metadata": database_service.get_database_metadata(),
