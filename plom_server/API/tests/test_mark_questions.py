@@ -120,8 +120,6 @@ class TestMarkQuestionAPI:
         assert resp.status_code == status.HTTP_200_OK
 
         # ensure correct return format as documented in the API
-        print(resp.json())
-        print("*" * 50)
         assert resp.json() == [dummy_question_data, [self.tag.text], self.task.pk]
 
         # attempt to reclaim that task
