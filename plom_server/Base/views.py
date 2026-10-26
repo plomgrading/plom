@@ -82,7 +82,7 @@ class ExternalServiceStatusView(ManagerRequiredView):
             # Readiness needs to be checked one at a time so timeouts
             # don't exceed this server's limit.
             "digit_service": {
-                "func": externalStatusService.check_digit_server_readiness,
+                "func": externalStatusService.check_digit_service_readiness,
                 "pretty_name": "Digit Recognition Service",
             },
             "mcq_service": {

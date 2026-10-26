@@ -9,8 +9,8 @@ from plom_server.QuestionClustering.services.mcq_checkbox_ml import (
 from django.conf import settings
 
 
-def check_digit_server_readiness() -> None | str:
-    """Check the digit server for readiness.
+def check_digit_service_readiness() -> None | str:
+    """Check the digit service for readiness.
 
     Returns:
         Nothing if the service is ready, otherwise a message from the
