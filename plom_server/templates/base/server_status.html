@@ -115,6 +115,15 @@
     </div>
     <div class="card m-2">
         <div class="card-body">
+            <h4 class="card-title">External Services</h4>
+            <div class="card-text"
+                 hx-get="{% url 'external_service_status' 'digit_service' %}"
+                 hx-trigger="load"
+                 hx-swap="innerHTML"></div>
+        </div>
+    </div>
+    <div class="card m-2">
+        <div class="card-body">
             <h4 class="card-title">Debugging</h4>
             <div class="card-text">
                 <div class="float-start">

@@ -4,6 +4,7 @@
 
 from django.urls import path
 from .views import TroublesAfootGenericErrorView
+from .views import ExternalServiceStatusView
 from .views import Home, ServerStatusView, ResetView
 
 urlpatterns = [
@@ -15,4 +16,9 @@ urlpatterns = [
     ),
     path("reset/", ResetView.as_view(), name="reset"),
     path("server_status", ServerStatusView.as_view(), name="server_status"),
+    path(
+        "external_service_status/<str:service_name>",
+        ExternalServiceStatusView.as_view(),
+        name="external_service_status",
+    ),
 ]
