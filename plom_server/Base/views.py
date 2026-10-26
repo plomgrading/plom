@@ -84,8 +84,13 @@ class ExternalServiceStatusView(ManagerRequiredView):
             "digit_service": {
                 "func": externalStatusService.check_digit_server_readiness,
                 "pretty_name": "Digit Recognition Service",
-            }
+            },
+            "mcq_service": {
+                "func": externalStatusService.check_mcq_service_readiness,
+                "pretty_name": "Multiple Choice Question Checkbox Service",
+            },
         }
+
         context = {
             "service_error": service_map[service_name]["func"](),
             "service_name": service_map[service_name]["pretty_name"],

@@ -2,6 +2,7 @@
 {% comment %}
     SPDX-License-Identifier: AGPL-3.0-or-later
     Copyright (C) 2024-2026 Colin B. Macdonald
+    Copyright (C) 2026 Aidan Murphy
 {% endcomment %}
 {% load static %}
 {% block title %}
@@ -118,6 +119,10 @@
             <h4 class="card-title">External Services</h4>
             <div class="card-text"
                  hx-get="{% url 'external_service_status' 'digit_service' %}"
+                 hx-trigger="load"
+                 hx-swap="innerHTML"></div>
+            <div class="card-text"
+                 hx-get="{% url 'external_service_status' 'mcq_service' %}"
                  hx-trigger="load"
                  hx-swap="innerHTML"></div>
         </div>
