@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Aidan Murphy
 
+from typing import Any
+
 from plom_server.ML.services.client import PlomDigitServiceClient, PlomDigitServiceError
 from plom_server.QuestionClustering.services.mcq_checkbox_ml import (
     MCQCheckboxMLClient,
@@ -41,3 +43,23 @@ def check_mcq_service_readiness() -> None | str:
         ).check_ready()
     except MCQCheckboxMLServiceError as e:
         return str(e)
+
+
+external_service_map = {
+    # note: don't actually call the functions here.
+    # Readiness needs to be checked as needed so the main
+    # Plom server doesn't timeout.
+    "digit_service": {
+        "func": check_digit_service_readiness,
+        "pretty_name": "Digit Recognition Service",
+    },
+    "mcq_service": {
+        "func": check_mcq_service_readiness,
+        "pretty_name": "Multiple Choice Question Checkbox Service",
+    },
+}
+
+
+def get_external_service_map() -> dict[str, dict[str, Any]]:
+    """A generic map to show status of external services."""
+    return external_service_map

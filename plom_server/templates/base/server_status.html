@@ -117,14 +117,12 @@
     <div class="card m-2">
         <div class="card-body">
             <h4 class="card-title">External Services</h4>
-            <div class="card-text"
-                 hx-get="{% url 'external_service_status' 'digit_service' %}"
-                 hx-trigger="load"
-                 hx-swap="innerHTML"></div>
-            <div class="card-text"
-                 hx-get="{% url 'external_service_status' 'mcq_service' %}"
-                 hx-trigger="load"
-                 hx-swap="innerHTML"></div>
+            {% for service_name in external_services_map %}
+                <div class="card-text"
+                     hx-get="{% url 'external_service_status' service_name %}"
+                     hx-trigger="load"
+                     hx-swap="innerHTML"></div>
+            {% endfor %}
         </div>
     </div>
     <div class="card m-2">

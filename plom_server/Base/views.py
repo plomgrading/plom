@@ -77,20 +77,7 @@ class ExternalServiceStatusView(ManagerRequiredView):
             An HTTP response object.
         """
         # TODO: this should live in externalStatusService
-        service_map = {
-            # note: don't actually call the functions here.
-            # Readiness needs to be checked one at a time so timeouts
-            # don't exceed this server's limit.
-            "digit_service": {
-                "func": externalStatusService.check_digit_service_readiness,
-                "pretty_name": "Digit Recognition Service",
-            },
-            "mcq_service": {
-                "func": externalStatusService.check_mcq_service_readiness,
-                "pretty_name": "Multiple Choice Question Checkbox Service",
-            },
-        }
-
+        service_map = externalStatusService.get_external_service_map()
         context = {
             "service_error": service_map[service_name]["func"](),
             "service_name": service_map[service_name]["pretty_name"],
@@ -151,6 +138,8 @@ class ServerStatusView(ManagerRequiredView):
             default_host=get_current_site(request).domain
         )
 
+        external_services_map = externalStatusService.get_external_service_map()
+
         context.update(
             {
                 "server_url": server_url,
@@ -162,6 +151,7 @@ class ServerStatusView(ManagerRequiredView):
                 "papersize": Settings.get_paper_size(),
                 "papersize_pts": Settings.get_paper_size_in_pts(),
                 "database_metadata": database_service.get_database_metadata(),
+                "external_services_map": external_services_map,
             }
         )
         return render(request, "base/server_status.html", context)
