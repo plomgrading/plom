@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2022-2023 Edith Coates
-# Copyright (C) 2023-2024 Colin B. Macdonald
+# Copyright (C) 2023-2024, 2026 Colin B. Macdonald
 # Copyright (C) 2023 Julian Lapenna
 # Copyright (C) 2023 Andrew Rechnitzer
 # Copyright (C) 2025 Aidan Murphy
@@ -67,22 +67,16 @@ class QuestionMarkingServiceTests(TestCase):
         self.assertEqual(task, t1)
 
         # with prefer_tags, sort by count of matching tags: t2 (2) beats t1 (1).
-        task = QuestionMarkingService.get_first_available_task(
-            prefer_tags=["a", "b"]
-        )
+        task = QuestionMarkingService.get_first_available_task(prefer_tags=["a", "b"])
         self.assertEqual(task, t2)
 
         # t2 out; next best is t1 (1 match), then t3 (0 matches)
         t2.status = MarkingTask.OUT
         t2.save()
-        task = QuestionMarkingService.get_first_available_task(
-            prefer_tags=["a", "b"]
-        )
+        task = QuestionMarkingService.get_first_available_task(prefer_tags=["a", "b"])
         self.assertEqual(task, t1)
 
         t1.status = MarkingTask.OUT
         t1.save()
-        task = QuestionMarkingService.get_first_available_task(
-            prefer_tags=["a", "b"]
-        )
+        task = QuestionMarkingService.get_first_available_task(prefer_tags=["a", "b"])
         self.assertEqual(task, t3)
