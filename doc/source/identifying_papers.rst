@@ -31,12 +31,15 @@ Running the auto-identifier
 ---------------------------
 
 This will only work if your assessment uses our ``idBox`` template because
-the code first looks for the outer bold rectangle and then tries to locate
-the 8 digits of the student number, based on known locations inside that
-larger box.
+the code is specialized to locate the digits of the student number,
+based on known locations inside that larger box.
 
-To run the auto-identifier, locate it under "ID Progress" in the Plom
+To run the auto-identifier, locate it under "Identifying" in the Plom
 web interface.
+
+.. tip::
+   It is recommended that you provide a classlist before running
+   the auto-identifier.
 
 The auto-identifier sends cropped student-ID digits to a separately deployed
 ``lightweight-compute-server``.  Configure the Plom server process with the
