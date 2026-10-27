@@ -54,7 +54,7 @@
         {% endfor %}
     </div>
     <div>
-        <div class="d-inline-flex my-2 alert {% if id_reader_task_status.status == 'Error' %}alert-warning{% else %}alert-primary{% endif %}">
+        <div class="d-inline-flex my-2 alert {% if id_reader_task_status.status == 'Error' %}alert-warning{% else %}alert-secondary{% endif %}">
             {{ id_reader_task_status.message }}
         </div>
     </div>
