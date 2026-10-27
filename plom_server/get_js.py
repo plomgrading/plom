@@ -5,6 +5,7 @@
 
 import argparse
 import hashlib
+import logging
 import re
 import shutil
 import tempfile
@@ -12,6 +13,8 @@ from base64 import b64encode
 from pathlib import Path
 
 import requests
+
+log = logging.getLogger(__name__)
 
 # Javascript/CSS 3rd-party-library downloader
 # ===========================================
@@ -189,10 +192,10 @@ def download_file(url: str, save_to: Path, *, filename: str | None = None) -> No
 def check_present(f: Path, hash: str | None = None) -> None:
     """Verify an existing file's hash, or raise KeyError if it is missing."""
     if not f.exists():
-        print(f" X {f}")
+        log.info(f" X {f}")
 
         raise KeyError(f"missing {f}")
-    print(f" - {f}")
+    log.info(f" - {f}")
     check_file(f, hash=hash)
 
 
@@ -205,15 +208,15 @@ def check_or_download_file(
     """
     f = save_to / filename
     if f.exists():
-        print(f" - {f}")
+        log.info(f" - {f}")
     else:
-        print(f"Downloading {f}...")
+        log.info(f"Downloading {f}...")
         download_file(url, save_to, filename=filename)
     try:
         check_file(f, hash=hash)
     except ValueError as e:
-        print(f"   Failed hash check:\n{e}")
-        print(f"   Erasing and trying to re-download {f}...")
+        log.warning(f"   Failed hash check:\n{e}")
+        log.info(f"   Erasing and trying to re-download {f}...")
         f.unlink()
         download_file(url, save_to, filename=filename)
         check_file(f, hash=hash)
@@ -223,9 +226,9 @@ def check_or_download_and_unzip(save_to, filename, zipurl, hash):
     """If file exists, check if hash, else download it by downloading and unpacking a zip."""
     f = save_to / filename
     if f.exists():
-        print(f" - {f}")
+        log.info(f" - {f}")
     else:
-        print(f"Downloading {f}...")
+        log.info(f"Downloading {f}...")
         with tempfile.TemporaryDirectory() as _td:
             td = Path(_td)
             download_file(zipurl, td, filename="meh.zip")
@@ -241,7 +244,7 @@ def check_file(f, hash: str | None = None) -> None:
         sha256 = "sha256-" + b64encode(hashlib.sha256(c).digest()).decode("utf-8")
         sha384 = "sha384-" + b64encode(hashlib.sha384(c).digest()).decode("utf-8")
     if hash is None:
-        print(f"   {sha256}")
+        log.info(f"   {sha256}")
     elif hash.startswith("sha384-"):
         if hash != sha384:
             raise ValueError(
@@ -277,9 +280,9 @@ def download_javascript_and_css_to_static(
     static_css.mkdir(exist_ok=True)
     static_css_fonts.mkdir(exist_ok=True)
     if check_only:
-        print("Checking for vendored JavaScript and CSS:")
+        log.info("Checking for vendored JavaScript and CSS:")
     else:
-        print("Checking/downloading vendored JavaScript and CSS:")
+        log.info("Checking/downloading vendored JavaScript and CSS:")
     for row in table:
         assert isinstance(row, dict)
         if row.get("files"):
