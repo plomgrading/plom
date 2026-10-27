@@ -48,10 +48,9 @@
             </div>
         {% else %}
             <div class="card">
+                <h4 class="card-header">No classlist present</h4>
                 <div class="card-body">
-                    <div class="card-title">
-                        <h4>No classlist present &mdash; upload classlist</h4>
-                    </div>
+                    <h5 class="card-title">Upload classlist</h5>
                     <div class="card-text">
                         <form enctype="multipart/form-data"
                               id="form"
@@ -59,8 +58,11 @@
                               action="{% url 'prep_classlist' %}">
                             {% csrf_token %}
                             <div>
-                                <input type="file" accepts=".csv" name="classlist_csv" required />
-                                <button class="btn btn-primary" type="submit">upload</button>
+                                <input class="form-control"
+                                       type="file"
+                                       name="classlist_csv"
+                                       accept=".csv, text/csv"
+                                       required />
                             </div>
                             <div class="form-check m-2">
                                 <input class="form-check-input"
@@ -72,6 +74,7 @@
                                 <label class="form-check-label mx-2"
                                        for="ignoreWarnings">Ignore warnings (not recommended)</label>
                             </div>
+                            <button class="btn btn-primary" type="submit">upload</button>
                         </form>
                     </div>
                 </div>
