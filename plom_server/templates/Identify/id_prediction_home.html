@@ -14,6 +14,23 @@
     ID Predictions
 {% endblock page_heading %}
 {% block main_content %}
+    {% if not student_list_present %}
+        <div>
+            <div class="alert alert-danger d-inline-flex my-2">
+                <div>
+                    <p class="mb-2">
+                        <strong>Caution:</strong> you have <em>not</em> provided a classlist.
+                        Without a list of student numbers to match, the ID auto-reader tool may not produce reliable results.
+                    </p>
+                    <p class="mb-0">
+                        You can add a classlist under
+                        <a href="{% url 'prep_landing' %}"
+                           class="btn btn-outline-plain btn-sm align-baseline me-1">Prepare assessment</a>.
+                    </p>
+                </div>
+            </div>
+        </div>
+    {% endif %}
     <div class="my-2">
         <span class="me-4">
             {% if id_reader_task_status.status == "Complete" %}
@@ -41,23 +58,6 @@
             {{ id_reader_task_status.message }}
         </div>
     </div>
-    {% if not student_list_present %}
-        <div>
-            <div class="alert alert-danger d-inline-flex my-2">
-                <div>
-                    <p class="mb-2">
-                        <strong>Caution:</strong> you have <em>not</em> provided a classlist.
-                        Without a list of student numbers to match, the ID auto-reader tool may not produce reliable results.
-                    </p>
-                    <p class="mb-0">
-                        You can add a classlist under
-                        <a href="{% url 'prep_landing' %}"
-                           class="btn btn-outline-plain btn-sm align-baseline me-1">Prepare assessment</a>.
-                    </p>
-                </div>
-            </div>
-        </div>
-    {% endif %}
     <div class="row gx-0 my-2">
         <div class="col-8">
             <div class="card">
