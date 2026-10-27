@@ -29,6 +29,8 @@ from time import sleep
 
 import tomllib
 
+from django import setup as django_setup
+
 from plom.textools import buildLaTeX
 from plom_server import __version__
 
@@ -37,11 +39,7 @@ from plom_server.scripts.launch_plom_server import (
     launch_django_dev_server_process,
     launch_huey_processes,
 )
-from plom_server.plom_logging import get_logging_config_dict
 
-debug = os.environ.get("PLOM_DEBUG", 1) != 0
-log_config_dict = get_logging_config_dict(dev=debug)
-logging.config.dictConfig(log_config_dict)
 log = logging.getLogger("launcher")
 
 # TODO: not a fan of global variables, and mypy needs this to be defined
@@ -918,6 +916,8 @@ def main():
 
     # TODO: I guess?
     os.environ["DJANGO_SETTINGS_MODULE"] = "plom_server.settings"
+    # configure logging as in settings.py
+    django_setup()
     # TODO: needed for plom-cli, not entirely comfortable with the hardcoding here
     os.environ["PLOM_SERVER"] = f"http://localhost:{args.port}"
     os.environ["PLOM_USERNAME"] = "manager"
