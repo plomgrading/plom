@@ -48,7 +48,7 @@
         {% for predictor in list_of_ML_predictors %}
             <button type="button"
                     class="btn btn-plain"
-                    {% if id_reader_task_status.status != "Error" and id_reader_task_status.status != "Complete" and id_reader_task_status != "To Do" %}disabled{% endif %}
+                    {% if id_reader_task_status.status != "Error" and id_reader_task_status.status != "Complete" and id_reader_task_status.status != "To Do" %}disabled{% endif %}
                     hx-delete="{% url 'id_prediction_delete' predictor %}"
                     hx-confirm="Are you sure?">Delete {{ predictor }} predictions</button>
         {% endfor %}
