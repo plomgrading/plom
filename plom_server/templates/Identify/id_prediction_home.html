@@ -63,6 +63,21 @@
             <span class="alert alert-info my-4">{{ id_reader_task_status.message }}</span>
         {% endif %}
     </div>
+    {% if not student_list_present %}
+        <div class="my-4 alert alert-danger d-inline-flex">
+            <div>
+                <p class="mb-2">
+                    <strong>Caution:</strong> you have not provided a classlist.
+                    Without a list of student numbers to match, the ID auto-reader tool may not produce reliable results.
+                </p>
+                <p class="mb-0">
+                    You can add a classlist under
+                    <a href="{% url 'prep_landing' %}"
+                       class="btn btn-outline-plain btn-sm align-baseline me-1">Prepare assessment</a>.
+                </p>
+            </div>
+        </div>
+    {% endif %}
     <div class="row gx-0 my-4">
         <div class="col-8">
             <div class="card">
