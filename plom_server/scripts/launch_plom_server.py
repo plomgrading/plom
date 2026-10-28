@@ -13,16 +13,19 @@ __license__ = "AGPL-3.0-or-later"
 
 import argparse
 import logging
+import logging.config
 import os
 import subprocess
 import time
 from shlex import split
 
-from django import setup as django_setup
-
 from plom_server import __version__
 from plom_server.Base.services import database_service
+from plom_server.plom_logging import get_logging_config_dict
 
+debug = os.environ.get("PLOM_DEBUG", 1) != 0
+log_config_dict = get_logging_config_dict(dev=debug)
+logging.config.dictConfig(log_config_dict)
 log = logging.getLogger("launcher")
 
 
@@ -208,8 +211,6 @@ def main():
     """The Plom server script."""
     # TODO: I guess?
     os.environ["DJANGO_SETTINGS_MODULE"] = "plom_server.settings"
-    # this sets up logging as in the settings.py
-    django_setup()
 
     args = get_parser().parse_args()
 
