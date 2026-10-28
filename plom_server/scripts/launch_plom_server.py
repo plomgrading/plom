@@ -278,13 +278,11 @@ def main():
             server_process.wait()
 
     finally:
-        log.info("v" * 50)
         log.info("Shutting down Huey and Django dev server")
         for hp in huey_processes:
             hp.terminate()
         if server_process:
             server_process.terminate()
-        log.info("^" * 50)
 
 
 if __name__ == "__main__":
