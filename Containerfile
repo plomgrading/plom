@@ -22,11 +22,8 @@ RUN apt-get -y update && \
         python3-pip \
         python3-setuptools \
         python3-wheel \
-        python3-pytest \
-        python3-magic && \
+        python3-pytest && \
     apt-get -yq autoclean
-
-# file-magic: https://gitlab.com/plom/plom/-/issues/1570
 
 COPY requirements.txt /src/
 WORKDIR /src
