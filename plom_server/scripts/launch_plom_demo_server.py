@@ -66,14 +66,10 @@ def saytime(comment: str) -> None:
 
     if _demo_script_launch_time is None:
         _demo_script_launch_time = time.monotonic()
-        log.info(f"\n{time.strftime('%H:%M:%S', now)}: Launching the timer.\n")
+        log.info("Launching the timer")
     if comment:
         elapsed = time.monotonic() - _demo_script_launch_time
-        log.info(
-            f"\n{time.strftime('%H:%M:%S', now)}: "
-            f"{comment} "
-            f"[{elapsed:.0f} s since launch]\n"
-        )
+        log.info(f"{comment} [{elapsed:.0f} s since launch]")
 
     sys.stdout.flush()
     sys.stderr.flush()
@@ -230,7 +226,7 @@ def run_plom_cli_command(cmd: str) -> None:
             The full command will be echoed to stdout.
     """
     cmd = "python3 -m plom.cli " + cmd
-    log.info(f"\nIssuing this command: {cmd}\n")
+    log.info(f"Issuing this command: {cmd}")
     # Some gitlab CI environments do not expose plom-cli
     # (but things are in a bad way if python3 -m doesn't work)
     subprocess.run(split(cmd), check=True)
