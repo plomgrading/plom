@@ -17,13 +17,6 @@
                 <div>{{ service_error }}</div>
             {% endif %}
         </div>
-        <button type="button"
-                class="btn btn-plain py-0"
-                hx-get="{% url 'external_service_status' backend_service_name %}"
-                hx-target="#{{ backend_service_name }}_status"
-                hx-swap="outerHTML">
-            <i class="bi bi-arrow-clockwise"></i>
-        </button>
         Last checked: {{ utc_timestamp|date:"Y-m-d H:i:s T" }}
     </div>
 </div>

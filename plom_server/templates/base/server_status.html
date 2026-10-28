@@ -121,7 +121,13 @@
                 <div class="card-text"
                      hx-get="{% url 'external_service_status' service_name %}"
                      hx-trigger="load"
-                     hx-swap="innerHTML"></div>
+                     hx-indicator="#{{ service_name }}Indicator"
+                     hx-swap="innerHTML">
+                    <span id="{{ service_name }}Indicator" class="htmx-indicator">
+                        <img src="{% static 'ball_triangle.svg' %}" />
+                        checking {{ service_name }}
+                    </span>
+                </div>
             {% endfor %}
         </div>
     </div>

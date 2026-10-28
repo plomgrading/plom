@@ -82,7 +82,6 @@ class ExternalServiceStatusView(ManagerRequiredView):
             "service_error": service_map[service_name]["func"](),
             "service_name": service_map[service_name]["pretty_name"],
             # I think this is an anti-pattern :(
-            "backend_service_name": service_name,
             "utc_timestamp": datetime.now(timezone.utc),
         }
         return render(request, "base/fragments/external_services_status.html", context)
