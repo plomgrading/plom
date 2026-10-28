@@ -58,17 +58,19 @@ class MarkTaskNextAvailable(APIView):
         index and version.  ``min_paper_num`` and ``max_paper_num``
         restrict to a (possibly open-ended) range of paper numbers.
 
-        Query parameter ``require_tags`` is comma-separated list of
-        tags that task MUST have.  Only tasks matching ALL of them
+        Query parameter ``require_tag`` is a tag that the task MUST
+        have.  Can be repeated and only tasks matching ALL of them
         will be considered.
 
-        Query parameter ``prefer_tags`` (or the weakly-deprecated
-        alias ``tags``) states a *preferences* for tasks that
-        match ANY of the included tags in a comma-separated list.
+        Query parameter ``prefer_tag`` states a *preferences* for
+        tasks that that tag.
         Note its not a *requirement*: you can still receive tasks that
-        do not match the tags.  E.g., if user "carla" asks for tasks
+        do not match the tag.  E.g., if user "carla" asks for tasks
         tagged for ``@carla``, they can still get untagged tasks, or
         tasks with other tags.
+        If you specify multiple ``prefer_tag``, you can state multiple
+        preferences, and the server will preferentially give tasks that
+        match multiple tags.
 
         Note papers tagged for *other users* will generally be
         EXCLUDED: user "carla" will not get tasks
@@ -99,19 +101,8 @@ class MarkTaskNextAvailable(APIView):
         except ValueError as e:
             return _400(e)
 
-        prefer_tags = []
-        _tag: str | None = data.get("prefer_tags")
-        if _tag:
-            prefer_tags.extend(_tag.split(","))
-        _tag = data.get("tags")
-        if _tag:
-            prefer_tags.extend(_tag.split(","))
-
-        _tag = data.get("require_tags")
-        if _tag:
-            require_tags = _tag.split(",")
-        else:
-            require_tags = []
+        prefer_tags = list(set(data.getlist("prefer_tag")))
+        require_tags = list(set(data.getlist("require_tag")))
 
         task = QuestionMarkingService.get_first_available_task(
             question_idx=question,
