@@ -39,6 +39,12 @@ from plom_server.scripts.launch_plom_server import (
 )
 from plom_server.plom_logging import get_logging_config_dict
 
+# We duplicate the Django logging config because we don't
+# want to import django in this script.
+# The alternative to some of this config is:
+
+# from django import setup as django_setup
+# django_setup()
 debug = os.environ.get("PLOM_DEBUG", 1) != 0
 log_config_dict = get_logging_config_dict(dev=debug)
 logging.config.dictConfig(log_config_dict)
