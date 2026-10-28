@@ -441,7 +441,7 @@ class ImageBundleService:
         paper_segs = PaperSegment.objects.filter(
             fixedpage__image__bundle=bundle
         ).distinct()
-        ready_paper_segs = cls._get_ready_paper_question_pairs(
+        ready_paper_segs = cls._get_ready_paper_segments(
             papersegment_queryset=paper_segs
         )
         ready_pqv_list = []
@@ -562,7 +562,7 @@ class ImageBundleService:
 
     @staticmethod
     @transaction.atomic
-    def _get_ready_paper_question_pairs(
+    def _get_ready_paper_segments(
         *, papersegment_queryset: QuerySet[PaperSegment] = PaperSegment.objects.all()
     ) -> list[PaperSegment]:
         """Get all paper question pairs that are ready for marking.
@@ -630,7 +630,7 @@ class ImageBundleService:
     ) -> dict[tuple[int, int], bool]:
         """Check if provided paper/question pairs are ready for marking, returning a dict.
 
-        See :func:`_get_ready_paper_question_pairs` for what 'ready' means.
+        See :func:`_get_ready_paper_segments` for what 'ready' means.
 
         Args:
             paper_qidx_pairs: a list of tuples identifying a particular
@@ -649,7 +649,7 @@ class ImageBundleService:
         valid_question_indices = SpecificationService.get_question_indices()
         ready_pairs = [
             (seg.paper.paper_number, seg.question_index)
-            for seg in cls._get_ready_paper_question_pairs()
+            for seg in cls._get_ready_paper_segments()
         ]
         pq_pair_ready = {}
         for pair in paper_qidx_pairs:
