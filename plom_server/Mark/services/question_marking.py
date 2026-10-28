@@ -240,12 +240,6 @@ class QuestionMarkingService:
         except ObjectDoesNotExist as e:
             raise PlomTaskDeletedError(f"{str(e)}: perhaps something was deleted?")
 
-        if not cls._user_can_update_task(user, task):
-            raise PlomTaskChangedError(
-                "User cannot create annotations for this task:"
-                " perhaps task has been reassigned"
-            )
-
         old_pk = integrity_check
         if old_pk != task.pk:
             raise PlomConflict(
@@ -254,11 +248,22 @@ class QuestionMarkingService:
             )
 
         # regrab it, selected-for-update, b/c we're going to write to it
-        task = (
-            MarkingTask.objects.select_for_update()
-            .prefetch_related("assigned_user")
-            .get(pk=task.pk)
-        )
+        try:
+            task = (
+                MarkingTask.objects.select_for_update()
+                .prefetch_related("assigned_user")
+                .get(pk=task.pk)
+            )
+        except ObjectDoesNotExist as e:
+            raise PlomTaskDeletedError(f"{str(e)}: perhaps something was deleted?")
+
+        # Authorize the write against the locked row, not the earlier stale read.
+        if not cls._user_can_update_task(user, task):
+            raise PlomTaskChangedError(
+                "User cannot create annotations for this task:"
+                " perhaps task has been reassigned"
+            )
+
         tag_marked_during_quota = "during_quota"
 
         # Check if the user has quota limits
