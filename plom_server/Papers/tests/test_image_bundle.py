@@ -215,16 +215,23 @@ class ImageBundleTests(TestCase):
         img4 = baker.make(Image)
         img5 = baker.make(Image)
 
-        baker.make(Paper, paper_number=2)
-        paper3 = baker.make(Paper, paper_number=3)
-        baker.make(FixedPage, paper=paper3, page_number=1, image=img4)
-        baker.make(FixedPage, paper=paper3, page_number=2, image=img5)
+        paper3 = Paper.objects.get(paper_number=3)
+        # hardcoded the correct M2M relations
+        fp1 = baker.make(FixedPage, page_number=1, image=img4)
+        fp1.paper_segment.add(
+            PaperSegment.objects.get(paper=paper3, segment_type=PaperSegment.ID)
+        )
+
+        fp2 = baker.make(FixedPage, page_number=2, image=img5)
+        fp2.paper_segment.add(
+            PaperSegment.objects.get(paper=paper3, segment_type=PaperSegment.DNM)
+        )
 
         res = ImageBundleService._find_external_collisions(StagingImage.objects.all())
         self.assertFalse(res.exists())
 
-        # this isn't a collision, the FixedPage doesn't have a pushed image
-        fixed_page1 = baker.make(FixedPage, paper=paper3, page_number=3, image=None)
+        # this isn't a collision, the FixedPage isn't associated with a PaperSegment
+        fp3 = baker.make(FixedPage, page_number=3, image=img5)
         staging_image1 = baker.make(
             StagingImage,
             image_type=StagingImage.KNOWN,
@@ -239,8 +246,7 @@ class ImageBundleTests(TestCase):
         self.assertFalse(res.exists())
 
         # now there's a collision
-        fixed_page1.image = img5
-        fixed_page1.save()
+        fp3.paper_segment.add(PaperSegment.objects.get(paper=paper3, question_index=1))
 
         res = ImageBundleService._find_external_collisions(StagingImage.objects.all())
         self.assertEqual(list(res), [staging_image1])
@@ -248,16 +254,7 @@ class ImageBundleTests(TestCase):
     def test_push_perfect_bundle(self) -> None:
         """Test that push_valid_bundle() works as intended with a valid staged bundle."""
         bundle = baker.make(StagingBundle, pdf_hash="abcdef", user=self.user)
-        paper2 = baker.make(Paper, paper_number=2)
-        paper3 = baker.make(Paper, paper_number=3)
-        baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=paper2,
-            page_number=1,
-            question_index=1,
-        )
-        baker.make(FixedPage, page_type=FixedPage.DNMPAGE, paper=paper3, page_number=2)
+        paper2 = Paper.objects.get(paper_number=2)
 
         bimg1 = baker.make(BaseImage, image_hash="ghijk", _create_files=True)
         baker.make(
@@ -288,7 +285,7 @@ class ImageBundleTests(TestCase):
         self.assertEqual(Bundle.objects.all()[0].pdf_hash, bundle.pdf_hash)
         self.assertEqual(
             Image.objects.get(
-                fixedpage__page_number=1, fixedpage__paper=paper2
+                fixedpage__page_number=1, fixedpage__paper_segment__paper=paper2
             ).baseimage.image_hash,
             bimg1.image_hash,
         )
