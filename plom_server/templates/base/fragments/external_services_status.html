@@ -1,0 +1,22 @@
+{% comment %}
+    SPDX-License-Identifier: AGPL-3.0-or-later
+    Copyright (C) 2026 Aidan Murphy
+{% endcomment %}
+<div id="{{ backend_service_name }}_status" class="card m-2">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            {% if service_error %}
+                <span class="badge text-bg-secondary" role="status">Unavailable</span>
+            {% else %}
+                <span class="badge text-bg-success" role="status">Healthy</span>
+            {% endif %}
+            <h5 class="card-title">{{ service_name }}</h5>
+        </div>
+        <div class="card-text">
+            {% if service_error %}
+                <div>{{ service_error }}</div>
+            {% endif %}
+        </div>
+        Last checked: {{ utc_timestamp|date:"Y-m-d H:i:s T" }}
+    </div>
+</div>
