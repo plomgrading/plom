@@ -277,6 +277,12 @@ class QuestionMarkingService:
                     " Contact your instructor to mark more tasks."
                 )
 
+        # Mark the task complete before handing it to the helper below: the
+        # helper performs `task.save()` itself, which will persist both the
+        # latest_annotation link and the status.  Setting the status here (as
+        # opposed to after) avoids a second full-row write.  This method is
+        # atomic, so if anything below raises, the status change is rolled back.
+        task.status = MarkingTask.COMPLETE
         # Various work in creating the new Annotation object: linking it to the
         # associated Rubrics and managing the task's latest annotation link.
         create_new_annotation_in_database(
@@ -291,10 +297,8 @@ class QuestionMarkingService:
             user_agent_data=user_agent_data,
             require_latest_rubrics=require_latest_rubrics,
         )
-        # Note the helper function above also performs `task.save`; that seems ok.
-        # TODO: consider moving this into the helper in annotations.py
-        task.status = MarkingTask.COMPLETE
-        task.save()
+        # Note the helper function above also performs `task.save`; it persists
+        # the COMPLETE status set just before the call.
 
         if require_latest_rubrics:
             # strip any "rubric_changed" tags
