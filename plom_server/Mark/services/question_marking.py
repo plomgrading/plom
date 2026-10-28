@@ -97,16 +97,16 @@ class QuestionMarkingService:
         """
         available = MarkingTask.objects.filter(status=MarkingTask.TO_DO)
 
-        if question_idx:
+        if question_idx is not None:
             available = available.filter(question_index=question_idx)
 
-        if version:
+        if version is not None:
             available = available.filter(question_version=version)
 
-        if min_paper_num:
+        if min_paper_num is not None:
             available = available.filter(paper__paper_number__gte=min_paper_num)
 
-        if max_paper_num:
+        if max_paper_num is not None:
             available = available.filter(paper__paper_number__lte=max_paper_num)
 
         # Count matches in prefer_tags and all_tags
