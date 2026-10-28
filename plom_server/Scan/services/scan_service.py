@@ -34,10 +34,10 @@ from django.db.models import QuerySet
 from django.forms import ValidationError
 from django.utils import timezone
 from django.utils.text import slugify
-from django_huey import db_task
-import huey
-import huey.api
-import huey.exceptions
+from huey.contrib.djhuey import db_task
+from huey.exceptions import CancelExecution
+from huey.api import Task
+from huey.contrib.djhuey import HUEY as huey
 import pymupdf
 
 
@@ -1713,14 +1713,14 @@ class ScanService:
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_split_bundle_chore(
     bundle_pk: int,
     *,
     tracker_pk: int,
     read_after: bool = False,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: Task | None = None,
 ) -> bool:
     """Split a PDF document into individual page images.
 
@@ -1773,9 +1773,11 @@ def huey_split_bundle_chore(
 
     HueyTaskTracker.transition_to_running(tracker_pk, task.id)
 
+    # debugging, pls remove me
+    time.sleep(30)
+
     with tempfile.TemporaryDirectory() as _tmpdir:
         tmpdir = Path(_tmpdir)
-        print(tmpdir)
         rendered_page_info = []
         with pymupdf.open(bundle_obj.pdf_file.path) as pdf_doc:
             for i, page in enumerate(pdf_doc):
@@ -1841,6 +1843,8 @@ def huey_split_bundle_chore(
                     _task.save()
                 # TODO: I don't like how this reaches 100% but then lots of DB work
                 # still to do, see also read_qr
+                if order % 50 == 0 and huey.is_revoked(task):
+                    raise CancelExecution(retry=False)
 
         # don't interlace these writes so we can do an atomic operation
         # (I think if we interleaved, we would not be able to update the progress?)
@@ -1870,6 +1874,11 @@ def huey_split_bundle_chore(
             _write_bundle.save()
 
     HueyTaskTracker.transition_to_complete(tracker_pk)
+
+    # #4308 - tasks should be chained by a caller, rather than nested.
+    # This isn't blocking (right now), but it's probably better
+    # if a worker doesn't add work to its own queue.
+
     # if requested automatically queue qr-code reading
     if read_after:
         ScanService.start_background_read_qr_codes(bundle_pk)
@@ -1877,13 +1886,13 @@ def huey_split_bundle_chore(
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_read_qr_codes_chore(
     bundle_pk: int,
     *,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: Task | None = None,
 ) -> bool:
     """Read the QR codes of a bunch of pages.
 
@@ -1949,6 +1958,8 @@ def huey_read_qr_codes_chore(
                 )
                 _task.completed_pages = count
                 _task.save()
+            if huey.is_revoked(task):
+                raise CancelExecution(retry=False)
 
     with transaction.atomic():
         for X in results:

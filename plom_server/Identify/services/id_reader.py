@@ -23,9 +23,10 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist, MultipleObjectsReturned
 from django.db import transaction
-from django_huey import db_task
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.exceptions import CancelExecution
+from huey.api import Task
+from huey.contrib.djhuey import HUEY as huey
 
 from plom_server.Base.models import HueyTaskTracker
 from plom_server.ML.services.client import (
@@ -382,14 +383,14 @@ class IDReaderService:
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_id_reading_task(
     user: User,
     box_versions: dict[int, dict[str, float] | None],
     use_existing_heatmaps: bool,
     *,
     tracker_pk: int,
-    task: huey.api.Task | None = None,
+    task: Task | None = None,
 ) -> bool:
     """Run the id reading process in the background via Huey.
 
@@ -432,6 +433,9 @@ def huey_id_reading_task(
         )
         return True
 
+    if huey.is_revoked(huey):
+        raise CancelExecution(retry=False)
+
     if use_existing_heatmaps:
         HueyTaskTracker.set_message(
             tracker_pk,
@@ -441,6 +445,9 @@ def huey_id_reading_task(
         HueyTaskTracker.set_message(
             tracker_pk, "ID boxes images saved. Computing ALL heatmaps..."
         )
+
+    if huey.is_revoked(task):
+        raise CancelExecution(retry=False)
 
     try:
         probabilities = IDBoxProcessorService.get_or_compute_probability_heatmaps(

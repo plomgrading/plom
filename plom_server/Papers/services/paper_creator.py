@@ -13,9 +13,10 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.utils import IntegrityError
 from django.db import transaction
-from django_huey import db_task
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.api import Task
+from huey.exceptions import CancelExecution
+from huey.contrib.djhuey import HUEY as huey
 
 from plom.common.exceptions import PlomDatabaseCreationError
 from plom_server.Preparation.services.preparation_dependency_service import (
@@ -28,12 +29,12 @@ log = logging.getLogger(__name__)
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_populate_whole_db(
     qv_map: dict[int, dict[int | str, int]],
     *,
     tracker_pk: int,
-    task: huey.api.Task | None = None,
+    task: Task | None = None,
 ) -> bool:
     """Populate the database in a background Huey chore.
 
@@ -64,6 +65,9 @@ def huey_populate_whole_db(
                     tracker_pk, f"Populated {idx} of {N} papers in database"
                 )
                 log.info(f"Populated {idx} of {N} papers in database")
+                if huey.is_revoked(task):
+                    raise CancelExecution(retry=False)
+
     except KeyError as e:
         # increase verbosity, else it just prints like "4"
         PopulateEvacuateDBChore.set_message(
@@ -95,10 +99,8 @@ def huey_populate_whole_db(
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
-def huey_evacuate_whole_db(
-    *, tracker_pk: int, task: huey.api.Task | None = None
-) -> bool:
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+def huey_evacuate_whole_db(*, tracker_pk: int, task: Task | None = None) -> bool:
     """Populate the database in a background Huey chore.
 
     Keyword Args:
@@ -124,6 +126,8 @@ def huey_evacuate_whole_db(
                 tracker_pk, f"Deleted {idx} of {N} papers from database"
             )
             log.info(f"Deleted {idx} of {N} papers from database")
+            if huey.is_revoked(task):
+                raise CancelExecution(retry=False)
 
     PopulateEvacuateDBChore.transition_to_complete(
         tracker_pk, msg=f"Deleted all {N} papers from database"
@@ -133,12 +137,12 @@ def huey_evacuate_whole_db(
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_evacuate_then_populate_whole_db(
     qv_map: dict[int, dict[int | str, int]],
     *,
     tracker_pk: int,
-    task: huey.api.Task | None = None,
+    task: Task | None = None,
 ) -> bool:
     """Evacuate then populate the database in a background Huey chore.
 
@@ -171,6 +175,8 @@ def huey_evacuate_then_populate_whole_db(
                 tracker_pk, f"Deleted {idx} of {num_papers_old} papers from database"
             )
             log.info(f"Deleted {idx} of {num_papers_old} papers from database")
+            if huey.is_revoked(task):
+                raise CancelExecution(retry=False)
 
     PopulateEvacuateDBChore.set_message(
         tracker_pk, f"Deleted all {num_papers_old} papers from database"
@@ -198,6 +204,8 @@ def huey_evacuate_then_populate_whole_db(
                     f"Populated {idx} of {num_papers_new} papers in database",
                 )
                 log.info(f"Populated {idx} of {num_papers_new} papers in database")
+                if huey.is_revoked(task):
+                    raise CancelExecution(retry=False)
     except KeyError as e:
         # increase verbosity, else it just prints like "4"
         PopulateEvacuateDBChore.set_message(

@@ -14,15 +14,15 @@ import time
 from tempfile import TemporaryDirectory
 from typing import Any
 
-import huey
-import huey.api
 import zipfly
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
 from django.db import transaction
 from django.db.models import Q
-from django_huey import db_task, get_queue
+from huey.api import Task
+from huey.contrib.djhuey import db_task
+from huey.contrib.djhuey import HUEY as huey
 
 from plom.create import make_PDF
 
@@ -47,7 +47,7 @@ log = logging.getLogger(__name__)
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_build_single_paper(
     papernum: int,
     spec: dict,
@@ -60,7 +60,7 @@ def huey_build_single_paper(
     qr_code_size: float | int | None = None,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: Task | None = None,
 ) -> bool:
     """Build a single paper and optionally prename it.
 
@@ -366,7 +366,7 @@ class BuildPapersService:
             The number of tasks we tried to revoke.
         """
         N = 0
-        queue = get_queue("chores")
+        queue = huey
         with transaction.atomic(durable=True):
             queue_tasks = BuildPaperPDFChore.objects.filter(
                 Q(status=BuildPaperPDFChore.STARTING)
@@ -396,7 +396,7 @@ class BuildPapersService:
             obsolete=False, paper__paper_number=paper_number
         )
         if task.huey_id:
-            queue = get_queue("chores")
+            queue = huey
             queue.revoke_by_id(str(task.huey_id))
         if task.status in (BuildPaperPDFChore.STARTING, BuildPaperPDFChore.QUEUED):
             task.transition_to_error("never ran: forcibly dequeued")

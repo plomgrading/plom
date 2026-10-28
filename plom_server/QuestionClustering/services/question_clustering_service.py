@@ -19,9 +19,8 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.forms.models import model_to_dict
 from django.db import transaction
-from django_huey import db_task
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.api import Task
 from django.db.models import Count, Max
 from django.db.models import QuerySet
 
@@ -1707,7 +1706,7 @@ class QuestionClusteringService:
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_cluster_single_qv(
     question_idx: int,
     version: int,
@@ -1717,7 +1716,7 @@ def huey_cluster_single_qv(
     *,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: Task | None = None,
 ) -> bool:
     """Build a cluster mapping for a single clustering job.
 

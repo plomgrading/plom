@@ -8,20 +8,15 @@
 
 import logging
 
-import huey
-import huey.api
-import huey.signals
+from huey import signals as huey_signals
+from huey.api import Task
+from huey.contrib.djhuey import HUEY as huey
+
 from django.contrib.auth.models import User
 from django.db import models, transaction
 from django.utils import timezone
-from django_huey import get_queue
 
 log = logging.getLogger(__name__)
-
-
-# TODO: Using the @signal decorator did not work with both queues
-# from django_huey import signal, but revisit this now that we have only one
-main_queue = get_queue("chores")
 
 
 class HueyTaskTracker(models.Model):
@@ -366,9 +361,8 @@ class BaseImage(models.Model):
 # on the same computer, such as our test suite Issue #2800.
 
 
-# @signal(huey.signals.SIGNAL_ERROR)
-@main_queue.signal(huey.signals.SIGNAL_ERROR)
-def on_huey_task_error(signal, task: huey.api.Task, exc):
+@huey.signal(huey_signals.SIGNAL_ERROR)
+def on_huey_task_error(signal, task: Task, exc):
     """Action to take when a Huey task fails."""
     log.error(f"Error in task {task.id} {task.name} {task.args} - {exc}")
 
@@ -393,9 +387,8 @@ def on_huey_task_error(signal, task: huey.api.Task, exc):
         task_obj.save()
 
 
-# @signal(huey.signals.SIGNAL_INTERRUPTED)
-@main_queue.signal(huey.signals.SIGNAL_INTERRUPTED)
-def on_huey_task_interrupted(signal, task: huey.api.Task):
+@huey.signal(huey_signals.SIGNAL_INTERRUPTED)
+def on_huey_task_interrupted(signal, task: Task):
     log.warning(f"Interrupt was sent to task {task.id} - {task.name} {task.args}")
 
     # Note: using filter except of a exception on DoesNotExist because I think
@@ -419,8 +412,8 @@ def on_huey_task_interrupted(signal, task: huey.api.Task):
         task_obj.save()
 
 
-@main_queue.signal(huey.signals.SIGNAL_TIMEOUT)
-def on_huey_parent_task_timeout(signal, task: huey.api.Task):
+@huey.signal(huey_signals.SIGNAL_TIMEOUT)
+def on_huey_task_timeout(signal, task: Task):
     log.error(f"Timeout for {task.id} - {task.name} {task.args}")
 
     # Note: using filter except of a exception on DoesNotExist because I think
@@ -442,8 +435,8 @@ def on_huey_parent_task_timeout(signal, task: huey.api.Task):
         task_obj.save()
 
 
-@main_queue.signal(huey.signals.SIGNAL_REVOKED, huey.signals.SIGNAL_CANCELED)
-def on_huey_task_not_executed(signal, task: huey.api.Task):
+@huey.signal(huey_signals.SIGNAL_REVOKED, huey_signals.SIGNAL_CANCELED)
+def on_huey_task_not_executed(signal, task: Task):
     """Action to take when a Huey task was not executed."""
     log.warning(f"Huey task not executed: {task.id} {task.name} {signal}")
 
