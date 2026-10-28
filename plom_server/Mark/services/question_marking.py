@@ -91,7 +91,9 @@ class QuestionMarkingService:
 
         Returns:
             A reference to the first available task, or
-            `None` if no such task exists.
+            `None` if no such task exists.  The task contains
+            a field ``num_prefer_tags_match`` which records
+            how many of the preferred tags it matched.
         """
         available = MarkingTask.objects.filter(status=MarkingTask.TO_DO)
 
@@ -111,13 +113,14 @@ class QuestionMarkingService:
             available = available.filter(markingtasktag__text=tag)
 
         # Count how many of each task's tags appear in prefer_tags
-        # Note: "alias" prevents "num_prefer_tags_match" leak; could change to "annotate"
-        available = available.alias(
+        available = available.annotate(
             num_prefer_tags_match=Count(
                 "markingtasktag",
                 filter=Q(markingtasktag__text__in=prefer_tags),
             )
         )
+        # Note that `annotate` adds the field to returned value: if
+        # you don't want that, see `alias` (although didn't work for me).
 
         if exclude_tagged_for_others:
             users = User.objects.all()
