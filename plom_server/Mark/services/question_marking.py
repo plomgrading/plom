@@ -232,11 +232,14 @@ class QuestionMarkingService:
         """
         papernum, question_idx = unpack_task_code(code)
 
-        # TODO: we could invert the logic here: from the integrity check
-        # we know which task the client is trying to modify.  We can later
-        # compare/check if they are allowed to write to it.
+        # Lock the latest task for this paper/question and validate everything
+        # against the locked row.  The client's `integrity_check` tells us which
+        # generation they were working against; if it no longer matches the
+        # latest, their submission is stale and we reject it with a conflict.
         try:
-            task = mark_task.get_latest_task(papernum, question_idx)
+            task = mark_task.get_latest_task_for_update(
+                papernum, question_idx
+            )
         except ObjectDoesNotExist as e:
             raise PlomTaskDeletedError(f"{str(e)}: perhaps something was deleted?")
 
@@ -247,17 +250,6 @@ class QuestionMarkingService:
                 f' but current server task is "{task.pk}"'
             )
 
-        # regrab it, selected-for-update, b/c we're going to write to it
-        try:
-            task = (
-                MarkingTask.objects.select_for_update()
-                .prefetch_related("assigned_user")
-                .get(pk=task.pk)
-            )
-        except ObjectDoesNotExist as e:
-            raise PlomTaskDeletedError(f"{str(e)}: perhaps something was deleted?")
-
-        # Authorize the write against the locked row, not the earlier stale read.
         if not cls._user_can_update_task(user, task):
             raise PlomTaskChangedError(
                 "User cannot create annotations for this task:"
