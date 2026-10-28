@@ -383,7 +383,7 @@ mypy-type-checking:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - pip install mypy~=1.20.2
+    - pip install mypy~=2.4.1
   script:
     - mypy --version
     - mypy plom plom_server --python-ver 3.12 --install-types --non-interactive || true
