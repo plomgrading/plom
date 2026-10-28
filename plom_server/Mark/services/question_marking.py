@@ -114,7 +114,7 @@ class QuestionMarkingService:
         # Note: "alias" prevents "num_prefer_tags_match" leak; could change to "annotate"
         available = available.alias(
             num_prefer_tags_match=Count(
-                "markingtasktag_set",
+                "markingtasktag",
                 filter=Q(markingtasktag__text__in=prefer_tags),
             )
         )
