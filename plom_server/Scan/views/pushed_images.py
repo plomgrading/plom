@@ -118,7 +118,7 @@ class SubstituteImageWrapView(ScannerLeadMarkerOrManagerView):
             "paper_number": pg_info["paper_number"],
             "page_number": pg_info["page_number"],
             "version": pg_info["version"],
-            "kind": pg_info["kind"],
+            "kinds": pg_info["kinds"],
             "substitute_image_pk": pg_info["substitute_image_pk"],
         }
 

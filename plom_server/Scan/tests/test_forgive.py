@@ -3,10 +3,11 @@
 # Copyright (C) 2025 Aidan Murphy
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ObjectDoesNotExist
 from django.test import TestCase
 from model_bakery import baker
 
-from plom_server.Papers.models import Bundle, FixedPage, Image
+from plom_server.Papers.models import Bundle, FixedPage, Image, Paper, PaperSegment
 from plom_server.TestingSupport.utils import config_test
 from ..services import ForgiveMissingService, ManageDiscardService
 
@@ -32,7 +33,9 @@ class TestForgiveMissingService(TestCase):
             ForgiveMissingService.forgive_missing_fixed_page(user, 7, 4)
 
     def test_subs_bundle_get_non_existant_page(self) -> None:
-        with self.assertRaisesRegex(ValueError, "Page 4567.*does not exist"):
+        with self.assertRaisesRegex(
+            ValueError, "Page 4567.*defined for this assessment"
+        ):
             ForgiveMissingService.get_substitute_page_info(5, 4567)
 
     def test_subs_bundle_no_bundle_erase(self) -> None:
@@ -63,41 +66,40 @@ class TestForgiveService(TestCase):
         ForgiveMissingService.create_system_bundle_of_substitute_pages()
 
         pn = 2
-        # Note: FixedPage.objects.get only works when no shared pages but
-        # its ok here as used for testing.
-        f = FixedPage.objects.get(paper__paper_number=pn, page_number=3)
-        # Note: the test harness stuff currently does not populate the image
-        # field.  We baker it.  Could change in the future...
-        img = baker.make(Image, bundle=bundle, bundle_order=0)
-        f.image = img
-        f.save()
+        pg = 3
+        paper = Paper.objects.get(paper_number=pn)
+        paperseg = PaperSegment.objects.get(paper=paper, question_index=1)
+        fp = baker.make(FixedPage, page_number=pg)
+        fp.paper_segment.add(paperseg)
 
-        pg = 4
-        f = FixedPage.objects.get(paper__paper_number=pn, page_number=pg)
-        img = baker.make(Image, bundle=bundle, bundle_order=1)
-        f.image = img
-        f.save()
+        img = baker.make(Image, bundle=bundle, bundle_order=0)
+        fp.image = img
+        fp.save()
 
         # setup complete, now test
 
-        with self.assertRaisesRegex(ValueError, "already has an image"):
-            ForgiveMissingService.forgive_missing_fixed_page(user, pn, 3)
+        with self.assertRaisesRegex(ValueError, "already a FixedPage"):
+            ForgiveMissingService.forgive_missing_fixed_page(user, pn, pg)
 
-        # ensure f is missing a page, by discarding
-        ManageDiscardService().discard_pushed_fixed_page(user, f.pk)
-        f.refresh_from_db()
-        self.assertIsNone(f.image)
+        orig_fp_id = fp.id
+
+        # ensure the fixed page isn't there anymore, by discarding it
+        ManageDiscardService().discard_pushed_fixed_page(user, fp.pk)
+        with self.assertRaises(ObjectDoesNotExist):
+            FixedPage.objects.get(paper_segment__paper=paper, page_number=pg)
 
         ForgiveMissingService.forgive_missing_fixed_page(user, pn, pg)
-        f.refresh_from_db()
-        img = f.image
+        fp = FixedPage.objects.get(paper_segment__paper=paper, page_number=pg)
+        img = fp.image
 
         # some checks about the image name, ensure the substitution really happened
-        assert "__forgive" in img.original_name
-        assert f"p{pg}" in img.original_name
+        self.assertTrue("__forgive" in img.original_name)
+        self.assertTrue(f"p{pg}" in img.original_name)
+        self.assertNotEqual(fp.id, orig_fp_id)
 
         info = ForgiveMissingService.get_substitute_page_info(pn, pg)
-        self.assertEqual(info["kind"], "QuestionPage")
+        self.assertTrue("QUESTION" in info["kinds"])
+        self.assertEqual(len(info["kinds"]), 1)
         self.assertEqual(info["paper_number"], pn)
         self.assertEqual(info["page_number"], pg)
 

@@ -330,6 +330,16 @@ class ManageDiscardService:
         except ObjectDoesNotExist as e:
             raise ValueError(f"Cannot find a paper with number = {paper_number}") from e
 
+        try:
+            fp = FixedPage.objects.get(
+                paper_segment__paper__paper_number=paper_number, page_number=page_number
+            )
+            raise ValueError(
+                f"There's already a FixedPage with paper_number '{paper_number}' and page_number '{page_number}' (id: {fp.id})"
+            )
+        except ObjectDoesNotExist:
+            pass
+
         with transaction.atomic():
             fp_obj = FixedPage.objects.create(
                 image=discard_obj.image,

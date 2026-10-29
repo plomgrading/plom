@@ -17,7 +17,7 @@ from django.contrib.auth.models import User
 
 from plom_server.Base.services import Settings
 from plom_server.Base.models import BaseImage
-from plom_server.Papers.models import Bundle, DiscardPage, Image, FixedPage
+from plom_server.Papers.models import Bundle, DiscardPage, Image
 from plom_server.Papers.services import SpecificationService, PaperInfoService
 from plom_server.Preparation.services import SourceService
 from ..services import ManageDiscardService, ManageScanService
@@ -402,25 +402,25 @@ def get_substitute_page_info(paper_number: int, page_number: int) -> dict[str, A
     version = PaperInfoService.get_version_from_paper_page(paper_number, page_number)
     substitute_image_pk = get_substitute_image(page_number, version).pk
 
-    kinds = set(
-        [
-            f.get_page_type_display()
-            for f in FixedPage.objects.filter(
-                paper__paper_number=paper_number, page_number=page_number
-            )
-        ]
-    )
-
-    if len(kinds) != 1:
-        raise RuntimeError("IDPage or DNMPage shared?  This is currently not allowed")
-    kind = kinds.pop()
+    id_pages = [SpecificationService.get_id_page_number()]
+    dnm_pages = SpecificationService.get_dnm_pages()
+    question_pages = SpecificationService.get_question_pages()
+    kinds = set()
+    if page_number in id_pages:
+        kinds.add("ID")
+    if page_number in dnm_pages:
+        kinds.add("DNM")
+    for qidx, qpages in question_pages.items():
+        if page_number in qpages:
+            kinds.add("QUESTION")
+            break
 
     return {
         "paper_number": paper_number,
         "page_number": page_number,
         "version": version,
         "substitute_image_pk": substitute_image_pk,
-        "kind": kind,
+        "kinds": kinds,
     }
 
 
