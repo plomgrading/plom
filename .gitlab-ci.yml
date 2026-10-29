@@ -146,7 +146,7 @@ djlint:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install djlint==1.46.4
+    - pip install djlint==1.47.1
   script:
     - djlint plom_server/templates/*/*.html plom_server/templates/*/*/*.html --lint
 
@@ -155,7 +155,7 @@ djlint-format:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install djlint==1.46.4
+    - pip install djlint==1.47.1
   script:
     - djlint plom_server/templates/*/*.html plom_server/templates/*/*/*.html --check
 
@@ -299,7 +299,7 @@ black:
   stage: static_analysis
   image: python:3.12
   before_script:
-    - pip3 install "black~=26.5.1"
+    - pip3 install "black~=26.10.1"
   script:
     - black --check --diff .
   allow_failure: true
@@ -320,7 +320,7 @@ coverage:
   needs: ["container-image"]
   image: $IM
   script:
-    - pip install pytest pytest-cov coverage[toml]~=7.16.0
+    - pip install pytest pytest-cov coverage[toml]~=7.17.0
     - coverage run -m pytest --ignore plom_server
     - coverage report --precision=2
     - coverage xml
@@ -363,8 +363,8 @@ pylint:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - pip install astroid~=4.3.1  # codespell:ignore astroid
-    - pip install pylint~=4.0.8
+    - pip install astroid~=4.3.4  # codespell:ignore astroid
+    - pip install pylint~=4.1.3
     - pip install brightspace-api  # required by a contrib script
   script:
     - pylint plom
@@ -383,7 +383,7 @@ mypy-type-checking:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - pip install mypy~=1.20.2
+    - pip install mypy~=2.4.1
   script:
     - mypy --version
     - mypy plom plom_server --python-ver 3.12 --install-types --non-interactive || true
@@ -409,7 +409,7 @@ flake8:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install flake8~=7.4.1
+    - pip install flake8~=7.5.0
   script:
     # first show all errors and warnings but don't fail
     - flake8 --exit-zero
@@ -422,7 +422,7 @@ ruff:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install ruff~=0.16.9
+    - pip install ruff~=0.17.3
   script:
     - ruff check .
     # ruff format .
@@ -433,7 +433,7 @@ count-no-docstring:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install ruff~=0.16.9
+    - pip install ruff~=0.17.3
   script:
     - EXCEPTIONS="D101,D102,D103,D104"
     # run once just for log out but don't fail
@@ -500,7 +500,7 @@ eslint:
   image: node:24
   stage: static_analysis
   script:
-    - npm install eslint@10.11.0 globals @eslint/js@10.0.1 @stylistic/eslint-plugin eslint-plugin-jsdoc@63.0
+    - npm install eslint@10.13.0 globals @eslint/js@10.0.1 @stylistic/eslint-plugin eslint-plugin-jsdoc@63.0
     - npx eslint plom_server/**/*.js
 
 
@@ -509,7 +509,7 @@ webplom_test:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - pip install coverage~=7.16.0
+    - pip install coverage~=7.17.0
     - pip install pytest pytest-mock pytest-django
   script:
     - export PYTHONPATH=$PWD
@@ -533,7 +533,7 @@ webplom_api_test:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - pip install coverage~=7.16.0
+    - pip install coverage~=7.17.0
     - pip install pytest pytest-mock pytest-django
   script:
     - export PYTHONPATH=$PWD
