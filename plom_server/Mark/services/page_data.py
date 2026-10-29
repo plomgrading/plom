@@ -2,7 +2,6 @@
 # Copyright (C) 2022-2023 Edith Coates
 # Copyright (C) 2023 Andrew Rechnitzer
 # Copyright (C) 2023-2026 Colin B. Macdonald
-# Copyright (C) 2026 Aidan Murphy
 
 from typing import Any
 
@@ -11,14 +10,12 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
 
 from plom_server.Papers.services import SpecificationService
-from plom_server.Papers.models import FixedPage, Image, MobilePage, PaperSegment
+from plom_server.Papers.models import FixedPage, Image, MobilePage
 
 
 @transaction.atomic
 def get_question_pages_list(papernum: int, question_index: int) -> list[dict[str, Any]]:
     """Return a list of objects describing pages in a paper related to a question.
-
-    TODO: call get_question_pages_metadata instead
 
     Args:
         papernum: paper number.
@@ -27,10 +24,10 @@ def get_question_pages_list(papernum: int, question_index: int) -> list[dict[str
     # get all the question pages of the paper that have images - prefetch the related image
     question_pages = (
         FixedPage.objects.filter(
-            paper_segment__paper__paper_number=papernum,
+            paper__paper_number=papernum,
             image__isnull=False,
-            paper_segment__question_index=question_index,
-            paper_segment__segment_type=PaperSegment.QUESTION,
+            question_index=question_index,
+            page_type=FixedPage.QUESTIONPAGE,
         )
         .order_by("page_number")
         .prefetch_related("image", "image__baseimage")
@@ -39,8 +36,7 @@ def get_question_pages_list(papernum: int, question_index: int) -> list[dict[str
     # so sort by id, which is their creation order.
     mobile_pages = (
         MobilePage.objects.filter(
-            paper_segment__paper__paper_number=papernum,
-            paper_segment__question_index=question_index,
+            paper__paper_number=papernum, question_index=question_index
         )
         .order_by("pk")  # TODO: or order_by("image__bundle_order")?
         .prefetch_related("image", "image__baseimage")
@@ -160,62 +156,85 @@ class PageDataService:
                     f"question index {question_index} is out of bounds {question_indices}"
                 )
 
-        # get all the fixed pages of the paper - prefetch the related image
-        # while filtering out ID and DNM pages
-        all_paper_segments = PaperSegment.objects.filter(paper__paper_number=papernum)
-        if not include_idpage:
-            all_paper_segments.exclude(segment_type=PaperSegment.ID)
-        if not include_dnmpages:
-            all_paper_segments.exclude(segment_type=PaperSegment.DNM)
-
-        all_paper_segments = all_paper_segments.prefetch_related(
-            "fixedpage_set", "mobilepage_set"
+        # get all the fixed pages of the paper that have images - prefetch the related image
+        fixed_pages = (
+            FixedPage.objects.filter(paper__paper_number=papernum, image__isnull=False)
+            .order_by("page_number")
+            .prefetch_related("image", "image__baseimage")
         )
 
-        # use a dict to dedupe
-        fixedpage_dict = {}
-        mobilepage_dict = {}
-        for seg in all_paper_segments:
-            fixed_pages = seg.fixedpage_set.all()
-            for fp in fixed_pages:
-                fixedpage_dict.setdefault(fp, []).append(seg)
-            mobile_pages = seg.mobilepage_set.all()
-            for mp in mobile_pages:
-                mobilepage_dict.setdefault(mp, []).append(seg)
+        # possibly filter out ID and DNM pages
+        if not include_idpage:
+            fixed_pages = fixed_pages.exclude(page_type=FixedPage.IDPAGE)
+        if not include_dnmpages:
+            fixed_pages = fixed_pages.exclude(page_type=FixedPage.DNMPAGE)
 
-        for fp, seg_list in fixedpage_dict.items():
-            question_list = [
-                s.question_index for s in seg_list if s.question_index is not None
-            ]
+        # mobile-pages in id order (which is their creation order)
+        mobile_pages = (
+            MobilePage.objects.filter(paper__paper_number=papernum)
+            .order_by("pk")  # TODO: or order_by("image__bundle_order")?
+            .prefetch_related("image", "image__baseimage")
+        )
+
+        for page in fixed_pages:
+            if question_index is None:
+                # TODO: or is it better to not include this key?  That's likely
+                # what the legacy server does...
+                included = True
+            else:
+                if page.page_type == FixedPage.QUESTIONPAGE:
+                    included = page.question_index == question_index
+                else:
+                    included = False
+            if page.page_type == FixedPage.QUESTIONPAGE:
+                prefix = "t"
+            elif page.page_type == FixedPage.IDPAGE:
+                prefix = "id"
+            elif page.page_type == FixedPage.DNMPAGE:
+                prefix = "dnm"
+            else:
+                raise NotImplementedError(f"Page type {type(page)} not handled")
             pages_metadata.append(
                 {
-                    # TODO: API break here - the client (rudely) relies on the pagename
-                    # format for information
-                    "pagename": f"pg {fp.page_number}",
-                    "md5": fp.image.baseimage.image_hash,
-                    "included": question_index in question_list,
-                    "order": fp.page_number,
-                    "id": fp.image.pk,
-                    "orientation": fp.image.rotation,
-                    "server_path": str(fp.image.baseimage.image_file.path),
+                    "pagename": f"{prefix}{page.page_number}",
+                    "md5": page.image.baseimage.image_hash,
+                    "included": included,
+                    "order": page.page_number,
+                    "id": page.image.pk,
+                    "orientation": page.image.rotation,
+                    "server_path": str(page.image.baseimage.image_file.path),
                 }
             )
 
-        for index, (mp, seg_list) in enumerate(mobilepage_dict.items()):
-            question_list = [
-                s.question_index for s in seg_list if s.question_index is not None
-            ]
+        # make a dict which counts how many mobile pages for each
+        # question as we iterate through the list. We use this so that
+        # we can "name" each mobile page according to both its
+        # question index, and its order within the mobiles pages for
+        # that question. Hence mobile pages for question 2 would be named as
+        # e2.1, e2.2, e2.3, and so on.
+        # but since those pages are not necessarily in order in the system we
+        # need to keep count as we go.
+        question_mobile_page_count: dict[int, int] = {}
+
+        for page in mobile_pages:
+            qidx = page.question_index
+            question_mobile_page_count.setdefault(qidx, 0)
+            question_mobile_page_count[qidx] += 1
+            if qidx == MobilePage.DNM_qidx:
+                pagename = f"ednm.{question_mobile_page_count[qidx]}"
+            else:
+                pagename = f"e{qidx}.{question_mobile_page_count[qidx]}"
             pages_metadata.append(
                 {
-                    # TODO: API break here - the client (rudely) relies on the pagename
-                    # format for information
-                    "pagename": f"extra pg {index+1}",
-                    "md5": mp.image.baseimage.image_hash,
-                    "included": question_index in question_list,
-                    "order": mp.page_number,
-                    "id": mp.image.pk,
-                    "orientation": mp.image.rotation,
-                    "server_path": str(mp.image.baseimage.image_file.path),
+                    "pagename": pagename,
+                    "md5": page.image.baseimage.image_hash,
+                    "included": qidx == question_index,
+                    # WARNING - HACKERY HERE vvvvvvvv
+                    "order": len(pages_metadata) + 1,
+                    # WARNING - HACKERY HERE ^^^^^^^^
+                    "id": page.image.pk,
+                    "orientation": page.image.rotation,
+                    "server_path": str(page.image.baseimage.image_file.path),
                 }
             )
 
