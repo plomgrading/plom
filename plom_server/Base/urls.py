@@ -5,7 +5,6 @@
 from django.urls import path
 from .views import TroublesAfootGenericErrorView
 from .views import Home, ServerStatusView, ResetView
-from schema_graph.views import Schema
 
 urlpatterns = [
     path("", Home.as_view(), name="home"),
@@ -16,5 +15,4 @@ urlpatterns = [
     ),
     path("reset/", ResetView.as_view(), name="reset"),
     path("server_status", ServerStatusView.as_view(), name="server_status"),
-    path("schema/", Schema.as_view()),
 ]
