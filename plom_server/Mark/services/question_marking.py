@@ -134,7 +134,7 @@ class QuestionMarkingService:
             available = available.filter(num_required_tags_match__gte=len(all_tags))
 
         if exclude_tagged_for_others:
-            users = User.objects.all()
+            users = User.objects.values_list("username", flat=True)
             other_user_tags = [f"@{u}" for u in users if u != user]
             # anything explicitly in tags should not be filtered here
             other_user_tags = [x for x in other_user_tags if x not in prefer_tags]
