@@ -20,9 +20,8 @@ from django_huey import get_queue
 from plom.common.exceptions import PlomDependencyConflict, PlomDatabaseCreationError
 from plom_server.Authentication.services import AuthService
 from plom_server.Base.base_group_views import RoleRequiredView
-from plom_server.Base.services import Settings, database_service
+from plom_server.Base.services import Settings, database_service, externalStatusService
 from plom_server.Base.services.javascript_licensing import JavascriptLicensingService
-from plom_server.Base.services import externalStatusService
 from plom_server.Papers.services import SpecificationService
 from plom_server.Scan.services import ScanService
 
