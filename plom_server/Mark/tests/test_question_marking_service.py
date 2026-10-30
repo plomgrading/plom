@@ -148,7 +148,6 @@ class QuestionMarkingServiceTests(TestCase):
         Implementation detail: without ``distinct=True`` in service, some
         separate tag-table joins might multiply and inflate the count.
         """
-
         t1 = baker.make(MarkingTask, status=MarkingTask.TO_DO, paper__paper_number=1)
 
         tag_a = baker.make(MarkingTaskTag, text="a")
