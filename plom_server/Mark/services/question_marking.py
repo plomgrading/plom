@@ -130,9 +130,6 @@ class QuestionMarkingService:
             other_user_tags = [x for x in other_user_tags if x not in all_tags]
             available = available.exclude(markingtasktag__text__in=other_user_tags)
 
-        if not available.exists():
-            return None
-
         meh = available.order_by(
             "-num_prefer_tags_match",
             "-marking_priority",
