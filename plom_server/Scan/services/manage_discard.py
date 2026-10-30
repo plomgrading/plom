@@ -268,15 +268,10 @@ class ManageDiscardService:
         except ObjectDoesNotExist as e:
             raise ValueError(f"An image with pk {image_pk} does not exist.") from e
         # Assume FixedPage, MobilePage, or DiscardPage
-        if image_obj.fixedpage_set.exists():
-            self.discard_pushed_fixed_page(
-                user_obj, image_obj.fixedpage_set.first().pk, dry_run=False
-            )
-        elif image_obj.mobilepage_set.exists():
-            for mp_obj in image_obj.mobilepage_set.all():
-                self._discard_mobile_page(user_obj, mp_obj)
-        else:
-            pass
+        for fp in image_obj.fixedpage_set.all():
+            self.discard_pushed_fixed_page(user_obj, fp.pk, dry_run=False)
+        for mp_obj in image_obj.mobilepage_set.all():
+            self._discard_mobile_page(user_obj, mp_obj)
 
     def discard_pushed_page_cmd(
         self,
