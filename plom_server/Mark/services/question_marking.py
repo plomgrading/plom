@@ -141,13 +141,16 @@ class QuestionMarkingService:
             other_user_tags = [x for x in other_user_tags if x not in all_tags]
             available = available.exclude(markingtasktag__text__in=other_user_tags)
 
-        meh = available.order_by(
+        available = available.order_by(
             "-num_prefer_tags_match",
             "-marking_priority",
             "paper__paper_number",
             "question_index",
         )
-        return meh.first()
+        # Potentially useful for debugging:
+        # print(available.query())
+        # print(available.explain())
+        return available.first()
 
     @staticmethod
     def _user_can_update_task(user: User, task: MarkingTask) -> bool:
