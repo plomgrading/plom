@@ -297,6 +297,9 @@ class MgetPageDataQuestionInContext(APIView):
                 include_dnmpages=True,
                 _include_pagenames=True,  # TODO: used by client in some cases
             )
+            for datadict in pagedata:
+                datadict["is_idpage"] = "ID" in datadict["contents"]
+
         except ObjectDoesNotExist as e:
             return _error_response(
                 f"Paper {papernum} does not exist: {e}", status.HTTP_409_CONFLICT

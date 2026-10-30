@@ -192,6 +192,9 @@ class MarkTask(APIView):
                 _include_pagenames=False,
             )
             pagedata = [x for x in pagedata if question_idx in x["contents"]]
+            for datadict in pagedata:
+                datadict["is_idpage"] = "ID" in datadict["contents"]
+
             tags = MarkingTaskService().get_tags_for_task_pk(task.pk)
             return Response([pagedata, tags, task.pk])
 
