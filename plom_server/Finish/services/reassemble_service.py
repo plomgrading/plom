@@ -23,7 +23,7 @@ from django.db.models import Q
 from django.utils.text import slugify
 from huey.contrib.djhuey import db_task
 from huey.contrib.djhuey import HUEY as huey
-from huey.api import Task
+from huey.api import Task as HueyTask
 import zipfly
 
 from plom.finish import make_cover_page, reassemble
@@ -954,7 +954,7 @@ def huey_reassemble_paper(
     total_score_list: None | list[float] = None,
     question_score_lists: None | dict[int, list[float]] = None,
     _debug_be_flaky: bool = False,
-    task: Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Reassemble a single paper, updating the database with progress and resulting PDF.
 

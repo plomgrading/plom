@@ -23,7 +23,7 @@ from django.db.models import Q
 from django.utils.text import slugify
 from huey.contrib.djhuey import db_task
 from huey.contrib.djhuey import HUEY as huey
-from huey.api import Task
+from huey.api import Task as HueyTask
 
 from plom_server.Scan.services import ManageScanService
 from plom_server.Base.models import HueyTaskTracker
@@ -451,7 +451,7 @@ def huey_build_soln_for_paper(
     *,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Build a solution pdf for a single paper, updating the database with progress and resulting PDF.
 

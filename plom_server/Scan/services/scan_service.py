@@ -36,7 +36,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from huey.contrib.djhuey import db_task
 from huey.exceptions import CancelExecution
-from huey.api import Task
+from huey.api import Task as HueyTask
 from huey.contrib.djhuey import HUEY as huey
 import pymupdf
 
@@ -1720,7 +1720,7 @@ def huey_split_bundle_chore(
     tracker_pk: int,
     read_after: bool = False,
     _debug_be_flaky: bool = False,
-    task: Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Split a PDF document into individual page images.
 
@@ -1892,7 +1892,7 @@ def huey_read_qr_codes_chore(
     *,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Read the QR codes of a bunch of pages.
 

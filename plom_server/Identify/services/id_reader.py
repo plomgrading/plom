@@ -25,7 +25,7 @@ from django.core.exceptions import ObjectDoesNotExist, MultipleObjectsReturned
 from django.db import transaction
 from huey.contrib.djhuey import db_task
 from huey.exceptions import CancelExecution
-from huey.api import Task
+from huey.api import Task as HueyTask
 from huey.contrib.djhuey import HUEY as huey
 
 from plom_server.Base.models import HueyTaskTracker
@@ -390,7 +390,7 @@ def huey_id_reading_task(
     use_existing_heatmaps: bool,
     *,
     tracker_pk: int,
-    task: Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Run the id reading process in the background via Huey.
 

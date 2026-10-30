@@ -20,7 +20,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
 from django.db import transaction
 from django.db.models import Q
-from huey.api import Task
+from huey.api import Task as HueyTask
 from huey.contrib.djhuey import db_task
 from huey.contrib.djhuey import HUEY as huey
 
@@ -60,7 +60,7 @@ def huey_build_single_paper(
     qr_code_size: float | int | None = None,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Build a single paper and optionally prename it.
 

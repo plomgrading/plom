@@ -9,7 +9,7 @@
 import logging
 
 from huey import signals as huey_signals
-from huey.api import Task
+from huey.api import Task as HueyTask
 from huey.contrib.djhuey import HUEY as huey
 
 from django.contrib.auth.models import User
@@ -362,7 +362,7 @@ class BaseImage(models.Model):
 
 
 @huey.signal(huey_signals.SIGNAL_ERROR)
-def on_huey_task_error(signal, task: Task, exc):
+def on_huey_task_error(signal, task: HueyTask, exc):
     """Action to take when a Huey task fails."""
     log.error(f"Error in task {task.id} {task.name} {task.args} - {exc}")
 
@@ -388,7 +388,7 @@ def on_huey_task_error(signal, task: Task, exc):
 
 
 @huey.signal(huey_signals.SIGNAL_INTERRUPTED)
-def on_huey_task_interrupted(signal, task: Task):
+def on_huey_task_interrupted(signal, task: HueyTask):
     log.warning(f"Interrupt was sent to task {task.id} - {task.name} {task.args}")
 
     # Note: using filter except of a exception on DoesNotExist because I think
@@ -413,7 +413,7 @@ def on_huey_task_interrupted(signal, task: Task):
 
 
 @huey.signal(huey_signals.SIGNAL_TIMEOUT)
-def on_huey_task_timeout(signal, task: Task):
+def on_huey_task_timeout(signal, task: HueyTask):
     log.error(f"Timeout for {task.id} - {task.name} {task.args}")
 
     # Note: using filter except of a exception on DoesNotExist because I think
@@ -436,7 +436,7 @@ def on_huey_task_timeout(signal, task: Task):
 
 
 @huey.signal(huey_signals.SIGNAL_REVOKED, huey_signals.SIGNAL_CANCELED)
-def on_huey_task_not_executed(signal, task: Task):
+def on_huey_task_not_executed(signal, task: HueyTask):
     """Action to take when a Huey task was not executed."""
     log.warning(f"Huey task not executed: {task.id} {task.name} {signal}")
 

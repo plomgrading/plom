@@ -20,7 +20,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.forms.models import model_to_dict
 from django.db import transaction
 from huey.contrib.djhuey import db_task
-from huey.api import Task
+from huey.api import Task as HueyTask
 from django.db.models import Count, Max
 from django.db.models import QuerySet
 
@@ -1716,7 +1716,7 @@ def huey_cluster_single_qv(
     *,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Build a cluster mapping for a single clustering job.
 

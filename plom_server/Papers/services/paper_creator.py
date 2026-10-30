@@ -14,7 +14,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db.utils import IntegrityError
 from django.db import transaction
 from huey.contrib.djhuey import db_task
-from huey.api import Task
+from huey.api import Task as HueyTask
 from huey.exceptions import CancelExecution
 from huey.contrib.djhuey import HUEY as huey
 
@@ -34,7 +34,7 @@ def huey_populate_whole_db(
     qv_map: dict[int, dict[int | str, int]],
     *,
     tracker_pk: int,
-    task: Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Populate the database in a background Huey chore.
 
@@ -100,7 +100,7 @@ def huey_populate_whole_db(
 
 # The decorated function returns a ``huey.api.Result``
 @db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
-def huey_evacuate_whole_db(*, tracker_pk: int, task: Task | None = None) -> bool:
+def huey_evacuate_whole_db(*, tracker_pk: int, task: HueyTask | None = None) -> bool:
     """Populate the database in a background Huey chore.
 
     Keyword Args:
@@ -142,7 +142,7 @@ def huey_evacuate_then_populate_whole_db(
     qv_map: dict[int, dict[int | str, int]],
     *,
     tracker_pk: int,
-    task: Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Evacuate then populate the database in a background Huey chore.
 
