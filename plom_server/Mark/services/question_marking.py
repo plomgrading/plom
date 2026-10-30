@@ -111,12 +111,6 @@ class QuestionMarkingService:
         if max_paper_num:
             available = available.filter(paper__paper_number__lte=max_paper_num)
 
-        for tag in all_tags:
-            print(f"checking tag {tag}")
-            available = available.filter(markingtasktag__text=tag)
-            print(len(available))
-            print(available)
-
         # Count how many of each task's tags appear in prefer_tags
         available = available.annotate(
             num_prefer_tags_match=Count(
@@ -126,6 +120,12 @@ class QuestionMarkingService:
         )
         # Note that `annotate` adds the field to returned value: if
         # you don't want that, see `alias` (although didn't work for me).
+
+        for tag in all_tags:
+            # print(f"checking tag {tag}")
+            available = available.filter(markingtasktag__text=tag)
+            # print(len(available))
+            # print(available)
 
         if exclude_tagged_for_others:
             users = User.objects.all()
