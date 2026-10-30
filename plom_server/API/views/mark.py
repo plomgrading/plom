@@ -185,14 +185,17 @@ class ResetTask(APIView):
 # GET: /pagedata/{papernum}
 # GET: /pagedata/{papernum}/context/{questionidx}
 class MgetPageDataQuestionInContext(APIView):
-    """Get page metadata for a paper optionally with a question highlighted.
+    """Get page metadata for a paper, optionally restricted to a question on that paper.
 
     APIs backed by this routine return a JSON response with a list of
-    dicts, where each dict has keys: `pagename`, `md5`, `included`,
-    `order`, `id`, `orientation`, `server_path` as documented below.
+    dicts, where each dict has keys: `pagename`, `md5`, `contents`,
+    `order`, `id`, `orientation`, `server_path`, `is_idpage` as documented below.
 
-    This routine returns all pages, including ID pages, DNM pages and
-    various sorts of extra pages.
+    This routine can and does return all applicable pages by default, including
+    ID pages, DNM pages and various sorts of extra pages. The query param
+    `include_idpages` can be provided with values "true" or "false" (case insensitive)
+    to indicate whether ID pages should be included; if it's not provided, the
+    server will return ID pages.
 
     A 409 is returned with an explanation if paper number not found.
 
@@ -201,7 +204,8 @@ class MgetPageDataQuestionInContext(APIView):
     `pagename`
         A string something like `"t2"`.  Reasonable to use
         as a thumbnail label for the image or in other cases where
-        a very short string label is required.
+        a very short string label is required. This doesn't have a
+        consistent format and shouldn't be used to filter the data.
 
     `md5`
         A string of the md5sum of the image.
@@ -244,31 +248,39 @@ class MgetPageDataQuestionInContext(APIView):
         stores the file in this location, although the current
         implementation does.
 
-    `included`
-        boolean, did the server *originally* have this page
-        included in question index `question`?.  Note that clients
-        may pull other pages into their annotating; you can only
-        rely on this information for initializing a new annotating
-        session.  If you're e.g., editing an existing annotation,
-        you should rely on the info from that existing annotation
-        instead of this.
+    `contents`
+        A list of integers (and/or possibly "ID" or "DNM"). The
+        *original* contents of the page according to the server,
+        where an integer is a question index, "ID" is an identifying
+        page, and "DNM" means "do-not-mark".
+        Note that clients may pull other pages into their annotating;
+        you can only rely on this information for initializing a new
+        annotating session.  If you're e.g., editing an existing
+        annotation, you should rely on the info from that existing
+        annotation instead of this.
+
+    `is_idpage`
+        A bool indicating whether the page contains information which
+        identifies the student/examinee.
 
     Example::
 
         [
           {'pagename': 't2',
            'md5': 'e4e131f476bfd364052f2e1d866533ea',
-           'included': False,
+           'contents': [2],
            'order': None,
-           'id': 19',
+           'id': 19,
+           'is_idpage': False,
            'orientation': 0
            'server_path': 'pages/originalPages/t0004p02v1.86784dd1.png',
           },
           {'pagename': 't3',
            'md5': 'a896cb05f2616cb101df175a94c2ef95',
-           'included': True,
+           'contents': ['ID', 1],
            'order': 1,
            'id': 20,
+           'is_idpage': True,
            'orientation': 270
            'server_path': 'pages/originalPages/t0004p03v2.ef7f9754.png',
           }
@@ -278,7 +290,19 @@ class MgetPageDataQuestionInContext(APIView):
     def get(
         self, request: Request, *, papernum: int, questionidx: int | None = None
     ) -> Response:
-        """Get page metadata for a paper optionally with a question highlighted."""
+        """Get page metadata for a paper.
+
+        Optionally the page metadata can be restricted to that of a
+        single question on the paper.
+        """
+        include_idpages = request.query_params.get("include_idpages", "true")
+        if include_idpages.casefold() not in ["true", "false"]:
+            return _error_response(
+                f'query param "include_idpages={include_idpages}" is not acceptable. Please provide "true" or "false" (case insensitive).',
+                status.HTTP_400_BAD_REQUEST,
+            )
+
+        include_idpages = False if include_idpages.lower() == "false" else True
         try:
             # we need include_idpage here b/c this APIView Class serves two different
             # API calls: one of which wants all pages.  Its also documented above that
@@ -288,10 +312,13 @@ class MgetPageDataQuestionInContext(APIView):
             pagedata = PageDataService.get_pagedata(
                 papernum,
                 question_index=questionidx,
-                include_idpage=True,
+                include_idpage=include_idpages,
                 include_dnmpages=True,
                 _include_pagenames=True,  # TODO: used by client in some cases
             )
+            for datadict in pagedata:
+                datadict["is_idpage"] = "ID" in datadict["contents"]
+
         except ObjectDoesNotExist as e:
             return _error_response(
                 f"Paper {papernum} does not exist: {e}", status.HTTP_409_CONFLICT

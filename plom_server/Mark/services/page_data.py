@@ -65,7 +65,9 @@ class PageDataService:
                 {
                     'pagename': (str) 't{page_number}' for test-pages, 'e{page_number}' for extra pages, etc,
                     'md5': (str) image hash,
-                    'included' (bool) was this included in the original question?,
+                    'contents' (list[str | int]): the question indices (int) to which
+                        this page was originally assigned, or strings "DNM" or "ID" if
+                        the page was a "do-not-mark" or ID page.
                     'order' (int) order within a question,
                     'id' (int) image public key,
                     'orientation' (int) image orientation,
@@ -108,26 +110,21 @@ class PageDataService:
         )
 
         for page in fixed_pages:
-            if question_index is None:
-                # TODO: or is it better to not include this key?  That's likely
-                # what the legacy server does...
-                included = True
-            else:
-                if page.page_type == FixedPage.QUESTIONPAGE:
-                    included = page.question_index == question_index
-                else:
-                    included = False
+            contents = set()
             if page.page_type == FixedPage.QUESTIONPAGE:
+                contents.add(page.question_index)
                 prefix = "t"
             elif page.page_type == FixedPage.IDPAGE:
+                contents.add("ID")
                 prefix = "id"
             elif page.page_type == FixedPage.DNMPAGE:
+                contents.add("DNM")
                 prefix = "dnm"
             else:
                 raise NotImplementedError(f"Page type {type(page)} not handled")
             d = {
                 "md5": page.image.baseimage.image_hash,
-                "included": included,
+                "contents": list(contents),
                 "order": page.page_number,
                 "id": page.image.pk,
                 "orientation": page.image.rotation,
@@ -157,9 +154,10 @@ class PageDataService:
 
         for page in mobile_pages:
             qidx = page.question_index
+            contents = [page.question_index]
             d = {
                 "md5": page.image.baseimage.image_hash,
-                "included": qidx == question_index,
+                "contents": contents,
                 # WARNING - HACKERY HERE vvvvvvvv
                 "order": len(pages_metadata) + 1,
                 # WARNING - HACKERY HERE ^^^^^^^^

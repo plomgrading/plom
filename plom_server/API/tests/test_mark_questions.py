@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025 Bryan Tanady
 # Copyright (C) 2025-2026 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 import json
 from typing import Any
@@ -18,21 +19,34 @@ from plom_server.Mark.models import MarkingTask, MarkingTaskTag
 from plom_server.Mark.services import QuestionMarkingService, PageDataService
 from plom_server.TestingSupport.utils import config_test
 
-# TODO: some mess here about our custom config_test and the pytest.fixture stuff...
 
-
-@pytest.mark.usefixtures("marking_test_setup")
-@config_test({"test_spec": "demo"})
+@pytest.mark.usefixtures("minimum_client_setup")
 class TestMarkQuestionAPI:
 
     @pytest.fixture(autouse=True)
-    def setup(self, marking_test_setup) -> None:
+    @config_test(
+        {
+            "test_spec": "demo",
+            "test_sources": "demo",
+            "classlist": "demo",
+            "num_to_produce": 10,
+            "auto_init_tasks": True,
+        }
+    )
+    def setup(self, minimum_client_setup) -> None:
         """For each testcase we call this setup."""
-        self.non_auth_client: APIClient = marking_test_setup["non_auth_client"]
-        self.auth_client: APIClient = marking_test_setup["auth_client"]
-        self.paper: Paper = marking_test_setup["paper"]
-        self.task: MarkingTask = marking_test_setup["task"]
-        self.tag: MarkingTaskTag = marking_test_setup["tag"]
+        self.non_auth_client: APIClient = minimum_client_setup["non_auth_client"]
+        self.auth_client: APIClient = minimum_client_setup["auth_client"]
+
+        self.paper: Paper = Paper.objects.get(paper_number=1)
+        self.all_tasks = MarkingTask.objects.all()
+        self.task: MarkingTask = MarkingTask.objects.get(
+            paper=self.paper,
+            question_index=2,
+        )
+        self.tag: MarkingTaskTag = MarkingTaskTag.objects.create(text="tag")
+        self.tag.task.add(self.task)
+        self.tag.save()
 
         # marking/annot data
         self.fake_mark_data: dict[str, Any] = {
@@ -70,7 +84,8 @@ class TestMarkQuestionAPI:
 
     def test_claim_non_existent_task(self) -> None:
         """Test PATCH: /MK/tasks/{code} for non-existent task."""
-        code = "0001g1"
+        # lazy, we assume Q400 doesn't exist
+        code = "0001g400"
         url = reverse("api_mark_task", kwargs={"code": code})
         resp = self.auth_client.patch(url)
         assert resp.status_code == status.HTTP_404_NOT_FOUND
@@ -89,7 +104,7 @@ class TestMarkQuestionAPI:
             b. If attempting to claim an assigned task return a 409 (CONFLICT) status.
         """
         # mock PageDataService that provides question_data
-        dummy_question_data = [{"a": 1, "b": 2, "included": True}]
+        dummy_question_data = [{"a": 1, "b": 2, "contents": [2]}]
 
         mocker.patch.object(
             PageDataService,
@@ -175,7 +190,8 @@ class TestMarkQuestionAPI:
 
         Ensures that server responds with status 410.
         """
-        code = "0001g1"
+        # assume Q400 doesn't exist
+        code = "0001g400"
         url = reverse("api_mark_task", kwargs={"code": code})
 
         # Prepare mock file
@@ -212,12 +228,13 @@ class TestMarkQuestionAPI:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.json() == self.task.code
 
-        # claim the only one task in the setup
-        url = reverse("api_mark_task", kwargs={"code": self.task.code})
-        resp = self.auth_client.patch(url, {"version": 0})
-        assert resp.status_code == status.HTTP_200_OK
+        # claim all tasks in the setup
+        for t in self.all_tasks:
+            url = reverse("api_mark_task", kwargs={"code": t.code})
+            resp = self.auth_client.patch(url, {"version": 0})
+            assert resp.status_code == status.HTTP_200_OK
 
-        # now get the task again
+        # now try to claim another task
         url = reverse("api_mark_task_next")
         resp = self.auth_client.get(url, {"q": self.task.question_index})
         assert resp.status_code == status.HTTP_204_NO_CONTENT
@@ -274,7 +291,7 @@ class TestMarkQuestionAPI:
 
         response_body = response.json()
 
-        assert response_body["total_tasks"] == 1
+        assert response_body["total_tasks"] == 10
         assert response_body["total_tasks_marked"] == 1
 
     def test_submit_too_much_data(self) -> None:

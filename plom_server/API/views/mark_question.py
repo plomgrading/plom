@@ -146,8 +146,10 @@ class MarkTask(APIView):
         standard to return only the task id.
 
         Currently, to be consistent with older API revisions, we strip out
-        the `included=False` rows.  This could change in the future; you
-        should probably do the same at your end.
+        the rows which don't (originally) feature the specified question in
+        their "contents" key.
+        This could change in the future; you should probably do the same at
+        your end.
         """
         calling_user = request.user
         group_list = list(request.user.groups.values_list("name", flat=True))
@@ -189,7 +191,10 @@ class MarkTask(APIView):
                 include_dnmpages=True,
                 _include_pagenames=False,
             )
-            pagedata = [x for x in pagedata if x["included"]]
+            pagedata = [x for x in pagedata if question_idx in x["contents"]]
+            for datadict in pagedata:
+                datadict["is_idpage"] = "ID" in datadict["contents"]
+
             tags = MarkingTaskService().get_tags_for_task_pk(task.pk)
             return Response([pagedata, tags, task.pk])
 

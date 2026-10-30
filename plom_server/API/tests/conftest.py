@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025 Bryan Tanady
 # Copyright (C) 2025 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 """conftest.py is a default configuration file for Pytest.
 
@@ -16,11 +17,14 @@ from rest_framework.test import APIClient
 
 from plom_server.Authentication.services import AuthService
 from plom_server.Base.models import User
-from plom_server.Papers.models import Paper
-from plom_server.Mark.models import MarkingTask, MarkingTaskTag
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "plom_server.settings")
 django.setup()
+
+
+# #4319 these fixtures should minimally emulate a client. Assessment-based database
+# config should be handled by testing utils:
+# from plom_server.TestingSupport.utils import config_test
 
 
 @pytest.fixture
@@ -64,7 +68,7 @@ def auth_client(api_client: APIClient, user: User) -> APIClient:
 
 
 @pytest.fixture
-def minimum_test_setup(
+def minimum_client_setup(
     db, api_client: APIClient, auth_client: APIClient
 ) -> dict[str, Any]:
     """This setup minimum environment for testing.
@@ -72,32 +76,4 @@ def minimum_test_setup(
     Returns:
         A dict with these keys: [non_auth_client, auth_client, paper]
     """
-    paper = Paper.objects.create(paper_number=1)
-    return {"non_auth_client": api_client, "auth_client": auth_client, "paper": paper}
-
-
-@pytest.fixture
-def marking_test_setup(db, minimum_test_setup: dict[str, Any]) -> dict[str, Any]:
-    """This setup minimum environment for marking API testing.
-
-    Current environment contains each of [non_auth_client, auth_client, paper, task, tag].
-        1. Paper has paper_number 1.
-        2. task is for paper_number=1 question_index=2
-        3. tag is for the above task.
-
-    Returns:
-        A dict with these keys: [non_auth_client, auth_client, paper, task, tag].
-    """
-    task = MarkingTask.objects.create(
-        paper=minimum_test_setup["paper"],
-        question_index=2,
-        question_version=1,
-        code="0001g2",
-    )
-    tag = MarkingTaskTag.objects.create(text="tag")
-    tag.task.add(task)
-    tag.save()
-
-    result = minimum_test_setup.copy()
-    result.update({"task": task, "tag": tag})
-    return result
+    return {"non_auth_client": api_client, "auth_client": auth_client}
