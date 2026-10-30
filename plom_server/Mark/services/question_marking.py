@@ -117,7 +117,7 @@ class QuestionMarkingService:
             )
         )
         # Note that `annotate` adds the field to returned value: if
-        # you don't want that, see `alias` (although didn't work for me).
+        # you don't want that, see `alias`.
 
         for tag in all_tags:
             available = available.filter(markingtasktag__text=tag)
