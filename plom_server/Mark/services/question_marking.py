@@ -96,6 +96,8 @@ class QuestionMarkingService:
             how many of the preferred tags it matched.
         """
         available = MarkingTask.objects.filter(status=MarkingTask.TO_DO)
+        # TODO?  I thought not b/c this is all one query (?)
+        # .prefetch_related("markingtasktag_set")
 
         if question_idx:
             available = available.filter(question_index=question_idx)
@@ -110,7 +112,10 @@ class QuestionMarkingService:
             available = available.filter(paper__paper_number__lte=max_paper_num)
 
         for tag in all_tags:
+            print(f"checking tag {tag}")
             available = available.filter(markingtasktag__text=tag)
+            print(len(available))
+            print(available)
 
         # Count how many of each task's tags appear in prefer_tags
         available = available.annotate(
@@ -133,12 +138,18 @@ class QuestionMarkingService:
         if not available.exists():
             return None
 
-        return available.order_by(
+        meh = available.order_by(
             "-num_prefer_tags_match",
             "-marking_priority",
             "paper__paper_number",
             "question_index",
-        ).first()
+        )
+        print(f"AAA: len = {len(meh)}, prefer_tags={prefer_tags}")
+        for x in meh:
+            print(f"  --- {x}")
+            print(f"    {x.num_prefer_tags_match}")
+            print(f"    {x.markingtasktag_set.all()}")
+        return meh.first()
 
     @staticmethod
     def _user_can_update_task(user: User, task: MarkingTask) -> bool:
