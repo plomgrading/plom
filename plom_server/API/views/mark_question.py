@@ -63,7 +63,7 @@ class MarkTaskNextAvailable(APIView):
         will be considered.
 
         Query parameter ``prefer_tag`` states a *preferences* for
-        tasks that that tag.
+        tasks with that tag.
         Note its not a *requirement*: you can still receive tasks that
         do not match the tag.  E.g., if user "carla" asks for tasks
         tagged for ``@carla``, they can still get untagged tasks, or
