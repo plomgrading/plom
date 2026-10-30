@@ -93,25 +93,25 @@ class TestManageDiscard(TestCase):
     def test_discard_idpage(self) -> None:
         # TODO: check that this does anything
         id1 = FixedPage.objects.get(paper_segment__segment_type=PaperSegment.ID)
-        self.mds.discard_pushed_fixed_page(self.user0, id1.pk, dry_run=False)
+        self.mds.discard_pushed_fixed_page(self.user0, id1.pk)
 
     def test_discard_dnm(self) -> None:
         # TODO: check that this does anything
         dnm1 = FixedPage.objects.filter(
             paper_segment__segment_type=PaperSegment.DNM
         ).first()
-        self.mds.discard_pushed_fixed_page(self.user0, dnm1.pk, dry_run=False)
+        self.mds.discard_pushed_fixed_page(self.user0, dnm1.pk)
 
     def test_discard_questionpage(self) -> None:
         # TODO: check that this does anything
         qp1 = FixedPage.objects.filter(paper_segment__question_index=1).first()
-        self.mds.discard_pushed_fixed_page(self.user0, qp1.pk, dry_run=False)
+        self.mds.discard_pushed_fixed_page(self.user0, qp1.pk)
 
     def test_discard_fixedpage_exceptions(self) -> None:
         # find the largest pk and increase by 1 to get a PK that is not in the table
         pk_not_there = FixedPage.objects.latest("pk").pk + 1
         with self.assertRaisesRegex(ValueError, "does not exist"):
-            self.mds.discard_pushed_fixed_page(self.user0, pk_not_there, dry_run=False)
+            self.mds.discard_pushed_fixed_page(self.user0, pk_not_there)
 
     def test_discard_mobile_page(self) -> None:
         """Test discard_mobile_page."""
@@ -122,7 +122,6 @@ class TestManageDiscard(TestCase):
             self.mds.discard_pushed_mobile_page,
             self.user0,
             pk_not_there,
-            dry_run=False,
         )
 
     def test__discard_mobile_page(self) -> None:
@@ -375,9 +374,7 @@ class TestManageDiscard(TestCase):
         # (2) marking tasks are invalidated
         # (3) Fixed pages and MobilePages have been deleted
         # (4) a discard page is created for each Fixed and Mobile Page
-        self.mds.discard_whole_paper_by_number(
-            self.user0, self.paper1.paper_number, dry_run=False
-        )
+        self.mds.discard_whole_paper_by_number(self.user0, self.paper1.paper_number)
 
         # (1)
         idtask.refresh_from_db()
@@ -424,9 +421,7 @@ class TestManageDiscard(TestCase):
         # (2) marking tasks are invalidated
         # (3) Fixed pages and MobilePages have been deleted
         # (4) a discard page is created for each Fixed and Mobile Page
-        self.mds.discard_whole_paper_by_number(
-            self.user0, self.paper1.paper_number, dry_run=False
-        )
+        self.mds.discard_whole_paper_by_number(self.user0, self.paper1.paper_number)
 
         # (1)
         idtask.refresh_from_db()

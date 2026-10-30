@@ -68,7 +68,7 @@ class ManageDiscardService:
         return reason
 
     def discard_pushed_staging_bundle_contents(
-        self, user_obj: User, staging_bundle_id: int, *, dry_run: bool = True
+        self, user_obj: User, staging_bundle_id: int
     ) -> str:
         """Discard all pages pushed in a given StagingBundle.
 
@@ -80,12 +80,8 @@ class ManageDiscardService:
             user_obj: the User who is discarding
             staging_bundle_id: the id of the bundle being discarded
 
-        Keyword Args:
-            dry_run: really do it or just pretend?
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
 
         Raises:
             ValueError: Attempting to discard the contents of an unpushed bundle.
@@ -96,51 +92,37 @@ class ManageDiscardService:
                 f"bundle '{staging_bundle_obj.slug}' hasn't been pushed, please modify it in staging."
             )
         bundle_obj = staging_bundle_obj.bundle_set.get()
-        return self._discard_whole_bundle(user_obj, bundle_obj, dry_run=dry_run)
+        return self._discard_whole_bundle(user_obj, bundle_obj)
 
-    def _discard_whole_bundle(
-        self, user_obj: User, bundle_obj: Bundle, *, dry_run: bool = True
-    ) -> str:
+    def _discard_whole_bundle(self, user_obj: User, bundle_obj: Bundle) -> str:
         """Discard all pages pushed in a given bundle.
 
         Args:
             user_obj: the User who is discarding
             bundle_obj: the bundle being discarded
 
-        Keyword Args:
-            dry_run: really do it or just pretend?
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
         """
         msg = ""
         with transaction.atomic():
             for fp in FixedPage.objects.filter(image__bundle=bundle_obj):
                 if fp.image:
-                    msg += self.discard_pushed_fixed_page(
-                        user_obj, fp.pk, dry_run=dry_run
-                    )
+                    msg += self.discard_pushed_fixed_page(user_obj, fp.pk)
             for mp in MobilePage.objects.filter(image__bundle=bundle_obj):
-                msg += self.discard_pushed_mobile_page(user_obj, mp.pk, dry_run=dry_run)
+                msg += self.discard_pushed_mobile_page(user_obj, mp.pk)
         return msg
 
     @transaction.atomic
-    def discard_whole_paper_by_number(
-        self, user_obj: User, paper_number: int, *, dry_run: bool = True
-    ):
+    def discard_whole_paper_by_number(self, user_obj: User, paper_number: int):
         """Discard all pushed pages from the given paper.
 
         Args:
             user_obj (User): the User who is discarding
             paper_number (int): the paper_number of the paper to be discarded
 
-        Keyword Args:
-            dry_run: really do it or just pretend?
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
 
         Raises:
             ValueError: no such page, no image attached to page, unexpectedly
@@ -155,32 +137,25 @@ class ManageDiscardService:
 
         msg = ""
         for fp in FixedPage.objects.filter(paper_segment__paper=paper_obj).distinct():
-            msg += self.discard_pushed_fixed_page(user_obj, fp.pk, dry_run=dry_run)
+            msg += self.discard_pushed_fixed_page(user_obj, fp.pk)
         # Out of date ID task, even if the paper didn't have an ID page scanned
         if "ID" not in msg:
             IdentifyTaskService().set_paper_idtask_outdated(paper_number)
 
         for mp in MobilePage.objects.filter(paper_segment__paper=paper_obj).distinct():
-            msg += self.discard_pushed_mobile_page(user_obj, mp.pk, dry_run=dry_run)
+            msg += self.discard_pushed_mobile_page(user_obj, mp.pk)
         return msg
 
     @transaction.atomic
-    def discard_pushed_fixed_page(
-        self, user_obj: User, fixedpage_pk: int, *, dry_run: bool = False
-    ) -> str:
+    def discard_pushed_fixed_page(self, user_obj: User, fixedpage_pk: int) -> str:
         """Discard a fixed page, such an ID page, DNM page or Question page.
 
         Args:
             user_obj: the User who is discarding
             fixedpage_pk: the id of the fixed page to be discarded
 
-        Keyword Args:
-            dry_run: by default, we just do it.  Pass True if you want
-                to just pretend.
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
 
         Raises:
             ValueError: no such page, no image attached to page, unexpectedly
@@ -225,21 +200,15 @@ class ManageDiscardService:
 
         return reason
 
-    def discard_pushed_mobile_page(
-        self, user_obj: User, mobilepage_pk: int, *, dry_run: bool = True
-    ) -> str:
+    def discard_pushed_mobile_page(self, user_obj: User, mobilepage_pk: int) -> str:
         """Discard a mobile page.
 
         Args:
             user_obj (User): the User who is discarding
             mobilepage_pk (int): the pk of the mobile page to be discarded
 
-        Keyword Args:
-            dry_run: really do it or just pretend?
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
 
         Raises:
             ValueError: no such page, no image attached to page, unexpectedly
@@ -252,8 +221,6 @@ class ManageDiscardService:
                 f"A mobile page with pk {mobilepage_pk} does not exist"
             ) from e
 
-        if dry_run:
-            return f"DRY-RUN: would drop mp_obj {mp_obj.id}"
         return self._discard_mobile_page(user_obj, mp_obj)
 
     def discard_pushed_image_from_pk(self, user_obj: User, image_pk: int) -> None:
@@ -269,7 +236,7 @@ class ManageDiscardService:
             raise ValueError(f"An image with pk {image_pk} does not exist.") from e
         # Assume FixedPage, MobilePage, or DiscardPage
         for fp in image_obj.fixedpage_set.all():
-            self.discard_pushed_fixed_page(user_obj, fp.pk, dry_run=False)
+            self.discard_pushed_fixed_page(user_obj, fp.pk)
         for mp_obj in image_obj.mobilepage_set.all():
             self._discard_mobile_page(user_obj, mp_obj)
 
@@ -279,7 +246,6 @@ class ManageDiscardService:
         *,
         fixedpage_pk: int | None = None,
         mobilepage_pk: int | None = None,
-        dry_run: bool = True,
     ) -> str:
         """Given the pk of either a fixed-page or a mobile-page discard it.
 
@@ -291,7 +257,6 @@ class ManageDiscardService:
         Keyword Args:
             fixedpage_pk: the pk of the fixed page to discard
             mobilepage_pk: the pk of the mobile page to discard
-            dry_run: when true, simulate the discard without doing it, else actually do the discard.
         """
         try:
             user_obj = User.objects.get(
@@ -305,13 +270,9 @@ class ManageDiscardService:
         if fixedpage_pk and mobilepage_pk:
             raise ValueError("You cannot specify both fixedpage AND mobilepage")
         elif fixedpage_pk:
-            return self.discard_pushed_fixed_page(
-                user_obj, fixedpage_pk, dry_run=dry_run
-            )
+            return self.discard_pushed_fixed_page(user_obj, fixedpage_pk)
         elif mobilepage_pk:
-            return self.discard_pushed_mobile_page(
-                user_obj, mobilepage_pk, dry_run=dry_run
-            )
+            return self.discard_pushed_mobile_page(user_obj, mobilepage_pk)
         else:
             raise ValueError("Command needs a pk for a fixedpage or mobilepage")
 

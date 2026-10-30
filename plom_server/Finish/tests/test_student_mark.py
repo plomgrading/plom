@@ -119,7 +119,7 @@ class TestStudentMarkService(TestCase):
         # discard a paper - this will out of date marking tasks
         # but they belong to a paper which is now 'unused'
         ManageDiscardService().discard_whole_paper_by_number(
-            self.user0, papers[9].paper_number, dry_run=False
+            self.user0, papers[9].paper_number
         )
         assert MarkingTask.objects.filter(status=MarkingTask.OUT_OF_DATE).exists()
         assert StudentMarkService.are_all_papers_marked()
@@ -210,7 +210,7 @@ class TestStudentMarkService(TestCase):
         # discard a paper - this will out of date marking tasks
         # but they belong to a paper which is now 'unused'
         ManageDiscardService().discard_whole_paper_by_number(
-            self.user0, papers[9].paper_number, dry_run=False
+            self.user0, papers[9].paper_number
         )
         assert MarkingTask.objects.filter(status=MarkingTask.OUT_OF_DATE).exists()
         check(papers[0:9] + papers[10:11], [])
