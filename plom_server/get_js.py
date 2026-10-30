@@ -95,9 +95,9 @@ table = [
         "spdx_license": "MIT",
         "files": [
             {
-                "url": "https://unpkg.com/alpinejs@3.17.4/dist/cdn.min.js",
+                "url": "https://unpkg.com/alpinejs@3.17.5/dist/cdn.min.js",
                 "filename": "alpine.js",
-                "hash": "sha256-IyUZOUxsj9um82Kx2doWEG21E82/iZAR8A2qtAUd8xw=",
+                "hash": "sha256-tANunprCL6b2rhuikuAV4fPpyF0Neec+TI65uxObUi4=",
             },
         ],
     },
@@ -106,8 +106,8 @@ table = [
         "spdx_license": "MIT",
         "files": [
             {
-                "url": "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.js",
-                "hash": "sha256-7MPNHuuMNNIXjj9Z/WPsWj2ENYwRcwrwuZWNyIbXZSo=",
+                "url": "https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.js",
+                "hash": "sha256-M4OZ+1uv5ZjSHPxHGwWQthzrMhqYX63k9oSZsVH2f78=",
             },
         ],
     },
