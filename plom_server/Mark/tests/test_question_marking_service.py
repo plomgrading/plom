@@ -121,9 +121,7 @@ class QuestionMarkingServiceTests(TestCase):
         self.assertEqual(task, t2)
 
         # require tag_a but preferences including tag_b mean we should get t2
-        print("Failures to debug...")
         task = qms.get_first_available_task(all_tags=["a"], prefer_tags=["b"])
-        print(task.num_prefer_tags_match)
         self.assertEqual(task, t2)
         task = qms.get_first_available_task(all_tags=["a"], prefer_tags=["a", "b"])
         self.assertEqual(task, t2)

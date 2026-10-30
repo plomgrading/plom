@@ -96,8 +96,6 @@ class QuestionMarkingService:
             how many of the preferred tags it matched.
         """
         available = MarkingTask.objects.filter(status=MarkingTask.TO_DO)
-        # TODO?  I thought not b/c this is all one query (?)
-        # .prefetch_related("markingtasktag_set")
 
         if question_idx:
             available = available.filter(question_index=question_idx)
@@ -122,10 +120,7 @@ class QuestionMarkingService:
         # you don't want that, see `alias` (although didn't work for me).
 
         for tag in all_tags:
-            # print(f"checking tag {tag}")
             available = available.filter(markingtasktag__text=tag)
-            # print(len(available))
-            # print(available)
 
         if exclude_tagged_for_others:
             users = User.objects.all()
@@ -144,11 +139,6 @@ class QuestionMarkingService:
             "paper__paper_number",
             "question_index",
         )
-        print(f"AAA: len = {len(meh)}, prefer_tags={prefer_tags}")
-        for x in meh:
-            print(f"  --- {x}")
-            print(f"    {x.num_prefer_tags_match}")
-            print(f"    {x.markingtasktag_set.all()}")
         return meh.first()
 
     @staticmethod
