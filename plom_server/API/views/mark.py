@@ -185,14 +185,17 @@ class ResetTask(APIView):
 # GET: /pagedata/{papernum}
 # GET: /pagedata/{papernum}/context/{questionidx}
 class MgetPageDataQuestionInContext(APIView):
-    """Get page metadata for a paper optionally with a question highlighted.
+    """Get page metadata for a paper, optionally restricted to a question on that paper.
 
     APIs backed by this routine return a JSON response with a list of
     dicts, where each dict has keys: `pagename`, `md5`, `contents`,
-    `order`, `id`, `orientation`, `server_path` as documented below.
+    `order`, `id`, `orientation`, `server_path`, `is_idpage` as documented below.
 
-    This routine returns all pages, including ID pages, DNM pages and
-    various sorts of extra pages.
+    This routine can and does return all applicable pages by default, including
+    ID pages, DNM pages and various sorts of extra pages. The query param
+    `include_idpages` can be provided with values "true" or "false" (case insensitive)
+    to indicate whether ID pages should be included; if it's not provided, the
+    server will return ID pages.
 
     A 409 is returned with an explanation if paper number not found.
 
@@ -256,6 +259,10 @@ class MgetPageDataQuestionInContext(APIView):
         annotation, you should rely on the info from that existing
         annotation instead of this.
 
+    `is_idpage`
+        A bool indicating whether the page contains information which
+        identifies the student/examinee.
+
     Example::
 
         [
@@ -263,7 +270,8 @@ class MgetPageDataQuestionInContext(APIView):
            'md5': 'e4e131f476bfd364052f2e1d866533ea',
            'contents': [2],
            'order': None,
-           'id': 19',
+           'id': 19,
+           'is_idpage': False,
            'orientation': 0
            'server_path': 'pages/originalPages/t0004p02v1.86784dd1.png',
           },
@@ -272,6 +280,7 @@ class MgetPageDataQuestionInContext(APIView):
            'contents': ['ID', 1],
            'order': 1,
            'id': 20,
+           'is_idpage': True,
            'orientation': 270
            'server_path': 'pages/originalPages/t0004p03v2.ef7f9754.png',
           }
@@ -281,8 +290,18 @@ class MgetPageDataQuestionInContext(APIView):
     def get(
         self, request: Request, *, papernum: int, questionidx: int | None = None
     ) -> Response:
-        """Get page metadata for a paper optionally with a question highlighted."""
-        include_idpages = request.query_params.get("include_idpages", "")
+        """Get page metadata for a paper.
+
+        Optionally the page metadata can be restricted to that of a
+        single question on the paper.
+        """
+        include_idpages = request.query_params.get("include_idpages", "true")
+        if include_idpages.casefold() not in ["true", "false"]:
+            return _error_response(
+                f'query param "include_idpages={include_idpages}" is not acceptable. Please provide "true" or "false" (case insensitive).',
+                status.HTTP_400_BAD_REQUEST,
+            )
+
         include_idpages = False if include_idpages.lower() == "false" else True
         try:
             # we need include_idpage here b/c this APIView Class serves two different
