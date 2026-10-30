@@ -5,6 +5,7 @@
 # Copyright (C) 2025 Philip D. Loewen
 # Copyright (C) 2026 Aidan Murphy
 
+from datetime import datetime, timezone
 import importlib.metadata
 import logging
 
@@ -21,7 +22,7 @@ from huey.contrib.djhuey import HUEY as huey
 from plom.common.exceptions import PlomDependencyConflict, PlomDatabaseCreationError
 from plom_server.Authentication.services import AuthService
 from plom_server.Base.base_group_views import RoleRequiredView
-from plom_server.Base.services import Settings, database_service
+from plom_server.Base.services import Settings, database_service, externalStatusService
 from plom_server.Papers.services import SpecificationService
 from plom_server.Scan.services import ScanService
 
@@ -62,6 +63,32 @@ class TroublesAfootGenericErrorView(View):
         """
         context = {"hint": hint}
         return render(request, "base/troubles_afoot.html", context)
+
+
+class ExternalServiceStatusView(ManagerRequiredView):
+    """View readiness of external services."""
+
+    def get(self, request: HttpRequest, *, service_name: str) -> HttpResponse:
+        """Render a fragment showing which services are ready.
+
+        Note that this will probe each external service.
+
+        Args:
+            request: The HTTP request object.
+            service_name: The internal name given to an external service.
+
+        Returns:
+            An HTTP response object.
+        """
+        # TODO: this should live in externalStatusService
+        service_map = externalStatusService.get_external_service_map()
+        context = {
+            "service_error": service_map[service_name]["func"](),
+            "service_name": service_map[service_name]["pretty_name"],
+            # I think this is an anti-pattern :(
+            "utc_timestamp": datetime.now(timezone.utc),
+        }
+        return render(request, "base/fragments/external_services_status.html", context)
 
 
 class ServerStatusView(ManagerRequiredView):
@@ -113,6 +140,8 @@ class ServerStatusView(ManagerRequiredView):
             default_host=get_current_site(request).domain
         )
 
+        external_services_map = externalStatusService.get_external_service_map()
+
         context.update(
             {
                 "server_url": server_url,
@@ -124,6 +153,7 @@ class ServerStatusView(ManagerRequiredView):
                 "papersize": Settings.get_paper_size(),
                 "papersize_pts": Settings.get_paper_size_in_pts(),
                 "database_metadata": database_service.get_database_metadata(),
+                "external_services_map": external_services_map,
             }
         )
         return render(request, "base/server_status.html", context)

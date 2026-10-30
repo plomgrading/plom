@@ -15,6 +15,8 @@ __license__ = "AGPL-3.0-or-later"
 
 import argparse
 import csv
+import logging
+import logging.config
 import os
 import re
 import subprocess
@@ -35,6 +37,18 @@ from plom_server.scripts.launch_plom_server import (
     launch_django_dev_server_process,
     launch_huey_processes,
 )
+from plom_server.plom_logging import get_logging_config_dict
+
+# We duplicate the Django logging config because we don't
+# want to import django in this script.
+# The alternative to some of this config is:
+
+# from django import setup as django_setup
+# django_setup()
+debug = os.environ.get("PLOM_DEBUG", 1) != 0
+log_config_dict = get_logging_config_dict(dev=debug)
+logging.config.dictConfig(log_config_dict)
+log = logging.getLogger("launcher")
 
 # TODO: not a fan of global variables, and mypy needs this to be defined
 global demo_files
@@ -48,18 +62,13 @@ _demo_script_launch_time: None | float = None
 def saytime(comment: str) -> None:
     """Echo information about how long we've been running."""
     global _demo_script_launch_time
-    now = time.localtime()
 
     if _demo_script_launch_time is None:
         _demo_script_launch_time = time.monotonic()
-        print(f"\n{time.strftime('%H:%M:%S', now)}: Launching the timer.\n")
+        log.info("Launching the timer")
     if comment:
         elapsed = time.monotonic() - _demo_script_launch_time
-        print(
-            f"\n{time.strftime('%H:%M:%S', now)}: "
-            f"{comment} "
-            f"[{elapsed:.0f} s since launch]\n"
-        )
+        log.info(f"{comment} [{elapsed:.0f} s since launch]")
 
     sys.stdout.flush()
     sys.stderr.flush()
@@ -216,7 +225,7 @@ def run_plom_cli_command(cmd: str) -> None:
             The full command will be echoed to stdout.
     """
     cmd = "python3 -m plom.cli " + cmd
-    print(f"\nIssuing this command: {cmd}\n")
+    log.info(f"Issuing this command: {cmd}")
     # Some gitlab CI environments do not expose plom-cli
     # (but things are in a bad way if python3 -m doesn't work)
     subprocess.run(split(cmd), check=True)
@@ -281,11 +290,11 @@ def upload_demo_assessment_spec_file(*, multiversion=True) -> None:
     """
     spec_file = demo_files / "demo_assessment_spec.toml"
     if multiversion:
-        print("Uploading demo assessment spec")
+        log.info("Uploading demo assessment spec")
         run_plom_cli_command(f"upload-spec {spec_file}")
         return
 
-    print("Hacking spec for single version...")
+    log.info("Hacking spec for single version...")
     with spec_file.open("r") as fh:
         s = fh.read()
     s = re.sub(r"numberOfVersions = .*", r"numberOfVersions = 1", s)
@@ -312,33 +321,33 @@ def _build_with_and_without_soln(source_path: Path) -> None:
     # just the filename, in the CWD
     no_soln_pdf_filename = Path(source_path.stem + ".pdf")
     if no_soln_pdf_filename.exists():
-        print(f"  - skipping build of {no_soln_pdf_filename} b/c it already exists")
+        log.info(f"  - skipping build of {no_soln_pdf_filename} b/c it already exists")
     else:
         with open(no_soln_pdf_filename, "wb") as f:
             r, stdouterr = buildLaTeX(no_soln_data, f)
         if r != 0:
-            print(stdouterr)
+            log.error(stdouterr)
             raise RuntimeError(
                 f"LaTeX build {no_soln_pdf_filename} failed with exit code {r}: "
                 "stdout/stderr shown above"
             )
-        print(f"  - successfully built {no_soln_pdf_filename}")
+        log.info(f"  - successfully built {no_soln_pdf_filename}")
 
     # remove any %-comments on line with '\printanswers'
     yes_soln_data = re.sub(r"%\s+\\printanswers", r"\\printanswers", original_data)
     yes_soln_pdf_filename = Path(source_path.stem + "_solutions.pdf")
     if yes_soln_pdf_filename.exists():
-        print(f"  - skipping build of {yes_soln_pdf_filename} b/c it already exists")
+        log.info(f"  - skipping build of {yes_soln_pdf_filename} b/c it already exists")
     else:
         with open(yes_soln_pdf_filename, "wb") as f:
             r, stdouterr = buildLaTeX(yes_soln_data, f)
         if r != 0:
-            print(stdouterr)
+            log.error(stdouterr)
             raise RuntimeError(
                 f"LaTeX build {yes_soln_pdf_filename} failed with exit code {r}: "
                 "stdout/stderr shown above"
             )
-        print(f"  - successfully built {yes_soln_pdf_filename}")
+        log.info(f"  - successfully built {yes_soln_pdf_filename}")
 
 
 def build_demo_assessment_source_pdfs(*, multiversion=True) -> None:
@@ -348,7 +357,7 @@ def build_demo_assessment_source_pdfs(*, multiversion=True) -> None:
         multiversion: if True build multiple sources, else only build
             the version-1 source pdf.
     """
-    print("Building assessment / solution source pdfs from tex in temp dirs")
+    log.info("Building assessment / solution source pdfs from tex in temp dirs")
     num_versions = _get_demo_num_versions() if multiversion else 1
     for v in range(1, num_versions + 1):
         filename = f"assessment_v{v}"
@@ -362,7 +371,7 @@ def upload_demo_assessment_source_files(*, multiversion=True):
         multiversion: if True upload multiple source pdfs, else only upload
             the version-1 source pdf.
     """
-    print("Uploading demo assessment source pdfs")
+    log.info("Uploading demo assessment source pdfs")
     num_versions = _get_demo_num_versions() if multiversion else 1
     for v in range(1, num_versions + 1):
         source_pdf = f"assessment_v{v}.pdf"
@@ -377,9 +386,9 @@ def upload_demo_solution_files(*, multiversion=True):
         multiversion: if True upload multiple soln pdfs, else only upload
             the version-1 solution pdf.
     """
-    print("Uploading demo solution spec")
+    log.info("Uploading demo solution spec")
     soln_spec_path = demo_files / "demo_solution_spec.toml"
-    print("Uploading demo solution pdfs")
+    log.info("Uploading demo solution pdfs")
     run_django_manage_command(f"plom_soln_spec upload {soln_spec_path}")
     num_versions = _get_demo_num_versions() if multiversion else 1
     for v in range(1, num_versions + 1):
@@ -406,16 +415,16 @@ def upload_demo_classlist(length="normal"):
 def populate_the_database(length="normal"):
     """Build a qv-map for the demo and populate the database."""
     production = {"quick": 35, "normal": 70, "long": 600, "plaid": 1200}
-    print(
+    log.info(
         f"Building a question-version map and populating the database with {production[length]} papers"
     )
     run_plom_cli_command(f"set-pqvmap -n {production[length]} -i 1 --foreground")
-    print("Paper database is now populated")
+    log.info("Paper database is now populated")
 
 
 def download_the_qvmap(filepath: Path):
     """Download the qv-map."""
-    print("Downloading the question-version map")
+    log.info("Downloading the question-version map")
     run_plom_cli_command(f"get-pqvmap -o {filepath}")
 
 
@@ -424,7 +433,7 @@ def depopulate_the_database():
 
     Note - runs in foreground; blocks until completed.
     """
-    print("Clearing the database and qv-map")
+    log.info("Clearing the database and qv-map")
     run_plom_cli_command("delete-pqvmap --foreground")
 
 
@@ -453,7 +462,7 @@ def read_hack_and_resave_qvmap(filepath: Path):
 
 def upload_the_qvmap(filepath: Path):
     """Upload a qv-map from a file."""
-    print("Uploading the question-version map")
+    log.info("Uploading the question-version map")
     run_plom_cli_command(f"set-pqvmap --file {filepath} --foreground")
 
 
@@ -469,15 +478,15 @@ def build_all_papers_and_wait():
         if "all" in out_papers.casefold():
             break
         else:
-            print(out_papers.strip())
+            log.info(out_papers.strip())
             sleep(1)
-    print("All paper PDFs are now built.")
+    log.info("All paper PDFs are now built.")
 
 
 def download_zip() -> None:
     """Use 'plom_build_paper_pdfs' to download a zip of all paper-pdfs."""
     run_django_manage_command("plom_build_paper_pdfs --download-all")
-    print("Downloaded a zip of all the papers")
+    log.info("Downloaded a zip of all the papers")
 
 
 def run_demo_preparation_commands(
@@ -519,7 +528,7 @@ def run_demo_preparation_commands(
     saytime("Users created.")
 
     if stop_after == "users":
-        print("Stopping after users created.")
+        log.info("Stopping after users created.")
         return False
 
     upload_demo_assessment_spec_file(multiversion=multiversion)
@@ -527,7 +536,7 @@ def run_demo_preparation_commands(
     saytime("Assessment specification is uploaded.")
 
     if stop_after == "spec":
-        print("Stopping after assessment specification uploaded.")
+        log.info("Stopping after assessment specification uploaded.")
         return False
 
     build_demo_assessment_source_pdfs(multiversion=multiversion)
@@ -542,7 +551,7 @@ def run_demo_preparation_commands(
     saytime("Finished uploading assessment sources and classlist.")
 
     if stop_after == "sources":
-        print("Stopping after assessment sources and classlist uploaded.")
+        log.info("Stopping after assessment sources and classlist uploaded.")
         return False
 
     populate_the_database(length)
@@ -560,7 +569,7 @@ def run_demo_preparation_commands(
     saytime("Finished populating the database and tweaking the qvmap.")
 
     if stop_after == "populate":
-        print("Stopping after paper-database populated.")
+        log.info("Stopping after paper-database populated.")
         return False
 
     build_all_papers_and_wait()
@@ -568,7 +577,7 @@ def run_demo_preparation_commands(
     saytime("Finished building the papers.")
 
     if stop_after == "papers-built":
-        print("Stopping after papers_built.")
+        log.info("Stopping after papers_built.")
         return False
     # download a zip of all the papers.
     download_zip()
@@ -576,9 +585,9 @@ def run_demo_preparation_commands(
     # now set preparation status as done
     # note that this also creates system rubrics and
     # builds substitute page images
-    print("Setting papers are printed")
+    log.info("Setting papers are printed")
     run_django_manage_command("plom_preparation_status --set finished")
-    print("For testing purposes, set papers are not printed and then set it again.")
+    log.info("For testing purposes, set papers are not printed and then set it again.")
     run_django_manage_command("plom_preparation_status --set todo")
     run_django_manage_command("plom_preparation_status --set finished")
 
@@ -619,7 +628,7 @@ def upload_the_bundles(length="normal"):
     run_django_manage_command("plom_staging_bundles wait")
     # delete the first bundle and upload it again so that we exercise
     # that part of the code-base.
-    print("For testing purposes, delete first bundle and upload it again.")
+    log.info("For testing purposes, delete first bundle and upload it again.")
     run_django_manage_command(f"plom_demo_bundles --length {length} --action delreup")
     run_django_manage_command("plom_staging_bundles wait")
     # now trigger reading of qr-codes
@@ -677,7 +686,7 @@ def run_demo_bundle_scan_commands(
 def run_the_auto_id_reader() -> None:
     """Run the auto ID reader when the external digit service is configured."""
     if not os.environ.get("PLOM_ML_SERVICE_URL", "").strip():
-        print(
+        log.info(
             "Skipping the auto ID reader because PLOM_ML_SERVICE_URL is not "
             "configured. The rando-IDer will identify the remaining papers."
         )
@@ -708,7 +717,7 @@ def _ensure_client_available():
             f"which is not installed:\n  {err}.\n"
             "Either install plom-client, or stop the demo earlier."
         ) from None
-    print(f"Good, we have plom-client installed, version {clientversion}")
+    log.info(f"Good, we have plom-client installed, version {clientversion}")
 
 
 def run_the_randoider(*, port):
@@ -726,7 +735,7 @@ def run_the_randoider(*, port):
     ]
 
     cmd = f"python3 -m plom.client.randoIDer -s {srv} -u {users[0][0]} -w {users[0][1]} --use-predictions"
-    print(f"RandoIDing!  calling: {cmd}")
+    log.info(f"RandoIDing!  calling: {cmd}")
     subprocess.check_call(split(cmd))
 
 
@@ -753,7 +762,7 @@ def run_the_randomarker(*, port, half_marks=False):
         cmd = f"python3 -m plom.client.randoMarker -s {srv} -u {X[0]} -w {X[1]} --partial {X[2]} --download-rubrics"
         if half_marks:
             cmd += " --allow-half"
-        print(f"RandoMarking!  calling: {cmd}")
+        log.info(f"RandoMarking!  calling: {cmd}")
         randomarker_processes.append(subprocess.Popen(split(cmd)))
         sleep(0.5)
     # now wait for those markers
@@ -776,7 +785,7 @@ def run_the_randomarker(*, port, half_marks=False):
         cmd = f"python3 -m plom.client.randoMarker -s {srv} -u {X[0]} -w {X[1]} --partial 100 --download-rubrics"
         if half_marks:
             cmd += " --allow-half"
-        print(f"RandoMarking!  calling: {cmd}")
+        log.info(f"RandoMarking!  calling: {cmd}")
         subprocess.check_call(split(cmd))
 
 
@@ -838,7 +847,7 @@ def run_marking_commands(
     # add rubrics, question-tags and then run the randomaker.
     # add system rubrics first, then push the demo ones from toml
     if half_marks:
-        print("Using +/- 0.5 rubrics")
+        log.info("Using +/- 0.5 rubrics")
         run_django_manage_command("plom_rubrics half manager")
     push_demo_rubrics(multiversion=multiversion)
     if stop_after == "rubrics":
@@ -865,25 +874,25 @@ def run_marking_commands(
 
 def run_finishing_commands(*, stop_after=None, solutions=True) -> bool:
     """Run the finishing commands."""
-    print("Reassembling all marked papers.")
+    log.info("Reassembling all marked papers.")
     run_django_manage_command("plom_reassemble")
     run_django_manage_command("plom_reassemble --wait")
     # if errors, status has non-zero return code, raising an exception
     run_django_manage_command("plom_reassemble --status")
     if solutions:
-        print("Constructing individual solution pdfs for students.")
+        log.info("Constructing individual solution pdfs for students.")
         run_django_manage_command("plom_build_all_soln")
 
     if stop_after == "reassembly":
         return False
 
-    print("Downloading a csv of student marks.")
+    log.info("Downloading a csv of student marks.")
     run_django_manage_command("plom_download_marks_csv")
     if stop_after == "spreadsheet":
         return False
 
-    print(">> Future plom dev will include instructor-report download here.")
-    print(">> Future plom dev will include student-reports download here.")
+    log.info(">> Future plom dev will include instructor-report download here.")
+    log.info(">> Future plom dev will include student-reports download here.")
     return True
 
 
@@ -906,7 +915,7 @@ def main():
             stop_after = "rubrics"
 
     if not args.development and not args.port:
-        print("You must supply a port for the production server.")
+        log.warning("You must supply a port for the production server.")
 
     # TODO: I guess?
     os.environ["DJANGO_SETTINGS_MODULE"] = "plom_server.settings"
@@ -926,13 +935,11 @@ def main():
     assert demo_files.exists(), "cannot continue w/o demo files"
 
     run_django_manage_command("plom_clean_misc")
-    print("Dropping any existing database...")
     run_django_manage_command("plom_database --drop-database --yes")
-    print("Rebuilding database and migrations...")
     run_django_manage_command("plom_database --create-database")
     run_django_manage_command("migrate")
     run_django_manage_command("plom_database --create-database-metadata")
-    print("Database initial migrate complete")
+    log.info("Database initial migrate complete")
 
     saytime("Finished refreshing the database.")
 
@@ -955,7 +962,7 @@ def main():
     # can clean up the Huey/server processes on exit.
     huey_processes, server_process = None, None
     try:
-        print("v" * 50)
+        log.info("v" * 50)
         huey_processes = launch_huey_processes()
         if args.development:
             server_process = launch_django_dev_server_process(port=args.port)
@@ -970,11 +977,11 @@ def main():
         r = server_process.poll()
         if r is not None:
             raise RuntimeError(f"Problem with server process: exit code {r}")
-        print("^" * 50)
+        log.info("^" * 50)
 
-        print("*" * 50)
-        print("> Running demo specific commands")
-        print(">> Preparation of assessment")
+        log.info("*" * 50)
+        log.info("> Running demo specific commands")
+        log.info(">> Preparation of assessment")
         while True:
             if not run_demo_preparation_commands(
                 length=args.length,
@@ -986,7 +993,7 @@ def main():
                 break
 
             saytime("Launching scanning process ...")
-            print(">> Scanning of papers")
+            log.info(">> Scanning of papers")
             if not run_demo_bundle_scan_commands(
                 length=args.length,
                 stop_after=stop_after,
@@ -995,9 +1002,9 @@ def main():
             ):
                 break
 
-            print("*" * 50)
+            log.info("*" * 50)
             saytime("Launching marking process ...")
-            print(">> Ready for marking")
+            log.info(">> Ready for marking")
             if not run_marking_commands(
                 port=args.port,
                 stop_after=stop_after,
@@ -1006,8 +1013,8 @@ def main():
             ):
                 break
 
-            print("*" * 50)
-            print(">> Ready for finishing")
+            log.info("*" * 50)
+            log.info(">> Ready for finishing")
             saytime("Launching finishing process ....")
             run_finishing_commands(stop_after=stop_after, solutions=args.solutions)
             break
@@ -1017,19 +1024,19 @@ def main():
             if wait_at_end:
                 wait_for_user_to_type_quit()
             else:
-                print("Demo process finished.")
+                log.info("Demo process finished.")
         else:
-            print("Running production server, will not quit on user-input.")
+            log.info("Running production server, will not quit on user-input.")
             server_process.wait()
     finally:
-        print("v" * 50)
-        print("Shutting down Huey and Django dev server")
+        log.info("v" * 50)
+        log.info("Shutting down Huey and Django dev server")
         for hp in huey_processes:
             hp.terminate()
         if server_process:
             server_process.terminate()
         saytime("Cleanup commands all issued. Stopping now.")
-        print("^" * 50)
+        log.info("^" * 50)
 
 
 if __name__ == "__main__":

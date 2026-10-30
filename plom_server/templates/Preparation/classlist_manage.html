@@ -12,7 +12,7 @@
     Manage classlist
 {% endblock page_heading %}
 {% block main_content %}
-    <div class="d-grid gap-2">
+    <div class="d-grid gap-3">
         <div>
             <a class="btn btn-primary" href="{% url 'prep_landing' %}">Return to assessment preparation page</a>
         </div>
@@ -20,17 +20,19 @@
             <div class="alert alert-info">Papers have been printed, but you can still change the classlist.</div>
         {% endif %}
         {% if student_list_present %}
-            <div class="alert alert-primary">
-                <span>Classlist present with {{ student_list|length }} student{{ student_list|length|pluralize }}:</span>
-                <a href="{% url 'prep_classlist_download' %}" class="btn btn-info">download</a>
-                <button type="button"
-                        class="btn btn-danger"
-                        hx-delete="."
-                        hx-confirm="Are you sure you want to delete the classlist?"
-                        hx-target="body"
-                        hx-swap="outerHTML">delete whole classlist</button>
+            <div class="card">
+                <div class="card-body">
+                    <span>Classlist present with {{ student_list|length }} student{{ student_list|length|pluralize }}:</span>
+                    <a href="{% url 'prep_classlist_download' %}" class="btn btn-primary">Download classlist</a>
+                    <button type="button"
+                            class="btn btn-danger"
+                            hx-delete="."
+                            hx-confirm="Are you sure you want to delete the classlist?"
+                            hx-target="body"
+                            hx-swap="outerHTML">Delete classlist</button>
+                </div>
             </div>
-            <div class="border p-2" style="overflow: auto;">
+            <div class="border" style="overflow: auto;">
                 <table class="table table-striped">
                     <thead>
                         <th>Student ID</th>
@@ -47,47 +49,55 @@
                 </table>
             </div>
         {% else %}
-            <div class="card">
-                <div class="card-body">
-                    <div class="card-title">
-                        <h4>No classlist present &mdash; upload classlist</h4>
-                    </div>
-                    <div class="card-text">
-                        <form enctype="multipart/form-data"
-                              id="form"
-                              method="post"
-                              action="{% url 'prep_classlist' %}">
-                            {% csrf_token %}
-                            <div>
-                                <input type="file" accepts=".csv" name="classlist_csv" required />
+            <div>
+                <div class="card d-inline-flex">
+                    <h4 class="card-header">No classlist present</h4>
+                    <div class="card-body">
+                        <h5 class="card-title">Upload classlist</h5>
+                        <div class="card-text">
+                            <form enctype="multipart/form-data"
+                                  id="form"
+                                  method="post"
+                                  action="{% url 'prep_classlist' %}">
+                                {% csrf_token %}
+                                <div>
+                                    <input class="form-control"
+                                           type="file"
+                                           name="classlist_csv"
+                                           accept=".csv, text/csv"
+                                           required />
+                                </div>
+                                <div class="form-check m-2">
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           role="switch"
+                                           id="ignoreWarnings"
+                                           value="True"
+                                           name="ignoreWarnings">
+                                    <label class="form-check-label mx-2"
+                                           for="ignoreWarnings">Ignore warnings (not recommended)</label>
+                                </div>
                                 <button class="btn btn-primary" type="submit">upload</button>
-                            </div>
-                            <div class="form-check m-2">
-                                <input class="form-check-input"
-                                       type="checkbox"
-                                       role="switch"
-                                       id="ignoreWarnings"
-                                       value="True"
-                                       name="ignoreWarnings">
-                                <label class="form-check-label mx-2"
-                                       for="ignoreWarnings">Ignore warnings (not recommended)</label>
-                            </div>
-                        </form>
+                            </form>
+                        </div>
                     </div>
-                </div>
-                <div class="card-footer">
-                    <p class="mb-1">
-                        Plom needs a classlist as a <tt>.csv</tt> file with three columns:
-                    </p>
-                    <ul>
-                        <li>"id" &mdash; the student id</li>
-                        <li>"name" &mdash; the student name as a single field</li>
-                        <li>"paper_number" &mdash; an optional field for prenaming papers</li>
-                    </ul>
-                    <p class="mb-2">
-                        The file must be UTF-8 encoded.
-                        <a href="https://plom.readthedocs.io/en/latest/faq.html#how-do-i-make-a-utf-8-csv-file">How do I make this?</a>
-                    </p>
+                    <div class="card-footer">
+                        <p class="mb-1">
+                            Plom eventually needs a classlist as a <code>.csv</code> file with three columns:
+                        </p>
+                        <ul class="mb-1">
+                            <li><code>id</code> &mdash; the student id</li>
+                            <li><code>name</code> &mdash; the student name as a single field</li>
+                            <li><code>paper_number</code> &mdash; an optional field for prenaming papers</li>
+                        </ul>
+                        <p class="mb-2">
+                            The file must be UTF-8 encoded.
+                            <a href="https://plom.readthedocs.io/en/latest/faq.html#how-do-i-make-a-utf-8-csv-file">How do I make this?</a>
+                        </p>
+                        <p class="mb-2">
+                            If you wish, you can skip this step for now; Plom only needs your classlist later to identify papers.
+                        </p>
+                    </div>
                 </div>
             </div>
         {% endif %}

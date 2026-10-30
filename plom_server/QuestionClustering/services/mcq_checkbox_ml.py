@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Deep Shah
+# Copyright (C) 2026 Aidan Murphy
 
 """Client for external MCQ checkbox crop inference."""
 
@@ -16,6 +17,12 @@ from typing import Any
 import numpy as np
 from PIL import Image
 import requests
+
+from plom_server.ML.services.client import (
+    _make_session,
+    _is_timeout_exception,
+    _is_connection_exception,
+)
 
 log = logging.getLogger(__name__)
 
@@ -123,18 +130,22 @@ class MCQCheckboxMLClient:
         token: str = "",
         timeout: float = 30.0,
         batch_size: int = 128,
+        _session: requests.Session = _make_session(),
     ) -> None:
-        base_url = base_url.strip()
+        base_url = base_url.strip().rstrip("/")
         if not base_url:
             raise MCQCheckboxMLServiceError("ML service URL is not configured.")
-        self.predict_url = base_url.rstrip("/") + "/omr/infer"
+        self.base_url = base_url
         self.timeout = float(timeout)
         self.batch_size = int(batch_size)
         if self.batch_size < 1:
             raise MCQCheckboxMLServiceError("ML service batch size must be at least 1.")
         self.token = token.strip()
+        self._session = _session
 
+    @property
     def _headers(self) -> dict[str, str]:
+        """Return authorization headers for the configured service token."""
         if not self.token:
             return {}
         return {"Authorization": f"Bearer {self.token}"}
@@ -160,10 +171,10 @@ class MCQCheckboxMLClient:
 
         payload = {"items": items}
         try:
-            response = requests.post(
-                self.predict_url,
+            response = self._session.post(
+                f"{self.base_url}/omr/infer",
                 json=payload,
-                headers=self._headers(),
+                headers=self._headers,
                 timeout=self.timeout,
             )
         except requests.RequestException as err:
@@ -242,6 +253,37 @@ class MCQCheckboxMLClient:
             )
         return predictions
 
+    def check_ready(self) -> None:
+        """Probe to see if the service is ready. and raise if the service isn't usable.
+
+        Raises:
+            MCQCheckboxMLServiceError: URL unset, service unreachable, or non-2xx.
+        """
+        if not self.base_url:
+            raise MCQCheckboxMLServiceError("PLOM_ML_SERVICE_URL is not configured")
+        try:
+            response = self._session.get(
+                f"{self.base_url}/omr/health/ready",
+                headers=self._headers,
+                timeout=self.timeout,
+            )
+        except requests.RequestException as exc:
+            if _is_timeout_exception(exc):
+                raise MCQCheckboxMLServiceError(
+                    "MCQ checkbox service readiness check timed out after "
+                    f"{self.timeout:.1f} seconds at {self.base_url}."
+                ) from exc
+            if _is_connection_exception(exc):
+                raise MCQCheckboxMLServiceError(
+                    "MCQ checkbox service is not reachable at "
+                    f"{self.base_url}. Is the digit server running? "
+                    "Start it and try again."
+                ) from exc
+            raise MCQCheckboxMLServiceError(
+                f"MCQ checkbox service unreachable at {self.base_url}: {exc}"
+            ) from exc
+        self._raise_for_response(response)
+
     def predict(self, crops: list[MCQCheckboxCrop]) -> list[MCQCheckboxPrediction]:
         """Return checkbox predictions for all submitted crops."""
         if not crops:
@@ -252,3 +294,20 @@ class MCQCheckboxMLClient:
             log.debug("Sending %s MCQ checkbox crops to ML service", len(chunk))
             predictions.extend(self._predict_batch(chunk))
         return predictions
+
+    @staticmethod
+    def _raise_for_response(response: requests.Response) -> None:
+        """Raise a MCQCheckboxMLServiceError for non-success HTTP responses."""
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as exc:
+            detail = response.text
+            try:
+                detail_json = response.json()
+                detail = str(detail_json.get("detail", detail_json))
+            except ValueError:
+                pass
+            raise MCQCheckboxMLServiceError(
+                "Digit recognition service request failed: "
+                f"{response.status_code} {detail}"
+            ) from exc

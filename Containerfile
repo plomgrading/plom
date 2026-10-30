@@ -22,11 +22,8 @@ RUN apt-get -y update && \
         python3-pip \
         python3-setuptools \
         python3-wheel \
-        python3-pytest \
-        python3-magic && \
+        python3-pytest && \
     apt-get -yq autoclean
-
-# file-magic: https://gitlab.com/plom/plom/-/issues/1570
 
 COPY requirements.txt /src/
 WORKDIR /src
@@ -45,6 +42,11 @@ RUN apt-get -y update && \
 COPY . /src
 WORKDIR /src
 RUN pip install --no-cache-dir .
+
+# Pre-populate js/css so the running container is more self-contained
+# (see also settings.py file where this path also appears)
+RUN mkdir -p /var/lib/plom/static && \
+    python3 plom_server/get_js.py /var/lib/plom/static
 
 EXPOSE 41984
 

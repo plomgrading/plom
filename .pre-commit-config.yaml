@@ -33,7 +33,7 @@ repos:
   - id: check-json
 
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.16.9
+  rev: v0.17.3
   hooks:
     - id: ruff
       args: [ --fix ]
@@ -41,17 +41,17 @@ repos:
     # - id: ruff-format
 
 - repo: https://github.com/psf/black-pre-commit-mirror
-  rev: 26.5.1
+  rev: 26.10.1
   hooks:
   - id: black
 
 - repo: https://github.com/pycqa/flake8
-  rev: 7.4.1
+  rev: 7.5.0
   hooks:
   - id: flake8
 
 - repo: https://github.com/Riverside-Healthcare/djLint
-  rev: v1.46.4
+  rev: v1.47.1
   hooks:
   - id: djlint-reformat-django
   - id: djlint-django
@@ -64,7 +64,7 @@ repos:
       - tomli
 
 - repo: https://github.com/pre-commit/mirrors-eslint
-  rev: v10.11.0
+  rev: v10.13.0
   hooks:
     - id: eslint
       language: node

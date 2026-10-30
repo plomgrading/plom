@@ -5,6 +5,8 @@
 # Copyright (C) 2024 Andrew Rechnitzer
 # Copyright (C) 2026 Aidan Murphy
 
+import logging
+
 from tabulate import tabulate
 
 from django.core.management.base import BaseCommand, CommandError
@@ -13,6 +15,8 @@ from django.db import IntegrityError
 
 from plom_server.Authentication.services import AuthService
 from plom_server.UserManagement.services import UsersService
+
+log = logging.getLogger(__name__)
 
 
 # -m to get number of scanners and markers
@@ -54,15 +58,13 @@ class Command(BaseCommand):
                 is_staff=True,
                 is_superuser=True,
             ).groups.add(admin_group)
-            self.stdout.write(
-                f"User {username} created and added to {admin_group} group"
-            )
+            log.info(f"User {username} created and added to {admin_group} group")
             user_passwords[username] = password
         except IntegrityError as err:
-            self.stderr.write(f"{username} already exists!")
+            log.error(f"{username} already exists!")
             raise CommandError(err)
         except Group.DoesNotExist as err:
-            self.stderr.write(f"Admin group {admin_group} does not exist.")
+            log.error(f"Admin group {admin_group} does not exist.")
             raise CommandError(err)
 
         # create managers
@@ -72,12 +74,10 @@ class Command(BaseCommand):
                 AuthService.create_manager_user(
                     username, email=email, password=password
                 )
-                self.stdout.write(
-                    f"User {username} created and added to {manager_group} group"
-                )
+                log.info(f"User {username} created and added to {manager_group} group")
                 user_passwords[username] = password
             except IntegrityError as err:
-                self.stderr.write(f"{username} already exists!")
+                log.error(f"{username} already exists!")
                 raise CommandError(err)
 
         # create scanners
@@ -86,7 +86,7 @@ class Command(BaseCommand):
             password = username
             email = f"{username}@example.com"
             if User.objects.filter(username=username).exists():
-                self.stderr.write(f'User "{username}" already exists, skipping')
+                log.warning(f'User "{username}" already exists, skipping')
             else:
                 AuthService.create_user_and_add_to_group(
                     username, "scanner", email=email, password=password
@@ -99,7 +99,7 @@ class Command(BaseCommand):
             password = username
             email = f"{username}@example.com"
             if User.objects.filter(username=username).exists():
-                self.stderr.write(f'User "{username}" already exists, skipping')
+                log.warning(f'User "{username}" already exists, skipping')
             else:
                 AuthService.create_user_and_add_to_group(
                     username, "marker", email=email, password=password
@@ -116,7 +116,5 @@ class Command(BaseCommand):
             }
             for d in user_list
         ]
-        self.stdout.write("\nDemo usernames and passwords")
-        self.stdout.write(
-            str(tabulate(user_list, headers="keys", tablefmt="simple_outline"))
-        )
+        log.info("Demo usernames and passwords")
+        log.info(str(tabulate(user_list, headers="keys", tablefmt="simple_outline")))

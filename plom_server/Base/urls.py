@@ -6,6 +6,7 @@
 from django.urls import path
 from .views import TroublesAfootGenericErrorView
 from .views import (
+    ExternalServiceStatusView,
     Home,
     HueyTaskView,
     HueyPendingTaskBulkView,
@@ -31,5 +32,10 @@ urlpatterns = [
         "huey_bulk_task_manage/<str:task_name>",
         HueyPendingTaskBulkView.as_view(),
         name="huey_pending_task_bulk_manage",
+    ),
+    path(
+        "external_service_status/<str:service_name>",
+        ExternalServiceStatusView.as_view(),
+        name="external_service_status",
     ),
 ]

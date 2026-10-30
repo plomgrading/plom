@@ -3,6 +3,8 @@
 # Copyright (C) 2024-2026 Colin B. Macdonald
 # Copyright (C) 2026 Aidan Murphy
 
+import logging
+
 from django.core.management.base import BaseCommand, CommandParser, CommandError
 from django.db import transaction
 
@@ -10,6 +12,8 @@ from django.contrib.auth.models import User, Group
 
 from plom.aliceBob import simple_password
 from plom_server.Authentication.services import AuthService
+
+log = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -176,5 +180,8 @@ class Command(BaseCommand):
             no_password=options["no_admin_password"],
             port=port,
         )
+        # don't log the passwords or usernames
         self.stdout.write(manager_str)
         self.stdout.write(admin_str)
+        # do log that they were created
+        log.info("superuser and seed user account created.")
