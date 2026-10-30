@@ -109,18 +109,29 @@ class QuestionMarkingService:
         if max_paper_num:
             available = available.filter(paper__paper_number__lte=max_paper_num)
 
-        # Count how many of each task's tags appear in prefer_tags
+        # Count matches in prefer_tags and all_tags
+        # Notes:
+        #   * `distinct=True` (defensive): without it, the separate
+        #     tag-table joins might multiply and inflate the counts.
+        #     (not observed in practice).
+        #   * `annotate` adds the fields to the returned value, see also
+        #     `alias` if that is undesirable.
         available = available.annotate(
             num_prefer_tags_match=Count(
                 "markingtasktag",
                 filter=Q(markingtasktag__text__in=prefer_tags),
+                distinct=True,
             )
         )
-        # Note that `annotate` adds the field to returned value: if
-        # you don't want that, see `alias`.
-
-        for tag in all_tags:
-            available = available.filter(markingtasktag__text=tag)
+        if all_tags:
+            available = available.annotate(
+                num_required_tags_match=Count(
+                    "markingtasktag",
+                    filter=Q(markingtasktag__text__in=all_tags),
+                    distinct=True,
+                )
+            )
+            available = available.filter(num_required_tags_match__gte=len(all_tags))
 
         if exclude_tagged_for_others:
             users = User.objects.all()
