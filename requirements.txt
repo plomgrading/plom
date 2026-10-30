@@ -39,7 +39,8 @@ opencv-python-headless==4.13.0.92
 packaging==26.3
 pandas==2.3.3
 Pillow==13.0.0
-plom-common==0.22.1  # @ git+https://gitlab.com/plom/plom-common.git@main
+# TODO: put back to a pin before/during 0.23.0 release
+plom-common @ git+https://gitlab.com/plom/plom-common.git@main
 psycopg[binary]==3.3.6
 pydyf==0.12.1
 pymupdf==1.28.2
