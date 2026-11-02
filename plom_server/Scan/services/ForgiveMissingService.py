@@ -433,6 +433,7 @@ def get_list_of_all_missing_dnm_pages() -> list[dict[str, int]]:
     missing_dnm = []
     for paper_number, dat in incomplete_papers.items():
         for fp in dat["fixed"]:
+            # FIXME: see notes about "kind" in manage scan service
             if fp["status"] == "missing" and fp["kind"] == "DNMPage":
                 missing_dnm.append(
                     {"paper_number": paper_number, "page_number": fp["page_number"]}
