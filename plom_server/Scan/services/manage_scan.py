@@ -5,7 +5,7 @@
 # Copyright (C) 2023 Julian Lapenna
 # Copyright (C) 2023-2025 Andrew Rechnitzer
 # Copyright (C) 2024-2026 Colin B. Macdonald
-# Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2025-2026 Aidan Murphy
 
 from typing import Any
 
@@ -310,26 +310,31 @@ class ManageScanService:
             mobile = [d for pk, d in sorted(mobile_entries, key=lambda t: t[0])]
 
             fixed = []
-            for fp, segment_list in sorted(
-                fixed_by_pk.items(), key=lambda t: t[0].page_number
-            ):
-                # fp will always be there, how to find missing pages?
-                if True:
+            present_fp_dict = {p.page_number: p for p in fixed_by_pk.keys()}
+            expected_page_contents = SpecificationService.get_page_contents()
+            # Iterate over what we expect to be there
+            for pagenum in SpecificationService.get_list_of_pages():
+                try:
                     fixed.append(
                         {
                             "status": "present",
-                            "page_number": fp.page_number,
-                            "page_pk": fp.pk,
-                            "img_pk": fp.image.id,
+                            "page_number": present_fp_dict[pagenum].page_number,
+                            "page_pk": present_fp_dict[pagenum].pk,
+                            "img_pk": present_fp_dict[pagenum].image.id,
                         }
                     )
-                else:
+                except KeyError:
+                    # It's not there
+                    # Well, let me tell you about the way it looked
                     fixed.append(
                         {
                             "status": "missing",
-                            "page_number": fp.page_number,
-                            "page_pk": fp.pk,
-                            "kind": seg.get_segment_type_display(),
+                            "page_number": pagenum,
+                            # FIXME: this used to be defined - what is it used for?
+                            # forgiveness? Substitute page display?
+                            "page_pk": None,
+                            # TODO: get the html labels for the questions
+                            "kind": expected_page_contents[pagenum],
                         }
                     )
 
