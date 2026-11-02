@@ -11,6 +11,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from django.contrib.auth.models import User
 from django.db import transaction
+from django.db.models import Count, Q
 
 from plom.common.misc_utils import unpack_task_code
 from plom.common.exceptions import (
@@ -59,7 +60,8 @@ class QuestionMarkingService:
         user: User | None = None,
         min_paper_num: int | None = None,
         max_paper_num: int | None = None,
-        tags: list[str] | None = None,
+        all_tags: list[str] = [],
+        prefer_tags: list[str] = [],
         exclude_tagged_for_others: bool = True,
     ) -> MarkingTask | None:
         """Return the first marking task with a 'todo' status, sorted by `marking_priority`.
@@ -79,16 +81,19 @@ class QuestionMarkingService:
                 tasks that are tagged for someone else.
             min_paper_num: optional minimum paper number of the task.
             max_paper_num: optional maximum paper number of the task.
-            tags: a task must match at least one of the strings in this
-                list.
+            all_tags: a task must match all of these strings.
+            prefer_tags: tasks are chosen preferentially by how many of
+                these strings match the task's tags.
             exclude_tagged_for_others: don't return papers that are
-                tagged for users other than the one in ``self.user``,
+                tagged for users other than the one in ``user``,
                 true by default.  Note if a username is explicitly
                 listed in ``tags`` that takes precedence.
 
         Returns:
             A reference to the first available task, or
-            `None` if no such task exists.
+            `None` if no such task exists.  The task contains
+            a field ``num_prefer_tags_match`` which records
+            how many of the preferred tags it matched.
         """
         available = MarkingTask.objects.filter(status=MarkingTask.TO_DO)
 
@@ -104,24 +109,48 @@ class QuestionMarkingService:
         if max_paper_num:
             available = available.filter(paper__paper_number__lte=max_paper_num)
 
-        if tags:
-            available = available.filter(markingtasktag__text__in=tags)
+        # Count matches in prefer_tags and all_tags
+        # Notes:
+        #   * `distinct=True` (defensive): without it, the separate
+        #     tag-table joins might multiply and inflate the counts.
+        #     (not observed in practice).
+        #   * `annotate` adds the fields to the returned value, see also
+        #     `alias` if that is undesirable.
+        available = available.annotate(
+            num_prefer_tags_match=Count(
+                "markingtasktag",
+                filter=Q(markingtasktag__text__in=prefer_tags),
+                distinct=True,
+            )
+        )
+        if all_tags:
+            available = available.annotate(
+                num_required_tags_match=Count(
+                    "markingtasktag",
+                    filter=Q(markingtasktag__text__in=all_tags),
+                    distinct=True,
+                )
+            )
+            available = available.filter(num_required_tags_match__gte=len(all_tags))
 
         if exclude_tagged_for_others:
-            users = User.objects.all()
+            users = User.objects.values_list("username", flat=True)
             other_user_tags = [f"@{u}" for u in users if u != user]
             # anything explicitly in tags should not be filtered here
-            if tags:
-                other_user_tags = [x for x in other_user_tags if x not in tags]
+            other_user_tags = [x for x in other_user_tags if x not in prefer_tags]
+            other_user_tags = [x for x in other_user_tags if x not in all_tags]
             available = available.exclude(markingtasktag__text__in=other_user_tags)
 
-        if not available.exists():
-            return None
-
-        first_task = available.order_by(
-            "-marking_priority", "paper__paper_number", "question_index"
-        ).first()
-        return first_task
+        available = available.order_by(
+            "-num_prefer_tags_match",
+            "-marking_priority",
+            "paper__paper_number",
+            "question_index",
+        )
+        # Potentially useful for debugging:
+        # print(available.query())
+        # print(available.explain())
+        return available.first()
 
     @staticmethod
     def _user_can_update_task(user: User, task: MarkingTask) -> bool:

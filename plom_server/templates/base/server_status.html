@@ -2,6 +2,7 @@
 {% comment %}
     SPDX-License-Identifier: AGPL-3.0-or-later
     Copyright (C) 2024-2026 Colin B. Macdonald
+    Copyright (C) 2026 Aidan Murphy
 {% endcomment %}
 {% load static %}
 {% block title %}
@@ -111,6 +112,23 @@
                     <a href="https://plom.readthedocs.io">https://plom.readthedocs.io</a>.
                 </p>
             </div>
+        </div>
+    </div>
+    <div class="card m-2">
+        <div class="card-body">
+            <h4 class="card-title">External Services</h4>
+            {% for service_name in external_services_map %}
+                <div class="card-text"
+                     hx-get="{% url 'external_service_status' service_name %}"
+                     hx-trigger="load"
+                     hx-indicator="#{{ service_name }}Indicator"
+                     hx-swap="innerHTML">
+                    <span id="{{ service_name }}Indicator" class="htmx-indicator">
+                        <img src="{% static 'ball_triangle.svg' %}" />
+                        checking {{ service_name }}
+                    </span>
+                </div>
+            {% endfor %}
         </div>
     </div>
     <div class="card m-2">

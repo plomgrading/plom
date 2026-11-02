@@ -16,6 +16,7 @@ from plom_server.Base.base_group_views import (
     IdentifierOrManagerView,
     ManagerRequiredView,
 )
+from plom_server.Preparation.services import StagingStudentService
 from plom_server.Rectangles.services import (
     get_reference_qr_coords_for_page,
     get_reference_rectangle_for_page,
@@ -60,6 +61,7 @@ class IDPredictionView(IdentifierOrManagerView):
             {
                 "predictions": prediction_table,
                 "list_of_ML_predictors": IDReaderService.all_ML_ID_predictor_names(),
+                "student_list_present": StagingStudentService.are_there_students(),
             }
         )
 

@@ -287,10 +287,27 @@ if __:
     WHITENOISE_STATIC_PREFIX = f"/{STATIC_URL}"  # no prefix
     STATIC_URL = f"{__}/{STATIC_URL}"
 
-# These are the "source" dirs for static files.  The first one might be readonly (Issue #2932)
-# Second one is a hack to get some oxymoronic "dynamic" static stuff: see extra pages, scrap
-# pages, javascript downloads, etc).
-STATICFILES_DIRS = [BASE_DIR / "static", PLOM_BASE_DIR / "plom_extra_static"]
+# There are three "source" dirs for static files, searched in order:
+# 1. shipped with the source code; likely readonly
+# 2. "dynamic" static stuff written at runtime: extra pages, scrap pages, JS downloads, etc.
+#    Defaults to `plom_extra_static/` inside the base dir but can be overridden with env var
+#    PLOM_STATICFILES_LOCAL.  Will generally be created "later", and you may see harmless
+#    warnings before that happens.
+# 3. optional system-wide dir, e.g. distro-installed third-party JS/CSS;
+#    default FHS location, override with PLOM_STATICFILES_SYSTEM; skipped if absent.
+STATICFILES_DIRS = [BASE_DIR / "static"]
+PLOM_STATICFILES_LOCAL = os.environ.get(
+    "PLOM_STATICFILES_DIR_LOCAL", PLOM_BASE_DIR / "plom_extra_static"
+)
+# Note this default location is also referred to in the Containerfile
+PLOM_STATICFILES_SYSTEM = os.environ.get(
+    "PLOM_STATICFILES_DIR_SYSTEM", "/var/lib/plom/static"
+)
+if Path(PLOM_STATICFILES_LOCAL).exists():
+    STATICFILES_DIRS.append(Path(PLOM_STATICFILES_LOCAL))
+if Path(PLOM_STATICFILES_SYSTEM).exists():
+    STATICFILES_DIRS.append(Path(PLOM_STATICFILES_SYSTEM))
+
 # Note: "collectstatic" command line copies files to this dir
 STATIC_ROOT = PLOM_BASE_DIR / "staticfiles"
 # Note: do not put inside the MEDIA_ROOT because the static files are versioned (Issue #3575)
@@ -360,12 +377,9 @@ else:
 
 # Django Huey configuration
 # Huey handles background tasks/processes which we call "chores".
-# PLOM_HUEY_PARENT_WORKERS controls how many simultaneous bundle processing
-# chores can happen (additional bundles will queue).
-# PLOM_HUEY_WORKERS are lower-level jobs such as extracting several pages from
-# a bundle and reading the QR codes.
-_huey_workers = int(os.environ.get("PLOM_HUEY_WORKERS", 4))
-_huey_parent_workers = int(os.environ.get("PLOM_HUEY_PARENT_WORKERS", 2))
+# PLOM_HUEY_WORKERS are low-level jobs such as extracting pages from
+# a bundle, reading the QR codes, and building versioned PDF files.
+_num_huey_workers = int(os.environ.get("PLOM_HUEY_WORKERS", 4))
 
 HUEY = {"immediate": False}
 DJANGO_HUEY = {
@@ -379,26 +393,7 @@ DJANGO_HUEY = {
             "immediate": False,
             "utc": True,
             "consumer": {
-                "workers": _huey_workers,
-                "worker_type": "process",
-                "initial_delay": 0.1,
-                "backoff": 1.15,
-                "max_delay": 10.0,
-                "scheduler_interval": 60,
-                "periodic": False,
-                "check_worker_health": True,
-                "health_check_interval": 300,
-            },
-        },
-        "parentchores": {
-            "huey_class": "huey.SqliteHuey",
-            "filename": PLOM_BASE_DIR / "hueydb-parentchores.sqlite3",
-            "results": True,
-            "store_none": False,
-            "immediate": False,
-            "utc": True,
-            "consumer": {
-                "workers": _huey_parent_workers,
+                "workers": _num_huey_workers,
                 "worker_type": "process",
                 "initial_delay": 0.1,
                 "backoff": 1.15,
@@ -411,6 +406,13 @@ DJANGO_HUEY = {
         },
     },
 }
+
+# This var is used as the default timeout for many individual asynchronous
+# huey jobs. A default timeout (seemingly) isn't a standard huey feature,
+# so we copy this variable manually into each "chore" definition.
+
+# This var doesn't affect thread or greenlet workers, only process workers
+PLOM_HUEY_TIMEOUT = int(os.environ.get("PLOM_HUEY_TIMEOUT", 60 * 60))
 
 
 # DRF authentication and permissions

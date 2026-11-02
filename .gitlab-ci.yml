@@ -28,10 +28,12 @@
 #       when: never
 #     - if: '$CI_COMMIT_BRANCH'
 
-image: docker:29.6.1
+image: docker:29
 
+# mtu hack might help with Issue #4317
 services:
-  - docker:29.6.1-dind
+  - name: docker:29-dind
+    command: ["--mtu=1360"]
 
 # $CI_REGISTRY_IMAGE is:
 # registry.gitlab.com/plom/plom
@@ -144,7 +146,7 @@ djlint:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install djlint==1.46.4
+    - pip install djlint==1.47.1
   script:
     - djlint plom_server/templates/*/*.html plom_server/templates/*/*/*.html --lint
 
@@ -153,7 +155,7 @@ djlint-format:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install djlint==1.46.4
+    - pip install djlint==1.47.1
   script:
     - djlint plom_server/templates/*/*.html plom_server/templates/*/*/*.html --check
 
@@ -297,7 +299,7 @@ black:
   stage: static_analysis
   image: python:3.12
   before_script:
-    - pip3 install "black~=26.5.1"
+    - pip3 install "black~=26.10.1"
   script:
     - black --check --diff .
   allow_failure: true
@@ -318,7 +320,7 @@ coverage:
   needs: ["container-image"]
   image: $IM
   script:
-    - pip install pytest pytest-cov coverage[toml]~=7.16.0
+    - pip install pytest pytest-cov coverage[toml]~=7.17.0
     - coverage run -m pytest --ignore plom_server
     - coverage report --precision=2
     - coverage xml
@@ -361,8 +363,8 @@ pylint:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - pip install astroid~=4.3.1  # codespell:ignore astroid
-    - pip install pylint~=4.0.8
+    - pip install astroid~=4.3.4  # codespell:ignore astroid
+    - pip install pylint~=4.1.3
     - pip install brightspace-api  # required by a contrib script
   script:
     - pylint plom
@@ -381,7 +383,7 @@ mypy-type-checking:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - pip install mypy~=1.20.2
+    - pip install mypy~=2.4.1
   script:
     - mypy --version
     - mypy plom plom_server --python-ver 3.12 --install-types --non-interactive || true
@@ -407,7 +409,7 @@ flake8:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install flake8~=7.4.1
+    - pip install flake8~=7.5.0
   script:
     # first show all errors and warnings but don't fail
     - flake8 --exit-zero
@@ -420,7 +422,7 @@ ruff:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install ruff~=0.16.9
+    - pip install ruff~=0.17.3
   script:
     - ruff check .
     # ruff format .
@@ -431,7 +433,7 @@ count-no-docstring:
   image: python:3
   stage: static_analysis
   before_script:
-    - pip install ruff~=0.16.9
+    - pip install ruff~=0.17.3
   script:
     - EXCEPTIONS="D101,D102,D103,D104"
     # run once just for log out but don't fail
@@ -498,7 +500,7 @@ eslint:
   image: node:24
   stage: static_analysis
   script:
-    - npm install eslint@10.11.0 globals @eslint/js@10.0.1 @stylistic/eslint-plugin eslint-plugin-jsdoc@63.0
+    - npm install eslint@10.13.0 globals @eslint/js@10.0.1 @stylistic/eslint-plugin eslint-plugin-jsdoc@63.0
     - npx eslint plom_server/**/*.js
 
 
@@ -507,7 +509,7 @@ webplom_test:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - pip install coverage~=7.16.0
+    - pip install coverage~=7.17.0
     - pip install pytest pytest-mock pytest-django
   script:
     - export PYTHONPATH=$PWD
@@ -531,7 +533,7 @@ webplom_api_test:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - pip install coverage~=7.16.0
+    - pip install coverage~=7.17.0
     - pip install pytest pytest-mock pytest-django
   script:
     - export PYTHONPATH=$PWD
@@ -617,7 +619,7 @@ out-of-tree-scratch:
     PLOM_DATABASE_HOSTNAME: "postgres"
   stage: alt_build
   needs: []
-  image: fedora:44
+  image: fedora:46
   # when: manual
   before_script:
     - dnf install -y --setopt=install_weak_deps=False
@@ -625,14 +627,15 @@ out-of-tree-scratch:
           latexmk tex-dvipng texlive-scheme-basic
           tex-preview texlive-charter texlive-exam texlive-preprint
           python3-devel
-          python3-passlib python3-pyqt6
+          python3-pyqt6
           python3-jsmin python3-defusedxml python3-yaml
           python3-urllib3 python3-more-itertools
-          python3-seaborn python3-pandas python3-requests-toolbelt
+          python3-seaborn python3-pandas
           python3-pip python3-wheel python3-setuptools
           python3-tomlkit python3-pillow python3-tqdm
           python3-psycopg3 python3-PyMySQL
           python3-django python3-django-filter python3-django-tables2
+          python3-django-rest-framework
           python3-gunicorn python3-whitenoise
           python3-arrow
           python3-cryptography
@@ -646,6 +649,9 @@ out-of-tree-scratch:
           file python3-file-magic
           iproute
           git
+    # workaround: strange importlib error on _vender stuff inside, started in
+    # upgrade to Fedora 46, hopefully can be removed later (TODO).
+    - dnf remove -y python3-pkg-resources
     - pip --version
     - pip install git+https://gitlab.com/plom/plom-client.git@$PLOMCLIENT_BRANCHNAME
     - pip install git+https://gitlab.com/plom/plom-common.git@$PLOMCOMMON_BRANCHNAME
@@ -653,7 +659,7 @@ out-of-tree-scratch:
     - pwd
     - ls
     # workaround django can't find stuff in /usr/local https://bugzilla.redhat.com/show_bug.cgi?id=2506986
-    - 'export PYTHONPATH="$PYTHONPATH:/usr/local/lib/python3.14/site-packages:/usr/local/lib64/python3.14/site-packages"'
+    - 'export PYTHONPATH="$PYTHONPATH:/usr/local/lib/python3.15/site-packages:/usr/local/lib64/python3.15/site-packages"'
     - pip install .
     - pwd
     - cd ${HOME}
@@ -716,10 +722,10 @@ fedora-django-tests:
           gcc gcc-c++ cmake
           latexmk tex-dvipng texlive-scheme-basic
           tex-preview texlive-charter texlive-exam texlive-preprint
-          python3-passlib python3-pyqt6
+          python3-pyqt6
           python3-jsmin python3-defusedxml python3-yaml
           python3-urllib3 python3-more-itertools
-          python3-seaborn python3-pandas python3-requests-toolbelt
+          python3-seaborn python3-pandas
           python3-pip python3-wheel python3-setuptools
           python3-tomlkit python3-pillow python3-tqdm
           python3-psycopg3 python3-PyMySQL
@@ -763,6 +769,7 @@ newOS_newdeps_django_tests:
     PLOM_DATABASE_HOSTNAME: "postgres"
     PIP_BREAK_SYSTEM_PACKAGES: 1
   stage: alt_build
+  needs: []
   image: ubuntu:24.04
   allow_failure: true
   before_script:
@@ -806,6 +813,7 @@ minpy_mindeps_django_tests:
     # ideally we'd test with OOTB pip so hide pip upgrade msg
     PIP_DISABLE_PIP_VERSION_CHECK: 1
   stage: alt_build
+  needs: []
   image: python:3.11
   before_script:
     # Note: Python image based on Debian (can install deps)
@@ -819,7 +827,9 @@ minpy_mindeps_django_tests:
     - pip install pytest
     - pip install git+https://gitlab.com/plom/plom-common.git@$PLOMCOMMON_BRANCHNAME
   script:
-    - pip install -r requirements.txt.tempminima
+    # install min versions of all deps, including transitive floors, from pyproject.toml
+    - pip install uv
+    - uv pip install --resolution=lowest-direct --system -r pyproject.toml
     - pip install .
     # pip install plom-client
     # but we might need a more recent one if API recently changed

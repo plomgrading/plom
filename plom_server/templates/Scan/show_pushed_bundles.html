@@ -29,12 +29,12 @@
                         Bundles are generally meaningful during scanning;
                         if you need to change anything after pushing,
                         you may want to look at the global lists of
-                        <a class="btn btn-outline-secondary btn-sm align-baseline mx-1"
+                        <a class="btn btn-plain btn-sm align-baseline mx-1"
                            href="{% url 'scan_list_complete' %}">complete papers</a>,
-                        <a class="btn btn-outline-secondary btn-sm align-baseline mx-1"
+                        <a class="btn btn-plain btn-sm align-baseline mx-1"
                            href="{% url 'scan_list_incomplete' %}">incomplete papers</a>,
                         or
-                        <a class="btn btn-outline-secondary btn-sm align-baseline mx-1"
+                        <a class="btn btn-plain btn-sm align-baseline mx-1"
                            href="{% url 'scan_list_discard' %}">discarded page images</a>.
                     </li>
                 </ul>
@@ -68,7 +68,7 @@
                                 </td>
                                 <td>
                                     <span>
-                                        <a class="btn btn-success"
+                                        <a class="btn btn-primary"
                                            href="{% url 'scan_bundle_thumbnails' bundle.staging_bundle_id %}">View staging bundle</a>
                                     </span>
                                     <span>
@@ -79,9 +79,13 @@
                                     <details>
                                         <summary>More actions</summary>
                                         <span hx-target="this" hx-target-error="this">
-                                            <a class="btn btn-danger"
-                                               hx-confirm="Caution: this will invalidate any marking tasks that use the pages in this bundle.  Are you sure you wish to discard all the contents of bundle {{ bundle.slug }}?"
-                                               hx-delete="{% url 'pushed_bundle' bundle.staging_bundle_id %}"><i class="bi bi-exclamation-diamond-fill"></i> Discard all contents</a>
+                                            <button type="button"
+                                                    class="btn btn-danger"
+                                                    hx-confirm="Caution: this will invalidate any marking tasks that use the pages in this bundle.  Are you sure you wish to discard all the contents of bundle {{ bundle.slug }}?"
+                                                    hx-delete="{% url 'pushed_bundle' bundle.staging_bundle_id %}">
+                                                <i class="bi bi-exclamation-diamond-fill"></i>
+                                                Discard all contents
+                                            </button>
                                         </span>
                                     </details>
                                 </td>

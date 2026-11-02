@@ -14,56 +14,51 @@
     ID Predictions
 {% endblock page_heading %}
 {% block main_content %}
-    <div>
-        {% if id_reader_task_status.status == "Complete" %}
-            <p class="my-4">
+    {% if not student_list_present %}
+        <div>
+            <div class="alert alert-danger d-inline-flex my-2">
+                <div>
+                    <p class="mb-2">
+                        <strong>Caution:</strong> you have <em>not</em> provided a classlist.
+                        Without a list of student numbers to match, the ID auto-reader tool may not produce reliable results.
+                    </p>
+                    <p class="mb-0">
+                        You can add a classlist under
+                        <a href="{% url 'prep_landing' %}"
+                           class="btn btn-outline-plain btn-sm align-baseline me-1">Prepare assessment</a>.
+                    </p>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+    <div class="my-2">
+        <span class="me-4">
+            {% if id_reader_task_status.status == "Complete" %}
                 <a class="btn btn-primary" href="{% url 'get_id_box_parent' %}">Re-run ID auto-reader tool</a>
-                {% for predictor in list_of_ML_predictors %}
-                    <button type="button"
-                            class="btn btn-warning"
-                            hx-delete="{% url 'id_prediction_delete' predictor %}"
-                            hx-confirm="Are you sure?">Delete {{ predictor }} predictions</button>
-                {% endfor %}
-            </p>
-            <span class="alert alert-success my-4">{{ id_reader_task_status.message }}</span>
-        {% elif id_reader_task_status.status == "Error" %}
-            <p class="my-4">
+            {% elif id_reader_task_status.status == "Error" %}
                 <a class="btn btn-primary" href="{% url 'get_id_box_parent' %}">Re-run ID auto-reader tool</a>
-                {% for predictor in list_of_ML_predictors %}
-                    <button type="button"
-                            class="btn btn-warning"
-                            hx-delete="{% url 'id_prediction_delete' predictor %}"
-                            hx-confirm="Are you sure?">Delete {{ predictor }} predictions</button>
-                {% endfor %}
-            </p>
-            <span class="alert alert-warning my-4">{{ id_reader_task_status.message }}</span>
-        {% elif id_reader_task_status.status == "To Do" %}
-            <p class="my-4">
+            {% elif id_reader_task_status.status == "To Do" %}
                 <a class="btn btn-primary" href="{% url 'get_id_box_parent' %}">Run ID auto-reader tool</a>
-                {% for predictor in list_of_ML_predictors %}
-                    <button type="button"
-                            class="btn btn-warning"
-                            hx-delete="{% url 'id_prediction_delete' predictor %}"
-                            hx-confirm="Are you sure?">Delete {{ predictor }} predictions</button>
-                {% endfor %}
-            </p>
-            <span class="alert alert-info my-4">Reader not yet run.</span>
-        {% else %}
-            <p class="my-4">
-                <button disabled
-                        type="button"
-                        class="btn btn-primary"
-                        href="{% url 'get_id_box_parent' %}">Run ID auto-reader tool</button>
-                {% for predictor in list_of_ML_predictors %}
-                    <button disabled type="button" class="btn btn-warning">Delete {{ predictor }} predictions</button>
-                {% endfor %}
+            {% else %}
+                <button disabled type="button" class="btn btn-primary">Run ID auto-reader tool</button>
                 <a class="btn btn-primary"
                    href="{% url 'id_prediction_home' %}"><i class="bi bi-arrow-clockwise"></i></a>
-            </p>
-            <span class="alert alert-info my-4">{{ id_reader_task_status.message }}</span>
-        {% endif %}
+            {% endif %}
+        </span>
+        {% for predictor in list_of_ML_predictors %}
+            <button type="button"
+                    class="btn btn-plain"
+                    {% if id_reader_task_status.status != "Error" and id_reader_task_status.status != "Complete" and id_reader_task_status.status != "To Do" %}disabled{% endif %}
+                    hx-delete="{% url 'id_prediction_delete' predictor %}"
+                    hx-confirm="Are you sure?">Delete {{ predictor }} predictions</button>
+        {% endfor %}
     </div>
-    <div class="row gx-0 my-4">
+    <div>
+        <div class="d-inline-flex my-2 alert {% if id_reader_task_status.status == 'Error' %}alert-warning{% else %}alert-secondary{% endif %}">
+            {{ id_reader_task_status.message }}
+        </div>
+    </div>
+    <div class="row gx-0 my-2">
         <div class="col-8">
             <div class="card">
                 <div class="card-body">
@@ -91,7 +86,7 @@
                                         {{ pn }}
                                         {% if dat.image_pk %}
                                             <button type="button"
-                                                    class="btn btn-outline-success"
+                                                    class="btn btn-outline-primary btn-sm"
                                                     hx-get="{% url 'ID_img_wrap' dat.image_pk %}"
                                                     hx-target="#imageHere"
                                                     hx-replace="innerHTML">view</button>

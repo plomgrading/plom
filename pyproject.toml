@@ -59,11 +59,10 @@ dependencies = [
     "model_bakery>=1.11.0",
     "numpy>=1.26.4",
     "opencv-python-headless>=4.7.0.72",
-    "packaging",
+    "packaging>=23.0",
     "pandas>=2.1.4",
-    "passlib",
     "Pillow>=10.2",
-    "plom-common>=0.22.0",
+    "plom-common>=0.23.0.dev0",
     "pyyaml>=6.0.3",
     "pymupdf>=1.25.3",
     "PyMySQL>=1.0.2",
@@ -73,8 +72,7 @@ dependencies = [
     "PyQt6>=6.2.0",
     "psycopg[binary]>=3.1.8",
     "random-username>=1.0.2",
-    "requests",
-    "requests-toolbelt",
+    "requests>=2.31.0",
     "scikit-learn>=1.4.2",
     "scipy>=1.11.4",
     "seaborn>=0.12.2",
@@ -260,9 +258,8 @@ python_files = "test_*.py *_test.py tests.py"
 profile = "django"
 # TODO: fix then remove from ignore list: H013
 # TODO: fix then remove: T041: extends tag should be first
-# TODO: fix then remove: H043: button tag should have type
 # H050: tt non-semantic tag is deprecated
-ignore = "H013,H021,H023,H030,H031,H050,T041,H043"
+ignore = "H013,H021,H023,H030,H031,H050,T041"
 # indent=2
 no_entity_formatting = true
 
@@ -282,7 +279,6 @@ module = [
     'canvasapi',
     'exif',
     'imutils.*',
-    'requests_toolbelt',
     'sklearn.*',
     'stdiomask',
     'zxingcpp',

@@ -22,8 +22,12 @@ from plom.common.exceptions import (
     PlomQuotaLimitExceeded,
 )
 
-from plom_server.Mark.services import QuestionMarkingService, MarkingTaskService
-from plom_server.Mark.services import mark_task, page_data
+from plom_server.Mark.services import (
+    QuestionMarkingService,
+    MarkingTaskService,
+    PageDataService,
+    mark_task,
+)
 from plom_server.Progress.services import UserInfoService
 from plom_server.Papers.services import PaperInfoService, ImageBundleService
 from .utils import _error_response
@@ -54,27 +58,35 @@ class MarkTaskNextAvailable(APIView):
         index and version.  ``min_paper_num`` and ``max_paper_num``
         restrict to a (possibly open-ended) range of paper numbers.
 
-        Query parameter ``tags`` states a *preferences* for tasks that
-        match ANY of the included tags in a comma-separated list.
+        Query parameter ``require_tag`` is a tag that the task MUST
+        have.  Can be repeated and only tasks matching ALL of them
+        will be considered.
+
+        Query parameter ``prefer_tag`` states a *preferences* for
+        tasks with that tag.
         Note its not a *requirement*: you can still receive tasks that
-        do not match the tags.  E.g., if user "carla" asks for tasks
+        do not match the tag.  E.g., if user "carla" asks for tasks
         tagged for ``@carla``, they can still get untagged tasks, or
-        tasks with other tags.  However, papers tagged for *other
-        users* will generally be EXCLUDED: "carla" will not get tasks
+        tasks with other tags.
+        If you specify multiple ``prefer_tag``, you can state multiple
+        preferences, and the server will preferentially give tasks that
+        match multiple tags.
+
+        Note papers tagged for *other users* will generally be
+        EXCLUDED: user "carla" will not get tasks
         tagged ``@darren`` (unless she was to specifically ask for
         them).  This exclusion behaviour is changeable at the service
         level (via `exclude_tagged_for_others`) but not currently
         exposed by this API).
 
         In addition to query parameters, which tasks are returned is
-        influenced by there "marking priority" which can be controlled
+        influenced by their "marking priority" which can be controlled
         elsewhere.
 
         Returns:
             200: An available task exists, returns the task code as a string.
             204: There are no available tasks.
             400: malformed options
-
         """
         data = request.query_params
 
@@ -89,11 +101,8 @@ class MarkTaskNextAvailable(APIView):
         except ValueError as e:
             return _400(e)
 
-        _tag: str | None = data.get("tags")
-        if _tag:
-            tags = _tag.split(",")
-        else:
-            tags = []
+        prefer_tags = list(set(data.getlist("prefer_tag")))
+        require_tags = list(set(data.getlist("require_tag")))
 
         task = QuestionMarkingService.get_first_available_task(
             question_idx=question,
@@ -101,18 +110,9 @@ class MarkTaskNextAvailable(APIView):
             user=request.user,
             min_paper_num=min_paper_num,
             max_paper_num=max_paper_num,
-            tags=tags,
+            all_tags=require_tags,
+            prefer_tags=prefer_tags,
         )
-
-        if not task and tags:
-            # didn't find anything tagged, so try again without
-            task = QuestionMarkingService.get_first_available_task(
-                question_idx=question,
-                version=version,
-                user=request.user,
-                min_paper_num=min_paper_num,
-                max_paper_num=max_paper_num,
-            )
 
         if not task:
             return Response(status=status.HTTP_204_NO_CONTENT)
@@ -134,6 +134,18 @@ class MarkTask(APIView):
         be made: you're claiming the task regardless of what version it is.
         400 for a poorly formatted request, such as invalid task code.
         If you're not in the "marker" group, you'll get a 403 error.
+
+        One of the returned values is the task id.  For convenience, the tags
+        and the "page data" are also returned.  The page data is in the same
+        format as the `/pagedata/{papernum}/context/{questionidx}` endpoint.
+        The return values might change in the future: it would seem more
+        standard to return only the task id.
+
+        Currently, to be consistent with older API revisions, we strip out
+        the rows which don't (originally) feature the specified question in
+        their "contents" key.
+        This could change in the future; you should probably do the same at
+        your end.
         """
         calling_user = request.user
         group_list = list(request.user.groups.values_list("name", flat=True))
@@ -168,9 +180,19 @@ class MarkTask(APIView):
             except RuntimeError as e:
                 return _error_response(e, status.HTTP_409_CONFLICT)
 
-            question_data = page_data.get_question_pages_list(papernum, question_idx)
+            pagedata = PageDataService.get_pagedata(
+                papernum,
+                question_index=question_idx,
+                include_idpage=False,
+                include_dnmpages=True,
+                _include_pagenames=False,
+            )
+            pagedata = [x for x in pagedata if question_idx in x["contents"]]
+            for datadict in pagedata:
+                datadict["is_idpage"] = "ID" in datadict["contents"]
+
             tags = MarkingTaskService().get_tags_for_task_pk(task.pk)
-            return Response([question_data, tags, task.pk])
+            return Response([pagedata, tags, task.pk])
 
     # DELETE: /MK/tasks/{code}
     def delete(self, request: Request, *, code: str) -> Response:

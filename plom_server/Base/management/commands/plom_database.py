@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2024, 2026 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
+import logging
 import sys
 
 from django.core.management.base import BaseCommand, CommandParser, CommandError
 
 from ...services import database_service
+
+log = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -76,10 +80,13 @@ class Command(BaseCommand):
                 sys.exit(1)
             sys.exit(0)
         elif options["create_database"]:
+            log.info("Creating database...")
             database_service.create_database()
         elif options["create_database_metadata"]:
+            log.info("Creating database metadata...")
             database_service.created_record_plom_version()
         elif options["update_database_metadata"]:
+            log.info("Updating existing database metadata...")
             database_service.update_last_used_plom_version()
         elif options["check_database"]:
             database_service.check_database_version()
@@ -95,6 +102,7 @@ class Command(BaseCommand):
                     == "yes"
                 )
             if yes:
+                log.info("Dropping any existing database...")
                 database_service.drop_database()
         else:
             raise CommandError("Need to provide an argument")
