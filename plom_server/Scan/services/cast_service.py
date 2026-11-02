@@ -8,7 +8,7 @@ from django.db import transaction, models
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 
 from plom.common.exceptions import PlomConflict
-from plom_server.Papers.models import Paper, PaperSegment, MobilePage
+from plom_server.Papers.models import Paper, PaperSegment
 from plom_server.Papers.services import PaperInfoService, SpecificationService
 
 from ..models import StagingBundle, StagingImage
@@ -414,9 +414,10 @@ class ScanCastService:
                     raise ValueError(f"No question index {qi} in database.")
         else:
             nq = SpecificationService.get_n_questions()
-            if any(
-                qi < 1 or qi > nq for qi in assign_to_question_indices
-            ) and assign_to_question_indices != [MobilePage.DNM_qidx]:
+            if (
+                any(qi < 1 or qi > nq for qi in assign_to_question_indices)
+                and assign_to_question_indices != []
+            ):
                 raise ValueError(
                     f"Question list {assign_to_question_indices} deemed invalid."
                 )
@@ -443,7 +444,7 @@ class ScanCastService:
         eximg.paper_number = paper_number
         eximg.question_idx_list = assign_to_question_indices
         eximg.history += (
-            f"; Extra information {paper_number}, {assign_to_question_indices}"
+            f"; Extra information {paper_number}, {'DNM' if assign_to_question_indices == [] else assign_to_question_indices}"
             f" provided by {user_obj}"
         )
         eximg.save()

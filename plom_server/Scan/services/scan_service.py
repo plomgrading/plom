@@ -47,7 +47,6 @@ from plom.scan import QRextract_corners
 from plom.scan import render_page_to_bitmap, try_to_extract_image
 
 from plom_server.Papers.services import ImageBundleService, SpecificationService
-from plom_server.Papers.models import MobilePage
 from plom_server.Scan.services.cast_service import ScanCastService
 from plom_server.Base.models import HueyTaskTracker, BaseImage
 from ..models import (
@@ -726,11 +725,8 @@ class ScanService:
             papernum: the number of the target paper.
             question_indices: a variable-length list of which questions (by
                 one-based question index) to attach the page to.
-                It is an error if the list is empty.
-                If the list is the singleton [MobilePage.DNM_qidx], the page
-                gets attached to the DNM group for the given papernum.
-                See comments in the code about this interpretation: other parts
-                of the source tree do things differently!!
+                If the list is empty, the page is interpreted as being
+                a "Do-Not-Mark" page for the given papernum.
 
         Raises:
             ObjectDoesNotExist: no such BundleImage, e.g., invalid bundle id or page
@@ -742,18 +738,19 @@ class ScanService:
             f"and target papernum={papernum}, question_indices={question_indices}."
         )
 
-        if not question_indices:
+        # empty list is legal, so we must be precise with our checks
+        if question_indices is None:
             raise ValueError("You must supply a list of question indices")
 
         with transaction.atomic():
             page_img = StagingImage.objects.get(bundle__pk=bundle_id, bundle_order=page)
 
-            # TODO: Check design assumptions here. We interpret [MobilePage.DNM_qidx]
-            # as DNM. But the downstream bundle-pusher expects [] to indicate DNM.
-            # Shout-out to check_question_list() found in plom/scan/question_list_utils.py,
-            # where competing interpretations can be found.
-            if question_indices == [MobilePage.DNM_qidx]:
-                question_indices = []
+            # TODO: Check design assumptions here. We interpret []
+            # as DNM. But previously an enum singleton was used.
+            # This code is currently in agreement with check_question_list()
+            # found in plom/scan/question_list_utils.py,
+            # if question_indices == [MobilePage.DNM_qidx]:
+            #     question_indices = []
             log.info(
                 f"Mapping page with id {page_img.pk} and type {page_img.image_type} "
                 f"to paper {papernum} with list {question_indices}."
@@ -1333,6 +1330,7 @@ class ScanService:
                         # TODO: seems to use [] rather than the MobilePage.DNM_qidx
                         # not quite sure why but seems like something that might
                         # bite us later
+                        # As of Nov. 2026, still hasn't bitten yet.
                         label += "DNM"
                     elif len(qidx_list) == 1:
                         label += f"qidx{qidx_list[0]}"
