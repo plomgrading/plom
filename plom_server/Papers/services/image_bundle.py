@@ -438,11 +438,14 @@ class ImageBundleService:
             A list containing tuples of paper_number, question_index, version,
             for each paper question pair that's 'ready'.
         """
-        paper_segs = PaperSegment.objects.filter(
+        paper_segs_fixed = PaperSegment.objects.filter(
             fixedpage__image__bundle=bundle
         ).distinct()
+        paper_segs_mobile = PaperSegment.objects.filter(
+            mobilepage__image__bundle=bundle
+        ).distinct()
         ready_paper_segs = cls._get_ready_paper_segments(
-            papersegment_queryset=paper_segs
+            papersegment_queryset=(paper_segs_fixed | paper_segs_mobile)
         )
         ready_pqv_list = []
         for seg in ready_paper_segs:
@@ -563,7 +566,7 @@ class ImageBundleService:
     @staticmethod
     @transaction.atomic
     def _get_ready_paper_segments(
-        *, papersegment_queryset: QuerySet[PaperSegment] = PaperSegment.objects.all()
+        *, papersegment_queryset: QuerySet[PaperSegment] | None = None
     ) -> list[PaperSegment]:
         """Get all paper question pairs that are ready for marking.
 
@@ -587,6 +590,8 @@ class ImageBundleService:
             TODO: ideally this would return a lazy queryset, but that requires
             a common relation for mobile and question pages (#2871)
         """
+        if papersegment_queryset is None:
+            papersegment_queryset = PaperSegment.objects.all()
         # Get all paper segments (relevant to questions)
         # This could be a really heavy join if there are lots of papers,
         # it's better to narrow down the range with the kwarg
@@ -617,7 +622,7 @@ class ImageBundleService:
                 continue
 
             # perhaps it's a homework page
-            if paper_segment.mobilepage_set.distinct():
+            if paper_segment.mobilepage_set.all():
                 ready_paper_segs.append(paper_segment)
                 continue
 
