@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Aidan Murphy
+
+# A spec used to test QR code reading
+
+name = "papers_demo"
+longName = "Papers Test"
+
+numberOfVersions = 2
+numberOfPages = 6
+totalMarks = 10
+numberOfQuestions = 2
+idPage = 1
+doNotMarkPages = [2, 5, 6]
+allowSharedPages = false
+
+[[question]]
+pages = [3]
+mark = 5
+
+[[question]]
+pages = [4]
+mark = 5
