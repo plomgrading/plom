@@ -278,7 +278,10 @@ class IdentifyTaskTests(TestCase):
         self.assertFalse(its.id_task_exists(paper))
         IdentifyTaskService.create_task(paper)
         self.assertTrue(its.id_task_exists(paper))
-        # make sure when it is out of date that this function shows false.
+
+        # remove IDPage so the "out-of-date" doesn't make another task.
+        # make sure this function shows false when there's only out of date tasks.
+        FixedPage.objects.get(paper_segment__paper=paper, page_number=1).delete()
         its.set_paper_idtask_outdated(10)
         self.assertFalse(its.id_task_exists(paper))
 
@@ -335,6 +338,14 @@ class IdentifyTaskTests(TestCase):
     def test_get_all_id_task_info(self) -> None:
         ids = IDProgressService()
 
+        idpage1 = FixedPage.objects.get(
+            paper_segment__paper__paper_number=1, page_number=1
+        )
+        img1 = idpage1.image
+        idpage2 = FixedPage.objects.get(
+            paper_segment__paper__paper_number=2, page_number=1
+        )
+        img2 = idpage2.image
         for n in range(1, 3):
             paper = Paper.objects.get(paper_number=n)
             IdentifyTaskService.create_task(paper)
@@ -345,14 +356,14 @@ class IdentifyTaskTests(TestCase):
 
         info_dict = {
             1: {
-                "idpageimage_pk": None,
+                "idpageimage_pk": img1.pk,
                 "status": "Complete",
                 "student_id": "991",
                 "student_name": "AB1",
                 "in_classlist": False,
                 "username": "user0",
             },
-            2: {"idpageimage_pk": None, "status": "To Do", "prediction": None},
+            2: {"idpageimage_pk": img2.pk, "status": "To Do", "prediction": None},
         }
 
         self.assertEqual(info_dict, ids.get_all_id_task_info())
@@ -360,6 +371,14 @@ class IdentifyTaskTests(TestCase):
     def test_id_hw(self) -> None:
         ids = IDProgressService()
 
+        idpage1 = FixedPage.objects.get(
+            paper_segment__paper__paper_number=1, page_number=1
+        )
+        img1 = idpage1.image
+        idpage2 = FixedPage.objects.get(
+            paper_segment__paper__paper_number=2, page_number=1
+        )
+        img2 = idpage2.image
         for n in range(1, 3):
             paper = Paper.objects.get(paper_number=n)
             IdentifyTaskService.create_task(paper)
@@ -367,7 +386,7 @@ class IdentifyTaskTests(TestCase):
             IDDirectService.identify_direct(self.user0, n, f"99{n}", f"AB{n}")
         info_dict = {
             1: {
-                "idpageimage_pk": None,
+                "idpageimage_pk": img1.pk,
                 "status": "Complete",
                 "student_id": "991",
                 "student_name": "AB1",
@@ -375,7 +394,7 @@ class IdentifyTaskTests(TestCase):
                 "username": "user0",
             },
             2: {
-                "idpageimage_pk": None,
+                "idpageimage_pk": img2.pk,
                 "status": "Complete",
                 "student_id": "992",
                 "student_name": "AB2",
