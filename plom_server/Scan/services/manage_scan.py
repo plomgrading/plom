@@ -608,10 +608,7 @@ class ManageScanService:
                 "question_index": qidx_field,
             }
             # TODO: this should always have an image
-            if fp_obj.image:
-                dat.update({"image": fp_obj.image.pk})
-            else:
-                dat.update({"image": None})
+            dat.update({"image": fp_obj.image.pk})
             page_images.append(dat)
         for mp_obj in (
             paper_obj.papersegment_set.mobilepage_set.all()

@@ -107,8 +107,7 @@ class ManageDiscardService:
         msg = ""
         with transaction.atomic():
             for fp in FixedPage.objects.filter(image__bundle=bundle_obj):
-                if fp.image:
-                    msg += self.discard_pushed_fixed_page(user_obj, fp.pk)
+                msg += self.discard_pushed_fixed_page(user_obj, fp.pk)
             for mp in MobilePage.objects.filter(image__bundle=bundle_obj):
                 msg += self.discard_pushed_mobile_page(user_obj, mp.pk)
         return msg
