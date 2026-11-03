@@ -7,7 +7,6 @@
 
 from django.test import TestCase
 from model_bakery import baker
-from pathlib import Path
 
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -294,13 +293,9 @@ class ImageBundleTests(TestCase):
 class ImageBundleReadyTests(TestCase):
     """Test 'ready' checking functions."""
 
-    # this is probably wrong, but works locally
-    # fix later
     @config_test(
         {
-            "test_spec": Path(
-                "../../Preparation/useful_files_for_testing/spec_with_shared_pages.toml"
-            ),
+            "test_spec": "spec_with_shared_pages.toml",
             "num_to_produce": 10,
         }
     )
