@@ -273,6 +273,34 @@ class Migration(migrations.Migration):
             ],
         ),
         migrations.CreateModel(
+            name="PaperSegment",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("version", models.PositiveIntegerField()),
+                (
+                    "segment_type",
+                    models.CharField(
+                        choices=[("Q", "Q"), ("ID", "ID"), ("DNM", "DNM")], max_length=3
+                    ),
+                ),
+                ("question_index", models.PositiveIntegerField(blank=True, null=True)),
+                (
+                    "paper",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, to="Papers.paper"
+                    ),
+                ),
+            ],
+        ),
+        migrations.CreateModel(
             name="MobilePage",
             fields=[
                 (
@@ -284,8 +312,6 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("question_index", models.IntegerField()),
-                ("version", models.IntegerField(default=None, null=True)),
                 (
                     "image",
                     models.ForeignKey(
@@ -294,12 +320,7 @@ class Migration(migrations.Migration):
                         to="Papers.image",
                     ),
                 ),
-                (
-                    "paper",
-                    models.ForeignKey(
-                        on_delete=django.db.models.deletion.CASCADE, to="Papers.paper"
-                    ),
-                ),
+                ("paper_segment", models.ManyToManyField(to="Papers.papersegment")),
             ],
         ),
         migrations.CreateModel(
@@ -315,19 +336,6 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("page_number", models.PositiveIntegerField()),
-                ("version", models.PositiveIntegerField()),
-                (
-                    "page_type",
-                    models.CharField(
-                        choices=[
-                            ("QP", "QuestionPage"),
-                            ("ID", "IDPage"),
-                            ("DNM", "DNMPage"),
-                        ],
-                        max_length=3,
-                    ),
-                ),
-                ("question_index", models.PositiveIntegerField(blank=True, null=True)),
                 (
                     "image",
                     models.ForeignKey(
@@ -336,12 +344,7 @@ class Migration(migrations.Migration):
                         to="Papers.image",
                     ),
                 ),
-                (
-                    "paper",
-                    models.ForeignKey(
-                        on_delete=django.db.models.deletion.CASCADE, to="Papers.paper"
-                    ),
-                ),
+                ("paper_segment", models.ManyToManyField(to="Papers.papersegment")),
             ],
         ),
         migrations.AddConstraint(
