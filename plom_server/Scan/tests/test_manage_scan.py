@@ -178,11 +178,11 @@ class ManageScanServiceTests(TestCase):
         # 'page_pk': 211, 'img_pk': 142}, {'status': 'present',
         # 'page_number': 2, 'page_pk': 212, 'img_pk': 143},
         # {'status': 'missing', 'page_number': 3, 'page_pk': 213,
-        # 'kind': 'QuestionPage'}, {'status': 'missing',
-        # 'page_number': 4, 'page_pk': 214, 'kind': 'QuestionPage'},
+        # 'contents': [1]}, {'status': 'missing',
+        # 'page_number': 4, 'page_pk': 214, 'contents': [2]},
         # {'status': 'missing', 'page_number': 5, 'page_pk': 215,
-        # 'kind': 'QuestionPage'}, {'status': 'missing',
-        # 'page_number': 6, 'page_pk': 216, 'kind': 'QuestionPage'}],
+        # "contents": [3]}, {'status': 'missing',
+        # 'page_number': 6, 'page_pk': 216, 'contents': [3]}],
         # 'mobile': []},
         #
         # papers 16, 17, 18 also incomplete - should return dict of the form

@@ -334,7 +334,7 @@ class ManageScanService:
                             # forgiveness? Substitute page display?
                             "page_pk": None,
                             # TODO: get the html labels for the questions
-                            "kind": expected_page_contents[pagenum],
+                            "contents": expected_page_contents[pagenum],
                         }
                     )
 

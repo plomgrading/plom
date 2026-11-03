@@ -389,7 +389,7 @@ def forgive_missing_fixed_page_cmd(
 def get_substitute_page_info(paper_number: int, page_number: int) -> dict[str, Any]:
     """Get information about the fixed page of the given paper/page.
 
-    Note: note very well-defined what happens if you call this for something
+    Note: not very well-defined what happens if you call this for something
     that does not have a substitute.
 
     Returns a dict with keys "paper_number", "page_number", "version" and then
@@ -402,18 +402,14 @@ def get_substitute_page_info(paper_number: int, page_number: int) -> dict[str, A
     version = PaperInfoService.get_version_from_paper_page(paper_number, page_number)
     substitute_image_pk = get_substitute_image(page_number, version).pk
 
-    id_pages = [SpecificationService.get_id_page_number()]
-    dnm_pages = SpecificationService.get_dnm_pages()
-    question_pages = SpecificationService.get_question_pages()
+    page_contents = SpecificationService.get_page_contents()[page_number]
     kinds = set()
-    if page_number in id_pages:
+    if "ID" in page_contents:
         kinds.add("ID")
-    if page_number in dnm_pages:
+    if "DNM" in page_contents:
         kinds.add("DNM")
-    for qidx, qpages in question_pages.items():
-        if page_number in qpages:
-            kinds.add("QUESTION")
-            break
+    if any(isinstance(item, int) for item in page_contents):
+        kinds.add("QUESTION")
 
     return {
         "paper_number": paper_number,
@@ -427,14 +423,17 @@ def get_substitute_page_info(paper_number: int, page_number: int) -> dict[str, A
 def get_list_of_all_missing_dnm_pages() -> list[dict[str, int]]:
     """Get list of missing do-not-mark pages from incomplete papers.
 
+    This will only fetch pages which are exclusively DNM - pages sharing
+    DNM sections with question and ID sections won't be included in the
+    return.
+
     Returns: A list of dicts with keys ``paper_number`` and ``page_number``.
     """
     incomplete_papers = ManageScanService.get_all_incomplete_papers()
     missing_dnm = []
     for paper_number, dat in incomplete_papers.items():
         for fp in dat["fixed"]:
-            # FIXME: see notes about "kind" in manage scan service
-            if fp["status"] == "missing" and fp["kind"] == "DNMPage":
+            if fp["status"] == "missing" and fp["contents"] == ["DNM"]:
                 missing_dnm.append(
                     {"paper_number": paper_number, "page_number": fp["page_number"]}
                 )
