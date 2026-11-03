@@ -7,7 +7,15 @@ from django.test import TestCase
 from model_bakery import baker
 
 from plom_server.TestingSupport.utils import config_test
-from plom_server.Papers.models import Bundle, FixedPage, Image, MobilePage, Paper
+from plom_server.Papers.models import (
+    Bundle,
+    FixedPage,
+    Image,
+    MobilePage,
+    Paper,
+    PaperSegment,
+)
+from plom_server.Papers.services import SpecificationService
 from plom_server.Mark.models import MarkingTask
 from plom_server.Scan.services import ManageDiscardService
 from ..services import StudentMarkService
@@ -27,6 +35,32 @@ class TestStudentMarkService(TestCase):
     )
     def setUp(self) -> None:
         self.user0: User = baker.make(User, username="user0")
+        # make a spec and a paper
+        paper_segments_dict = {
+            p.paper_number: PaperSegment.objects.filter(paper=p)
+            for p in Paper.objects.all()
+        }
+
+        img = baker.make(Image)
+
+        spec = SpecificationService.get_the_spec()
+
+        # quick and nasty push all pages from all papers
+        # this is abhorrently inefficient (generates many db queries)
+        for paper_segments in paper_segments_dict.values():
+            for pagenum in SpecificationService.get_list_of_pages():
+                fp = baker.make(FixedPage, page_number=pagenum, image=img)
+                if pagenum == spec["id"]:
+                    seg = paper_segments.get(segment_type=PaperSegment.ID)
+                    fp.paper_segment.add(seg)
+                if pagenum in spec["doNotMarkPages"]:
+                    seg = paper_segments.get(segment_type=PaperSegment.DNM)
+                    fp.paper_segment.add(seg)
+                for qidx_str, q_dict in spec["question"].items():
+                    if pagenum not in q_dict["pages"]:
+                        continue
+                    seg = paper_segments.get(question_index=int(qidx_str))
+                    fp.paper_segment.add(seg)
 
     def test_is_paper_marked(self) -> None:
         """Are all questions in a paper marked."""
@@ -63,22 +97,13 @@ class TestStudentMarkService(TestCase):
         # We need each paper to have at least one fixed or mobile page associated
         # so they are returned in queries of "used" papers.
         for paper in papers:
-            for pg in range(1, 7):
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(
-                    FixedPage,
-                    page_type=FixedPage.QUESTIONPAGE,
-                    paper=paper,
-                    image=img,
-                    version=1,
-                    page_number=pg,
-                    question_index=(pg % 3) + 1,
-                )
             for qn in [1]:
                 ord += 1
                 img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(MobilePage, paper=paper, question_index=qn, image=img)
+                mp = baker.make(MobilePage, image=img)
+                mp.paper_segment.add(
+                    PaperSegment.objects.get(paper=paper, question_index=qn)
+                )
 
         # all papers unmarked
         assert not StudentMarkService.are_all_papers_marked()
@@ -144,22 +169,13 @@ class TestStudentMarkService(TestCase):
         # We need each paper to have at least one fixed or mobile page associated
         # so they are returned in queries of "used" papers.
         for paper in papers:
-            for pg in range(1, 7):
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(
-                    FixedPage,
-                    page_type=FixedPage.QUESTIONPAGE,
-                    paper=paper,
-                    image=img,
-                    version=1,
-                    page_number=pg,
-                    question_index=(pg % 3) + 1,
-                )
             for qn in [1]:
                 ord += 1
                 img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(MobilePage, paper=paper, question_index=qn, image=img)
+                mp = baker.make(MobilePage, image=img)
+                mp.paper_segment.add(
+                    PaperSegment.objects.get(paper=paper, question_index=qn)
+                )
 
         def check(marked_correct, unmarked_correct):
             marked_queryset, unmarked_queryset = (
