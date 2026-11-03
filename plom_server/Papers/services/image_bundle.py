@@ -607,9 +607,9 @@ class ImageBundleService:
         for paper_segment in question_paper_segments:
 
             required_pages = qp_dict[paper_segment.question_index]
-            fp_in_segment = [
-                fp.page_number for fp in paper_segment.fixedpage_set.distinct()
-            ]
+            fp_in_segment = list(
+                set(fp.page_number for fp in paper_segment.fixedpage_set.all())
+            )
 
             # if all required fixed pages in segment
             if set(required_pages).issubset(fp_in_segment):
