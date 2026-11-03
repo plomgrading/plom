@@ -22,7 +22,7 @@
     {% else %}
         <div>
             <p class="text-center">
-                {% if "ID" in kind %}
+                {% if "ID" in kinds %}
                     <img style="width: 3ch" src="{% static 'fingers_in_gears.svg' %}" />
                     <button type="button"
                             class="btn btn-danger"
@@ -34,7 +34,7 @@
                     </p>
                     <p class="alert alert-danger text-start">
                         Since this page contains the student ID and name, we strongly recommend that you do as much as you can to search for the original hard-copy of this page before replacing it. Even then, we recommend that you only replace this page when you know the student's identity by other means.
-                {% elif "QUESTION" in kind %}
+                {% elif "QUESTION" in kinds %}
                     <button type="button"
                             class="btn btn-warning"
                             hx-post="{% url 'substitute_img_wrap' paper_number page_number %}"
