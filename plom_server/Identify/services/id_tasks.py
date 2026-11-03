@@ -13,7 +13,7 @@ from django.core.exceptions import (
 from django.db import transaction, IntegrityError
 
 from plom.common.exceptions import PlomConflict
-from plom_server.Papers.models import FixedPage, Paper, Image
+from plom_server.Papers.models import FixedPage, Paper, Image, PaperSegment
 from plom_server.Papers.services import ImageBundleService
 from ..models import PaperIDTask, PaperIDAction, IDPrediction
 
@@ -194,9 +194,16 @@ class IdentifyTaskService:
 
     @transaction.atomic
     def get_id_page(self, paper_number: int) -> Image:
-        """Return the ID page image of a certain test-paper."""
-        id_page = FixedPage.objects.get(
-            paper__paper_number=paper_number, page_type=FixedPage.IDPAGE
+        """Return the ID page image of a certain exam-paper."""
+        # TODO: this assumes there's only one ID segment and page
+        # per exam paper.
+        id_page = (
+            FixedPage.objects.get(
+                paper_segment__paper__paper_number=paper_number,
+                paper_segment__segment_type=PaperSegment.ID,
+            )
+            .distinct()
+            .first()
         )
         id_img = id_page.image
         return id_img
