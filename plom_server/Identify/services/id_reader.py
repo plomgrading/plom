@@ -532,7 +532,7 @@ class IDBoxProcessorService:
             paper_numbers = [
                 pn
                 for pn in PaperInfoService.get_paper_numbers_containing_page(
-                    id_page_number, version=v, scanned=True
+                    id_page_number, version=v
                 )
                 if pn not in exclude_papers
             ]

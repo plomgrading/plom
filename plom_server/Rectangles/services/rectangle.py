@@ -422,7 +422,7 @@ class RectangleExtractor:
         # paper_numbers may be duplicated if there are multiple questions on a page
         paper_numbers = set(
             PaperInfoService.get_paper_numbers_containing_page(
-                self.page_number, version=self.version, scanned=True
+                self.page_number, version=self.version
             )
         )
 

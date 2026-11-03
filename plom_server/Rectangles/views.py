@@ -68,9 +68,7 @@ class SelectRectangleView(ManagerRequiredView):
         # get all scanned papers with that page,version
         # paper_numbers may be duplicated if there are multiple questions on a page
         paper_numbers = set(
-            PaperInfoService.get_paper_numbers_containing_page(
-                page, version=version, scanned=True
-            )
+            PaperInfoService.get_paper_numbers_containing_page(page, version=version)
         )
         context.update(
             {
