@@ -96,7 +96,7 @@ class MobilePage(models.Model):
     do that.
     """
 
-    paper_segment = models.ManyToManyField(PaperSegment)
+    paper_segment = models.ManyToManyField(PaperSegment, through="MobilePageLink")
     image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
     # TODO: user modifiable order/index field?
 
@@ -134,6 +134,20 @@ class FixedPage(models.Model):
     is scanned and pushed.
     """
 
-    paper_segment = models.ManyToManyField(PaperSegment)
+    paper_segment = models.ManyToManyField(PaperSegment, through="FixedPageLink")
     image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
     page_number = models.PositiveIntegerField(null=False)
+
+
+class MobilePageLink(models.Model):
+    """Link a paper segment to a mobile page."""
+
+    paper_segment = models.ForeignKey(PaperSegment, on_delete=models.CASCADE)
+    mobile_page = models.ForeignKey(MobilePage, on_delete=models.CASCADE)
+
+
+class FixedPageLink(models.Model):
+    """Link a paper segment to a fixed page."""
+
+    paper_segment = models.ForeignKey(PaperSegment, on_delete=models.CASCADE)
+    fixed_page = models.ForeignKey(FixedPage, on_delete=models.CASCADE)
