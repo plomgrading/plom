@@ -333,11 +333,11 @@ class ImageBundleReadyTests(TestCase):
             (self.paper.paper_number, 5),
         ]
         pair_ready = ImageBundleService.check_if_paper_question_pairs_ready(pq_pairs)
-        self.assertTrue(pair_ready[(self.paper.paper_number, 1)])
-        self.assertTrue(pair_ready[(self.paper.paper_number, 2)])
-        self.assertFalse(pair_ready[(self.paper.paper_number, 3)])
-        self.assertFalse(pair_ready[(self.paper.paper_number, 4)])
-        self.assertTrue(pair_ready[(self.paper.paper_number, 5)])
+        self.assertTrue((self.paper.paper_number, 1) in pair_ready)
+        self.assertTrue((self.paper.paper_number, 2) in pair_ready)
+        self.assertFalse((self.paper.paper_number, 3) in pair_ready)
+        self.assertFalse((self.paper.paper_number, 4) in pair_ready)
+        self.assertTrue((self.paper.paper_number, 5) in pair_ready)
 
     def test_paper_question_pairs_ready_ValueError(self) -> None:
         with self.assertRaises(ValueError):

@@ -9,7 +9,7 @@
 
 from django.contrib.auth.models import User
 from django.db import transaction
-from django.db.models import QuerySet, OuterRef, Exists
+from django.db.models import QuerySet, OuterRef, Exists, Q
 
 from plom.common.exceptions import PlomPushCollisionException
 from plom.common.misc_utils import format_int_list_with_runs
@@ -450,7 +450,7 @@ class ImageBundleService:
             papersegment_queryset=(paper_segs_fixed | paper_segs_mobile)
         )
         ready_pqv_list = []
-        for seg in ready_paper_segs:
+        for seg in ready_paper_segs.select_related("paper"):
             ready_pqv_list.append(
                 (seg.paper.paper_number, seg.question_index, seg.version)
             )
@@ -662,10 +662,26 @@ class ImageBundleService:
             ValueError: asking about invalid question indices.
         """
         valid_question_indices = SpecificationService.get_question_indices()
+
+        query_conditions = Q()
+        for papernum, qidx in paper_qidx_pairs:
+            if qidx not in valid_question_indices:
+                raise ValueError(
+                    f"question index '{qidx}' doesn't correspond"
+                    " to any question on this assessment."
+                )
+            query_conditions |= Q(paper__paper_number=papernum, question_index=qidx)
+
+        ready_segments_queryset = cls._get_ready_paper_segments(
+            papersegment_queryset=PaperSegment.objects.filter(query_conditions)
+        )
+
         ready_pairs = [
             (seg.paper.paper_number, seg.question_index)
-            for seg in cls._get_ready_paper_segments().select_related("paper")
+            for seg in ready_segments_queryset.select_related("paper")
         ]
+        return ready_pairs
+
         pq_pair_ready = {}
         for pair in paper_qidx_pairs:
             if pair[1] not in valid_question_indices:

@@ -798,7 +798,7 @@ class MarkingTaskService:
 
         # now all existing tasks are out of date, so if the question is ready create a new marking task for it.
         pq_pair = (paper_obj.paper_number, question_index)
-        if ImageBundleService.check_if_paper_question_pairs_ready([pq_pair])[pq_pair]:
+        if ImageBundleService.check_if_paper_question_pairs_ready([pq_pair]):
             self.create_task(paper_obj, question_index)
 
     @transaction.atomic
