@@ -28,6 +28,7 @@ from ..models import (
 from ..models.paper_structure import MobilePageLink, FixedPageLink
 from . import SpecificationService
 
+from collections import defaultdict
 from typing import Any
 
 
@@ -566,7 +567,7 @@ class ImageBundleService:
     @transaction.atomic
     def _get_ready_paper_segments(
         *, papersegment_queryset: QuerySet[PaperSegment] | None = None
-    ) -> list[PaperSegment]:
+    ) -> QuerySet[PaperSegment]:
         """Get all paper question pairs that are ready for marking.
 
         This function queries database images directly to determine
@@ -574,45 +575,56 @@ class ImageBundleService:
         It does **not** check if a question has already been marked,
         or if marking is in progress, for that you must query the
         relevant MarkingTask
-        To be 'ready' a paper/question pair must either
+        To be 'ready' for marking, a paper segment must either
           * have all its fixed pages with images (and any
             number of mobile pages), or
           * have no fixed pages with images but some mobile pages
 
         Keyword Args:
-            papersegment_queryset: a queryset to of PaperSegments to check, if
+            papersegment_queryset: a queryset of PaperSegments to check, if
                 you don't care about _all_ papersegments. If unspecified, it
                 will check over all PaperSegments, but this may be unperformant.
 
         Returns:
-            a list of tuples, each containing a paper number and question pair
-            TODO: ideally this would return a lazy queryset, but that requires
-            a common relation for mobile and question pages (#2871)
+            a queryset of QUESTION type PaperSegment objects which are ready for
+            marking.
         """
         if papersegment_queryset is None:
             papersegment_queryset = PaperSegment.objects.all()
-        # Get all paper segments (relevant to questions)
-        # This could be a really heavy join if there are lots of papers,
-        # callers should narrow down the range with the kwarg
-        question_paper_segments = (
-            papersegment_queryset.filter(segment_type=PaperSegment.QUESTION)
-            .select_related("paper")
-            .prefetch_related("fixedpage_set", "mobilepage_set")
+        papersegment_queryset = papersegment_queryset.filter(
+            segment_type=PaperSegment.QUESTION
         )
+
+        # Get the fixed pages and mobile pages via the link objects
+        # prefetch_related is undesirable here, though there's probably
+        # a better way to do this than the current implementation
+        segment_fixed_pages = defaultdict(set)
+        fixedpage_link_queryset = FixedPageLink.objects.filter(
+            paper_segment__in=papersegment_queryset
+        ).values_list("paper_segment_id", "fixed_page__page_number")
+        for seg_id, page_num in fixedpage_link_queryset:
+            segment_fixed_pages[seg_id].add(page_num)
+
+        # We only care about the existence of a single mp attached to a given segment
+        # but Aidan wanted symmetry between fixedpage and mobilepage
+        segment_mobile_pages = defaultdict(set)
+        mobilepage_link_queryset = MobilePageLink.objects.filter(
+            paper_segment__in=papersegment_queryset
+        ).values_list("paper_segment_id", "mobile_page_id")
+        for seg_id, mp_id in mobilepage_link_queryset:
+            segment_mobile_pages[seg_id].add(mp_id)
 
         qp_dict = SpecificationService.get_question_pages()
 
-        ready_paper_segs = []
-        for paper_segment in question_paper_segments:
+        ready_paper_seg_ids = []
+        for paper_segment in papersegment_queryset:
 
             required_pages = qp_dict[paper_segment.question_index]
-            fp_in_segment = list(
-                set(fp.page_number for fp in paper_segment.fixedpage_set.all())
-            )
+            fp_in_segment = list(segment_fixed_pages[paper_segment.id])
 
             # if all required fixed pages in segment
             if set(required_pages).issubset(fp_in_segment):
-                ready_paper_segs.append(paper_segment)
+                ready_paper_seg_ids.append(paper_segment.id)
                 continue
 
             # if some fixed pages, but not all, it's not ready
@@ -621,13 +633,12 @@ class ImageBundleService:
                 continue
 
             # perhaps it's a homework page
-            if paper_segment.mobilepage_set.all():
-                ready_paper_segs.append(paper_segment)
+            if segment_mobile_pages[paper_segment.id]:
+                ready_paper_seg_ids.append(paper_segment.id)
                 continue
 
-        return ready_paper_segs
+        return PaperSegment.objects.filter(id__in=ready_paper_seg_ids)
 
-    # TODO: merge this function with the above.
     @classmethod
     def check_if_paper_question_pairs_ready(
         cls, paper_qidx_pairs: list[tuple[int, int]]
@@ -653,7 +664,7 @@ class ImageBundleService:
         valid_question_indices = SpecificationService.get_question_indices()
         ready_pairs = [
             (seg.paper.paper_number, seg.question_index)
-            for seg in cls._get_ready_paper_segments()
+            for seg in cls._get_ready_paper_segments().select_related("paper")
         ]
         pq_pair_ready = {}
         for pair in paper_qidx_pairs:
