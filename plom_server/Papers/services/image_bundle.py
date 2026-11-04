@@ -25,6 +25,7 @@ from ..models import (
     Paper,
     PaperSegment,
 )
+from ..models.paper_structure import MobilePageLink, FixedPageLink
 from . import SpecificationService
 
 from typing import Any
@@ -506,7 +507,7 @@ class ImageBundleService:
         # https://stackoverflow.com/a/10116452
         # Many-to-many is always a junction table; Django abstracts
         # this away for the most part, but it can't do bulk create :(
-        # We must deal with the junction table (JunctionModel) ourselves
+        # We must deal with the junction table (FixedPageLink) ourselves
 
         # first make the FixedPage rows without paper_segment
         new_fixed_pages = [
@@ -517,15 +518,14 @@ class ImageBundleService:
             fixed_page_objects = FixedPage.objects.bulk_create(new_fixed_pages)
 
             # now create the junction rows
-            JunctionModel = FixedPage.paper_segment.through
             new_junction_rows = []
             # TODO: there's probably a better way to do this
             for fp_dict, fp_obj in zip(fixed_page_dicts, fixed_page_objects):
                 for seg in fp_dict["paper_segments"]:
                     new_junction_rows.append(
-                        JunctionModel(papersegment_id=seg.id, fixedpage_id=fp_obj.id)
+                        FixedPageLink(paper_segment=seg, fixed_page=fp_obj)
                     )
-            JunctionModel.objects.bulk_create(new_junction_rows)
+            FixedPageLink.objects.bulk_create(new_junction_rows)
         return
 
     @staticmethod
@@ -544,7 +544,7 @@ class ImageBundleService:
         # https://stackoverflow.com/a/10116452
         # Many-to-many is always a junction table; Django abstracts
         # this away for the most part, but it can't do bulk create :(
-        # We must deal with the junction table (JunctionModel) ourselves
+        # We must deal with the junction table (MobilePageLink) ourselves
 
         # first make the MobilePage rows without paper_segment
         new_mobile_pages = [MobilePage(image=d["image"]) for d in mobile_page_dicts]
@@ -552,15 +552,14 @@ class ImageBundleService:
             mobile_page_objects = MobilePage.objects.bulk_create(new_mobile_pages)
 
             # now create the junction rows
-            JunctionModel = MobilePage.paper_segment.through
             new_junction_rows = []
             # TODO: there's probably a better way to do this
             for mp_dict, mp_obj in zip(mobile_page_dicts, mobile_page_objects):
                 for seg in mp_dict["paper_segments"]:
                     new_junction_rows.append(
-                        JunctionModel(papersegment_id=seg.id, mobilepage_id=mp_obj.id)
+                        MobilePageLink(paper_segment=seg, mobile_page=mp_obj)
                     )
-            JunctionModel.objects.bulk_create(new_junction_rows)
+            MobilePageLink.objects.bulk_create(new_junction_rows)
         return
 
     @staticmethod
@@ -594,7 +593,7 @@ class ImageBundleService:
             papersegment_queryset = PaperSegment.objects.all()
         # Get all paper segments (relevant to questions)
         # This could be a really heavy join if there are lots of papers,
-        # it's better to narrow down the range with the kwarg
+        # callers should narrow down the range with the kwarg
         question_paper_segments = (
             papersegment_queryset.filter(segment_type=PaperSegment.QUESTION)
             .select_related("paper")

@@ -11,7 +11,9 @@ from .models.paper_structure import (
     Paper,
     PaperSegment,
     MobilePage,
+    MobilePageLink,
     FixedPage,
+    FixedPageLink,
 )
 from .models.specifications import (
     SolnSpecification,
@@ -31,7 +33,9 @@ admin.site.register(SolnSpecQuestion)
 admin.site.register(Specification)
 admin.site.register(SpecQuestion)
 admin.site.register(MobilePage)
+admin.site.register(MobilePageLink)
 admin.site.register(FixedPage)
+admin.site.register(FixedPageLink)
 admin.site.register(CreateImageHueyTask)
 admin.site.register(PopulateEvacuateDBChore)
 admin.site.register(Bundle)
