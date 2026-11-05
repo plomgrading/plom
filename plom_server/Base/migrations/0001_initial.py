@@ -69,6 +69,7 @@ class Migration(migrations.Migration):
                 ("message", models.TextField(default="")),
                 ("last_update", models.DateTimeField(auto_now=True)),
                 ("obsolete", models.BooleanField(default=False)),
+                ("task_name", models.TextField(null=True)),
             ],
         ),
         migrations.CreateModel(
