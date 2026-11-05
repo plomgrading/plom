@@ -14,6 +14,7 @@ from huey.contrib.djhuey import HUEY as huey
 
 from django.contrib.auth.models import User
 from django.db import models, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 log = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ class HueyTaskTracker(models.Model):
     message = models.TextField(default="")
     last_update = models.DateTimeField(auto_now=True)
     obsolete = models.BooleanField(default=False)
+    task_name = models.TextField(null=True)
 
     def transition_back_to_todo(self) -> None:
         # TODO: which states are allowed to transition here?
@@ -118,6 +120,8 @@ class HueyTaskTracker(models.Model):
             # Get a lock with select_for_update; this is important b/c this code
             # is used in a race with Queued.
             tr = cls.objects.select_for_update().get(pk=pk)
+            if tr.status == cls.RUNNING:
+                return
             assert tr.status in (cls.STARTING, cls.QUEUED), (
                 f"Tracker cannot transition from {tr.get_status_display()}"
                 " to Running (only from Starting or Queued)"
@@ -162,7 +166,7 @@ class HueyTaskTracker(models.Model):
 
     @classmethod
     def bulk_transition_to_queued_or_running(
-        cls, pk_huey_id_pair_list: list[tuple[int, str]]
+        cls, pk_huey_id_dict: dict[int, str]
     ) -> None:
         """Move to the Queued state using locking, or a no-op if we're already Running.
 
@@ -170,12 +174,19 @@ class HueyTaskTracker(models.Model):
         is set as a durable-transaction, so that it must be the outermost atomic
         transaction and ensures that any database changes are committed when it
         runs without errors. See django documentation for more details.
+
+        Args:
+            pk_huey_id_dict: a dict of huey task IDs keyed by task tracker
+                pks.
         """
         with transaction.atomic(durable=True):
-            for pk, huey_id in pk_huey_id_pair_list:
-                cls.objects.select_for_update().filter(
-                    pk=pk, status=cls.STARTING
-                ).update(huey_id=huey_id, status=cls.QUEUED)
+            trackers = cls.objects.select_for_update().filter(
+                pk__in=pk_huey_id_dict.keys(), status=cls.STARTING
+            )
+            for tracker in trackers:
+                tracker.huey_id = pk_huey_id_dict[tracker.pk]
+                tracker.status = cls.QUEUED
+            cls.objects.bulk_update(trackers, ["huey_id", "status"])
 
     @classmethod
     def transition_to_complete(cls, pk: int, *, msg: str | None = None) -> None:
@@ -433,6 +444,80 @@ def on_huey_task_timeout(signal, task: HueyTask):
             msg += f" (prev: {task_obj.message})"
         task_obj.message = msg
         task_obj.save()
+
+
+@huey.signal(huey_signals.SIGNAL_ENQUEUED)
+def on_huey_task_enqueued(signal, task: HueyTask):
+    """Action to take when a Huey task is added to the queue.
+
+    This signal handler is executed on the application (Django/gunicorn)
+    rather than the Huey instance.
+    """
+    # signals are emitted in a deterministic order, but this is
+    # the only signal emitted by the application, rather than Huey.
+    # I.e., we could be racing a few other signal handlers - as of 2026-11-05
+    # we are only racing SIGNAL_EXECUTING.
+    # https://huey.readthedocs.io/en/latest/signals.html#signal-reference
+    # Tasks that are enqueued for the first time will have this signal
+    # emitted by the application (Django/gunicorn), but upon retrying
+    # this signal is emitted by the consumer (Huey).
+    log.info(f"enqueued huey task: ({task.id}) {task.name}")
+
+    # we need to check if the code has provided an existing task tracker (check pk)
+    # or if we lost the race and signal_enqueued created one (check huey_id)
+    task_trackers = HueyTaskTracker.objects.filter(
+        Q(pk=task.kwargs.get("tracker_pk")) | Q(huey_id=task.id)
+    )
+    if len(task_trackers) == 0:
+        task_tracker = HueyTaskTracker.objects.create(
+            huey_id=task.id,
+            task_name=task.name,
+            status=HueyTaskTracker.STARTING,
+        )
+        log.info(
+            f"huey task: ({task.id}) {task.name} didn't have a task tracker,"
+            " a generic one was instantiated."
+        )
+    elif len(task_trackers) > 1:
+        raise RuntimeError(
+            "Multiple huey task trackers found for ({task.id}): {t.__dict__ for t in task_trackers}"
+        )
+    else:
+        # only one task tracker
+        task_tracker = task_trackers[0]
+
+    HueyTaskTracker.transition_to_queued_or_running(task_tracker.pk, task.id)
+
+
+@huey.signal(huey_signals.SIGNAL_EXECUTING)
+def on_huey_task_begin_execution(signal, task: HueyTask):
+    """Action to take when a Huey task is about to be executed by a worker."""
+    # see above, this code is racing the SIGNAL_ENQUEUED handler
+
+    # we need to check if the code has provided an existing task tracker (check pk)
+    # or if we lost the race and signal_enqueued created one (check huey_id)
+    task_trackers = HueyTaskTracker.objects.filter(
+        Q(pk=task.kwargs.get("tracker_pk")) | Q(huey_id=task.id)
+    )
+    if len(task_trackers) == 0:
+        task_tracker = HueyTaskTracker.objects.create(
+            huey_id=task.id,
+            task_name=task.name,
+            status=HueyTaskTracker.STARTING,
+        )
+        log.info(
+            f"huey task: ({task.id}) {task.name} didn't have a task tracker,"
+            " a generic one was instantiated."
+        )
+    elif len(task_trackers) > 1:
+        raise RuntimeError(
+            "Multiple huey task trackers found for ({task.id}): {t.__dict__ for t in task_trackers}"
+        )
+    else:
+        # only one task tracker
+        task_tracker = task_trackers[0]
+
+    HueyTaskTracker.transition_to_running(task_tracker.pk, task.id)
 
 
 @huey.signal(huey_signals.SIGNAL_REVOKED, huey_signals.SIGNAL_CANCELED)

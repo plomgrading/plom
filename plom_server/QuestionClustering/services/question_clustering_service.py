@@ -130,7 +130,7 @@ class QuestionClusteringJobService:
             )
             tracker_pk = x.pk
 
-        res = huey_cluster_single_qv(
+        huey_cluster_single_qv(
             question_idx=question_idx,
             version=version,
             page_num=page_num,
@@ -139,7 +139,6 @@ class QuestionClusteringJobService:
             clustering_model=clustering_model,
             _debug_be_flaky=False,
         )
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     @transaction.atomic
     def get_clustering_job(self, task_id: int) -> dict[str, Any]:
@@ -1743,7 +1742,6 @@ def huey_cluster_single_qv(
     """
     assert task is not None
 
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
     clustering_job = QuestionClusteringChore.objects.get(pk=tracker_pk)
     qcs = QuestionClusteringService()
     qcs.cluster_qv(

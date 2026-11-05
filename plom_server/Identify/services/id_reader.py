@@ -372,14 +372,12 @@ class IDReaderService:
         )
         tracker_pk = new_idht.pk
         # now build the actual huey task
-        res = huey_id_reading_task(
+        huey_id_reading_task(
             user,
             box_versions,
             use_existing_heatmaps=use_existing_heatmaps,
             tracker_pk=tracker_pk,
         )
-        # and update the status
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
 
 # The decorated function returns a ``huey.api.Result``
@@ -414,8 +412,8 @@ def huey_id_reading_task(
         block or detect whether a task has finished".
     """
     assert task is not None
-    HueyTaskTracker.transition_to_running(
-        tracker_pk, task.id, msg="ID Reading task has started. Getting ID boxes."
+    HueyTaskTracker.set_message(
+        tracker_pk, "ID Reading task has started. Getting ID boxes."
     )
 
     HueyTaskTracker.set_message(tracker_pk, "Extracting ID boxes from scanned pages.")

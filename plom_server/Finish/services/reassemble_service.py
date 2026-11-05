@@ -560,7 +560,7 @@ class ReassembleService:
             chore.save()
             tracker_pk = chore.pk
 
-        res = huey_reassemble_paper(
+        huey_reassemble_paper(
             paper_num,
             tracker_pk=tracker_pk,
             build_student_report=build_student_report,
@@ -568,8 +568,6 @@ class ReassembleService:
             question_score_lists=question_score_lists,
             _debug_be_flaky=False,
         )
-        log.info(f"Just enqueued Huey reassembly task id={res.id}")
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     @staticmethod
     def get_single_reassembled_file(paper_number: int) -> tuple[File, str]:
@@ -982,8 +980,6 @@ def huey_reassemble_paper(
         paper_obj = Paper.objects.get(paper_number=paper_number)
     except Paper.DoesNotExist:
         raise ValueError("No paper with that number") from None
-
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
 
     with tempfile.TemporaryDirectory() as tempdir:
         save_path = ReassembleService().reassemble_paper(

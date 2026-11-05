@@ -36,7 +36,6 @@ from plom_server.Base.services import Settings
 from plom_server.Papers.services import SpecificationService
 from plom_server.Papers.models import Paper
 from plom_server.Preparation.services import SourceService
-from plom_server.Base.models import HueyTaskTracker
 from plom_server.Preparation.services.preparation_dependency_service import (
     assert_can_rebuild_test_pdfs,
 )
@@ -98,7 +97,6 @@ def huey_build_single_paper(
         block or detect whether a task has finished".
     """
     assert task is not None
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
     with TemporaryDirectory() as tempdir:
         save_path = make_PDF(
             spec,
@@ -328,13 +326,12 @@ class BuildPapersService:
         # of the chores but Plom presumably prevents changing sources during builds)
 
         # for each of the newly created chores, actually ask Huey to run them
-        chore_pk_huey_id_list = []
         for chore in chore_list:
             if chore.student_name and chore.student_id:
                 student_info = {"id": chore.student_id, "name": chore.student_name}
             else:
                 student_info = None
-            res = huey_build_single_paper(
+            huey_build_single_paper(
                 chore.paper.paper_number,
                 spec,
                 qvmap[chore.paper.paper_number],
@@ -346,8 +343,6 @@ class BuildPapersService:
                 tracker_pk=chore.pk,
                 _debug_be_flaky=False,
             )
-            chore_pk_huey_id_list.append((chore.pk, res.id))
-        HueyTaskTracker.bulk_transition_to_queued_or_running(chore_pk_huey_id_list)
 
     def try_to_cancel_all_queued_tasks(self) -> int:
         """Try to cancel all the queued tasks in the Huey queue.

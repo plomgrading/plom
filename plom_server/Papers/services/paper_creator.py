@@ -54,8 +54,8 @@ def huey_populate_whole_db(
     """
     assert task is not None
     N = len(qv_map)
-    PopulateEvacuateDBChore.transition_to_running(
-        tracker_pk, task.id, msg=f"Populating {N} papers in database..."
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, f"Populating {N} papers in database..."
     )
 
     try:
@@ -115,8 +115,8 @@ def huey_evacuate_whole_db(*, tracker_pk: int, task: HueyTask | None = None) -> 
         block or detect whether a task has finished".
     """
     assert task is not None
-    PopulateEvacuateDBChore.transition_to_running(
-        tracker_pk, task.id, msg="Deleting all papers from database..."
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, "Deleting all papers from database..."
     )
     all_papers = Paper.objects.all().prefetch_related("fixedpage_set")
     N = all_papers.count()
@@ -163,8 +163,8 @@ def huey_evacuate_then_populate_whole_db(
     # EVACUATE
     assert task is not None
 
-    PopulateEvacuateDBChore.transition_to_running(
-        tracker_pk, task.id, msg="Deleting all papers from database..."
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, "Deleting all papers from database..."
     )
     all_papers = Paper.objects.all().prefetch_related("fixedpage_set")
     num_papers_old = all_papers.count()
@@ -565,12 +565,8 @@ class PaperCreatorService:
                 status=PopulateEvacuateDBChore.STARTING,
                 action=PopulateEvacuateDBChore.POPULATE,
             )
-            tracker_pk = tr.pk
 
-        res = huey_populate_whole_db(qv_map, tracker_pk=tracker_pk)
-        log.info(f"Just enqueued Huey populate-database task id={res.id}")
-
-        PopulateEvacuateDBChore.transition_to_queued_or_running(tracker_pk, res.id)
+        huey_populate_whole_db(qv_map, tracker_pk=tr.pk)
 
     @classmethod
     def remove_all_papers_from_db(cls, *, background: bool = True) -> None:
@@ -608,12 +604,8 @@ class PaperCreatorService:
                 status=PopulateEvacuateDBChore.STARTING,
                 action=PopulateEvacuateDBChore.EVACUATE,
             )
-            tracker_pk = tr.pk
 
-        res = huey_evacuate_whole_db(tracker_pk=tracker_pk)
-        log.info(f"Just enqueued Huey evacuate-database task id={res.id}")
-
-        PopulateEvacuateDBChore.transition_to_queued_or_running(tracker_pk, res.id)
+        huey_evacuate_whole_db(tracker_pk=tr.pk)
 
     @classmethod
     def replace_all_papers_in_qv_map(
@@ -667,9 +659,5 @@ class PaperCreatorService:
                 status=PopulateEvacuateDBChore.STARTING,
                 action=PopulateEvacuateDBChore.EVACUATE,
             )
-            tracker_pk = tr.pk
 
-        res = huey_evacuate_then_populate_whole_db(qv_map, tracker_pk=tracker_pk)
-        log.info(f"Just enqueued Huey evacuate-populate-database task id={res.id}")
-
-        PopulateEvacuateDBChore.transition_to_queued_or_running(tracker_pk, res.id)
+        huey_evacuate_then_populate_whole_db(qv_map, tracker_pk=tr.pk)

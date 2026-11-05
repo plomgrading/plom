@@ -304,11 +304,9 @@ class BuildSolutionService:
             chore.save()
             tracker_pk = chore.pk
 
-        res = huey_build_soln_for_paper(
+        huey_build_soln_for_paper(
             paper_num, tracker_pk=tracker_pk, _debug_be_flaky=False
         )
-        log.info(f"Just enqueued Huey solution build task id={res.id}")
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     def queue_all_solution_builds(self) -> None:
         """Queue the solution build for all all papers that have been used."""
@@ -476,8 +474,6 @@ def huey_build_soln_for_paper(
         Paper.objects.get(paper_number=paper_number)
     except Paper.DoesNotExist:
         raise ValueError("No paper with that number") from None
-
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
 
     bss = BuildSolutionService()
     pdf_bytes, soln_pdf_name = bss.assemble_solution_for_paper(
