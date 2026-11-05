@@ -426,8 +426,8 @@ def huey_id_reading_task(
     )
     # check if we got any ID boxes (eg no scanned papers, or all prenamed)
     if len(id_box_image_dict) == 0:
-        HueyTaskTracker.transition_to_complete(
-            tracker_pk, msg="No ID-boxes found. Cannot make predictions."
+        HueyTaskTracker.set_message(
+            tracker_pk, "No ID-boxes found. Cannot make predictions."
         )
         return True
 
@@ -474,7 +474,7 @@ def huey_id_reading_task(
     # short pause, unlikely to help w/ Issue #4165 (cannot reproduce)
     time.sleep(0.1)
 
-    HueyTaskTracker.transition_to_complete(tracker_pk, msg="ID predictions complete.")
+    HueyTaskTracker.set_message(tracker_pk, "ID predictions complete.")
     return True
 
 

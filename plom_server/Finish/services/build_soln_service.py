@@ -497,5 +497,4 @@ def huey_build_soln_for_paper(
             chore.display_filename = soln_pdf_name
             chore.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True

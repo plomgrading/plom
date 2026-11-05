@@ -91,8 +91,8 @@ def huey_populate_whole_db(
     #     )
     #     return True
 
-    PopulateEvacuateDBChore.transition_to_complete(
-        tracker_pk, msg=f"Populated all {N} papers in database"
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, f"Populated all {N} papers in database"
     )
     log.info(f"Populated all {N} papers in database")
     return True
@@ -129,8 +129,8 @@ def huey_evacuate_whole_db(*, tracker_pk: int, task: HueyTask | None = None) -> 
             if huey.is_revoked(task):
                 raise CancelExecution(retry=False)
 
-    PopulateEvacuateDBChore.transition_to_complete(
-        tracker_pk, msg=f"Deleted all {N} papers from database"
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, f"Deleted all {N} papers from database"
     )
     log.info(f"Deleted all {N} papers from database")
     return True
@@ -229,8 +229,8 @@ def huey_evacuate_then_populate_whole_db(
     #     )
     #     return True
 
-    PopulateEvacuateDBChore.transition_to_complete(
-        tracker_pk, msg=f"Populated all {num_papers_new} papers in database"
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, f"Populated all {num_papers_new} papers in database"
     )
     log.info(f"Populated all {num_papers_new} papers in database")
     return True

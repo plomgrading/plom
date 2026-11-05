@@ -544,3 +544,10 @@ def on_huey_task_not_executed(signal, task: HueyTask):
             msg += f" (prev: {tracker.message})"
         tracker.message = msg
         tracker.save()
+
+
+@huey.signal(huey_signals.SIGNAL_COMPLETE)
+def on_huey_task_complete(signal, task: HueyTask):
+    """Action to take when a Huey task has returned a result."""
+    tracker = HueyTaskTracker.objects.get(huey_id=task.id)
+    HueyTaskTracker.transition_to_complete(tracker.pk)

@@ -1021,5 +1021,4 @@ def huey_reassemble_paper(
                         chore.report_display_filename = report_path.name
                         chore.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True

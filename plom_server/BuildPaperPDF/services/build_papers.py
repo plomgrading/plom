@@ -130,7 +130,6 @@ def huey_build_single_paper(
                     _chore.display_filename = save_path.name
                     _chore.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True
 
 

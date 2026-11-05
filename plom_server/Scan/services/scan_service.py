@@ -1866,9 +1866,7 @@ def huey_split_bundle_chore(
             _write_bundle.time_to_make_page_images = time.time() - start_time
             _write_bundle.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
-
-    # #4308 - tasks should be chained by a caller, rather than nested.
+    # #4308 - tasks could be chained by a caller, rather than nested.
     # This isn't blocking (right now), but it's probably better
     # if a worker doesn't add work to its own queue.
 
@@ -1975,5 +1973,4 @@ def huey_read_qr_codes_chore(
     # by the general catch-all handler
     QRService.classify_staging_images_based_on_QR_codes(bundle_obj)
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True

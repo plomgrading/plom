@@ -1754,5 +1754,4 @@ def huey_cluster_single_qv(
         mcq_metadata=clustering_job.mcq_metadata,
     )
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True
