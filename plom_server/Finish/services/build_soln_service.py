@@ -228,7 +228,6 @@ class BuildSolutionService:
         if chore.status == HueyTaskTracker.QUEUED:
             queue = huey
             queue.revoke_by_id(str(chore.huey_id))
-            chore.transition_to_error("never ran: forcibly dequeued")
         if chore.status == HueyTaskTracker.RUNNING:
             if wait is None:
                 log.info(
@@ -368,11 +367,6 @@ class BuildSolutionService:
         if chore.huey_id:
             queue = huey
             queue.revoke_by_id(str(chore.huey_id))
-        if chore.status in (
-            BuildSolutionPDFChore.STARTING,
-            BuildSolutionPDFChore.QUEUED,
-        ):
-            chore.transition_to_error("never ran: forcibly dequeued")
 
     @staticmethod
     def try_to_cancel_all_queued_chores() -> int:
@@ -401,7 +395,6 @@ class BuildSolutionService:
                 chore.set_as_obsolete()
                 if chore.huey_id:
                     queue.revoke_by_id(str(chore.huey_id))
-                chore.transition_to_error("never ran: forcibly dequeued")
                 N += 1
         return N
 

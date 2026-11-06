@@ -635,8 +635,6 @@ class ReassembleService:
         if chore.huey_id:
             queue = huey
             queue.revoke_by_id(str(chore.huey_id))
-        if chore.status in (ReassemblePaperChore.STARTING, ReassemblePaperChore.QUEUED):
-            chore.transition_to_error("never ran: forcibly dequeued")
 
     def try_to_cancel_all_queued_chores(self) -> int:
         """Loop over all not-yet-running chores, marking them obsolete and cancelling (if possible) any in Huey.
@@ -661,7 +659,6 @@ class ReassembleService:
                 chore.set_as_obsolete()
                 if chore.huey_id:
                     queue.revoke_by_id(str(chore.huey_id))
-                chore.transition_to_error("never ran: forcibly dequeued")
                 N += 1
         return N
 
@@ -692,7 +689,6 @@ class ReassembleService:
         if chore.status == HueyTaskTracker.QUEUED:
             queue = huey
             queue.revoke_by_id(str(chore.huey_id))
-            chore.transition_to_error("never ran: forcibly dequeued")
         if chore.status == HueyTaskTracker.RUNNING:
             if wait is None:
                 log.info(

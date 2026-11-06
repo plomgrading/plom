@@ -369,7 +369,6 @@ class BuildPapersService:
             for task in queue_tasks:
                 if task.huey_id:
                     queue.revoke_by_id(str(task.huey_id))
-                task.transition_to_error("never ran: forcibly dequeued")
                 N += 1
         return N
 
@@ -392,8 +391,6 @@ class BuildPapersService:
         if task.huey_id:
             queue = huey
             queue.revoke_by_id(str(task.huey_id))
-        if task.status in (BuildPaperPDFChore.STARTING, BuildPaperPDFChore.QUEUED):
-            task.transition_to_error("never ran: forcibly dequeued")
 
     def retry_all_task(self) -> None:
         """Retry all non-obsolete tasks that have error status.
