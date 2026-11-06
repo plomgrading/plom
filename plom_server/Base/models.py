@@ -164,11 +164,13 @@ class HueyTaskTracker(models.Model):
             # tr.save()
 
     @classmethod
-    def transition_to_complete(cls, pk: int, *, msg: str | None = None) -> None:
+    def transition_to_complete(
+        cls, huey_task: HueyTask, *, msg: str | None = None
+    ) -> None:
         """Move to the complete state.
 
         Args:
-            pk: the ID of a tracker to transition.
+            huey_task: the huey_task transitioning to complete.
 
         Keyword Args:
             msg: set the tracker's message.  If omitted (or ``None``),
@@ -181,7 +183,7 @@ class HueyTaskTracker(models.Model):
         # TODO: should we interact with other non-Obsolete chores?
         # Currently we prevent multiple non-Obsolete Chores at creation
         with transaction.atomic(durable=True):
-            tr = cls.objects.select_for_update().get(pk=pk)
+            tr = cls.objects.select_for_update().get(huey_id=huey_task.id)
             assert tr.status == cls.RUNNING, (
                 f"Tracker cannot transition from {tr.get_status_display()}"
                 " to Complete (only from Running)"
@@ -524,5 +526,4 @@ def on_huey_task_not_executed(signal, task: HueyTask):
 @huey.signal(huey_signals.SIGNAL_COMPLETE)
 def on_huey_task_complete(signal, task: HueyTask):
     """Action to take when a Huey task has returned a result."""
-    tracker = HueyTaskTracker.objects.get(huey_id=task.id)
-    HueyTaskTracker.transition_to_complete(tracker.pk)
+    HueyTaskTracker.transition_to_complete(task)
