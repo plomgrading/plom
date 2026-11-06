@@ -100,13 +100,13 @@ class HueyTaskTracker(models.Model):
 
     @classmethod
     def transition_to_running(
-        cls, pk: int, huey_id: str, *, msg: str | None = None
+        cls, pk: int, huey_task: HueyTask, *, msg: str | None = None
     ) -> None:
         """Move to the Running state in a safe way using locking.
 
         Args:
             pk: the ID of a tracker to transition.
-            huey_id: a uuid of the huey task that is now running.
+            huey_task: a huey task that is now running.
 
         Keyword Args:
             msg: set the tracker's message.  If omitted (or ``None``),
@@ -125,14 +125,15 @@ class HueyTaskTracker(models.Model):
                 " to Running (only from Starting or Queued)"
             )
             # Note: could use an inline update if we didn't have the assert
-            tr.huey_id = huey_id
+            tr.huey_id = huey_task.id
+            tr.task_name = huey_task.name
             tr.status = cls.RUNNING
             if msg is not None:
                 tr.message = msg
             tr.save()
 
     @classmethod
-    def transition_to_queued_or_running(cls, pk: int, huey_id: str) -> None:
+    def transition_to_queued_or_running(cls, pk: int, huey_task: HueyTask) -> None:
         """Move to the Queued state using locking, or a no-op if we're already Running.
 
         We don't care if the tracker is obsolete or not; that is the
@@ -143,7 +144,7 @@ class HueyTaskTracker(models.Model):
             # we try to update to QUEUED, but only if Huey doesn't get
             # there first.  If Huey updated already, we want a no-op.
             cls.objects.select_for_update().filter(pk=pk, status=cls.STARTING).update(
-                huey_id=huey_id, status=cls.QUEUED
+                huey_id=huey_task.id, status=cls.QUEUED, task_name=huey_task.name
             )
 
             # # a slightly stricter implementation:
@@ -460,7 +461,7 @@ def on_huey_task_enqueued(signal, task: HueyTask):
         # only one task tracker
         task_tracker = task_trackers[0]
 
-    HueyTaskTracker.transition_to_queued_or_running(task_tracker.pk, task.id)
+    HueyTaskTracker.transition_to_queued_or_running(task_tracker.pk, task)
 
 
 @huey.signal(huey_signals.SIGNAL_EXECUTING)
@@ -491,7 +492,7 @@ def on_huey_task_begin_execution(signal, task: HueyTask):
         # only one task tracker
         task_tracker = task_trackers[0]
 
-    HueyTaskTracker.transition_to_running(task_tracker.pk, task.id)
+    HueyTaskTracker.transition_to_running(task_tracker.pk, task)
 
 
 @huey.signal(huey_signals.SIGNAL_REVOKED, huey_signals.SIGNAL_CANCELED)
