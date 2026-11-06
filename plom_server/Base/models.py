@@ -120,8 +120,6 @@ class HueyTaskTracker(models.Model):
             # Get a lock with select_for_update; this is important b/c this code
             # is used in a race with Queued.
             tr = cls.objects.select_for_update().get(pk=pk)
-            if tr.status == cls.RUNNING:
-                return
             assert tr.status in (cls.STARTING, cls.QUEUED), (
                 f"Tracker cannot transition from {tr.get_status_display()}"
                 " to Running (only from Starting or Queued)"
@@ -163,30 +161,6 @@ class HueyTaskTracker(models.Model):
             # tr.huey_id = huey_id
             # tr.status = cls.QUEUED
             # tr.save()
-
-    @classmethod
-    def bulk_transition_to_queued_or_running(
-        cls, pk_huey_id_dict: dict[int, str]
-    ) -> None:
-        """Move to the Queued state using locking, or a no-op if we're already Running.
-
-        A bulk version of method 'transition_to_queued_or_running'. Note that it
-        is set as a durable-transaction, so that it must be the outermost atomic
-        transaction and ensures that any database changes are committed when it
-        runs without errors. See django documentation for more details.
-
-        Args:
-            pk_huey_id_dict: a dict of huey task IDs keyed by task tracker
-                pks.
-        """
-        with transaction.atomic(durable=True):
-            trackers = cls.objects.select_for_update().filter(
-                pk__in=pk_huey_id_dict.keys(), status=cls.STARTING
-            )
-            for tracker in trackers:
-                tracker.huey_id = pk_huey_id_dict[tracker.pk]
-                tracker.status = cls.QUEUED
-            cls.objects.bulk_update(trackers, ["huey_id", "status"])
 
     @classmethod
     def transition_to_complete(cls, pk: int, *, msg: str | None = None) -> None:
