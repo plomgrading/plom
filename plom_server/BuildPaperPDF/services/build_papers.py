@@ -359,18 +359,14 @@ class BuildPapersService:
         Returns:
             The number of tasks we tried to revoke.
         """
-        N = 0
-        queue = huey
         with transaction.atomic(durable=True):
             queue_tasks = BuildPaperPDFChore.objects.filter(
-                Q(status=BuildPaperPDFChore.STARTING)
-                | Q(status=BuildPaperPDFChore.QUEUED)
+                status__in=[BuildPaperPDFChore.STARTING, BuildPaperPDFChore.QUEUED],
+                huey_id__isnull=False,
             ).select_for_update()
             for task in queue_tasks:
-                if task.huey_id:
-                    queue.revoke_by_id(str(task.huey_id))
-                N += 1
-        return N
+                huey.revoke_by_id(str(task.huey_id))
+        return len(queue_tasks)
 
     def try_to_cancel_single_queued_task(self, paper_number: int) -> None:
         """Try to cancel a single queued task from Huey.
@@ -389,8 +385,7 @@ class BuildPapersService:
             obsolete=False, paper__paper_number=paper_number
         )
         if task.huey_id:
-            queue = huey
-            queue.revoke_by_id(str(task.huey_id))
+            huey.revoke_by_id(str(task.huey_id))
 
     def retry_all_task(self) -> None:
         """Retry all non-obsolete tasks that have error status.

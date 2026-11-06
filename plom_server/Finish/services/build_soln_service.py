@@ -226,8 +226,7 @@ class BuildSolutionService:
         ).get()
         chore.set_as_obsolete()
         if chore.status == HueyTaskTracker.QUEUED:
-            queue = huey
-            queue.revoke_by_id(str(chore.huey_id))
+            huey.revoke_by_id(str(chore.huey_id))
         if chore.status == HueyTaskTracker.RUNNING:
             if wait is None:
                 log.info(
@@ -236,7 +235,7 @@ class BuildSolutionService:
                 )
             else:
                 log.info(f"Chore running: {chore.huey_id}, we will wait for {wait}s...")
-                r = queue.result(
+                r = huey.result(
                     str(chore.huey_id), blocking=True, timeout=wait, preserve=True
                 )
                 log.info(
@@ -365,8 +364,7 @@ class BuildSolutionService:
         )
         chore.set_as_obsolete()
         if chore.huey_id:
-            queue = huey
-            queue.revoke_by_id(str(chore.huey_id))
+            huey.revoke_by_id(str(chore.huey_id))
 
     @staticmethod
     def try_to_cancel_all_queued_chores() -> int:

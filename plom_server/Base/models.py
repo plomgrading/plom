@@ -367,12 +367,10 @@ def on_huey_task_error(signal, task: HueyTask, exc):
 
     with transaction.atomic():
         task_obj = HueyTaskTracker.objects.get(huey_id=task.id)
-        task_obj.status = HueyTaskTracker.ERROR
+        msg = f"{exc}"
         if task_obj.message:
-            task_obj.message = f"{exc} (prev: {task_obj.message})"
-        else:
-            task_obj.message = f"{exc}"
-        task_obj.save()
+            msg += f" (prev: {task_obj.message})"
+        task_obj.transition_to_error(msg)
 
 
 @huey.signal(huey_signals.SIGNAL_INTERRUPTED)
@@ -392,12 +390,10 @@ def on_huey_task_interrupted(signal, task: HueyTask):
 
     with transaction.atomic():
         task_obj = HueyTaskTracker.objects.get(huey_id=task.id)
-        task_obj.status = HueyTaskTracker.ERROR
         msg = "Huey task was interrupted, perhaps by the OS?"
         if task_obj.message:
             msg += f" (prev: {task_obj.message})"
-        task_obj.message = msg
-        task_obj.save()
+        task_obj.transition_to_error(msg)
 
 
 @huey.signal(huey_signals.SIGNAL_TIMEOUT)
@@ -415,12 +411,10 @@ def on_huey_task_timeout(signal, task: HueyTask):
 
     with transaction.atomic():
         task_obj = HueyTaskTracker.objects.get(huey_id=task.id)
-        task_obj.status = HueyTaskTracker.ERROR
         msg = "Background chore timed out,"
         if task_obj.message:
             msg += f" (prev: {task_obj.message})"
-        task_obj.message = msg
-        task_obj.save()
+        task_obj.transition_to_error(msg)
 
 
 @huey.signal(huey_signals.SIGNAL_ENQUEUED)
@@ -515,7 +509,6 @@ def on_huey_task_not_executed(signal, task: HueyTask):
     with transaction.atomic():
         tracker = HueyTaskTracker.objects.get(huey_id=task.id)
         # TODO: maybe we should track the CANCEL/REVOKE state separately?
-        tracker.status = HueyTaskTracker.ERROR
         msg = "Background chore was revoked/cancelled."
         if tracker.message:
             msg += f" (prev: {tracker.message})"
