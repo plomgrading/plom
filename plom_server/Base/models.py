@@ -27,8 +27,8 @@ class HueyTaskTracker(models.Model):
     status. Also, this is where we define the functions for handling
     signals sent from the huey consumer.
 
-    TODO: well we don't actually define those here, they are in global
-    scope outside this class.  See TODO above.
+    Well, they are defined at import time in global scope. It's probably
+    idempotent...
 
     When you create one of these, set status to ``TO_DO`` or ``STARTING``,
     choosing ``STARTING`` if just about to enqueue a Huey task.
@@ -99,7 +99,7 @@ class HueyTaskTracker(models.Model):
         self.save()
 
     @classmethod
-    def transition_to_running(
+    def _transition_to_running(
         cls, pk: int, huey_task: HueyTask, *, msg: str | None = None
     ) -> None:
         """Move to the Running state in a safe way using locking.
@@ -133,7 +133,7 @@ class HueyTaskTracker(models.Model):
             tr.save()
 
     @classmethod
-    def transition_to_queued_or_running(cls, pk: int, huey_task: HueyTask) -> None:
+    def _transition_to_queued_or_running(cls, pk: int, huey_task: HueyTask) -> None:
         """Move to the Queued state using locking, or a no-op if we're already Running.
 
         We don't care if the tracker is obsolete or not; that is the
@@ -164,7 +164,7 @@ class HueyTaskTracker(models.Model):
             # tr.save()
 
     @classmethod
-    def transition_to_complete(
+    def _transition_to_complete(
         cls, huey_task: HueyTask, *, msg: str | None = None
     ) -> None:
         """Move to the complete state.
@@ -204,7 +204,7 @@ class HueyTaskTracker(models.Model):
         """Set every single task as obsolete."""
         cls.objects.all().update(obsolete=True)
 
-    def transition_to_error(self, errmsg: str) -> None:
+    def _transition_to_error(self, errmsg: str) -> None:
         """Move ourself to the error state."""
         self.huey_id = None
         self.status = self.ERROR
@@ -216,7 +216,7 @@ class HueyTaskTracker(models.Model):
         """Move a chore to the error state via its primary key."""
         with transaction.atomic(durable=True):
             tr = cls.objects.select_for_update().get(pk=pk)
-            tr.transition_to_error(errmsg)
+            tr._transition_to_error(errmsg)
 
     @classmethod
     def set_every_task_with_status_error_obsolete(cls):
@@ -354,7 +354,7 @@ def on_huey_task_error(signal, task: HueyTask, exc):
     """Action to take when a Huey task fails."""
     log.error(f"Error in task {task.id} {task.name} {task.args} - {exc}")
 
-    # Note: using filter except of a exception on DoesNotExist because I think
+    # Note: using filter instead of a exception on DoesNotExist because I think
     # the exception handling was rewinding some atomic transactions
     if not HueyTaskTracker.objects.filter(huey_id=task.id).exists():
         # task has been deleted from underneath us, or did not exist yet b/c of race conditions
@@ -370,14 +370,14 @@ def on_huey_task_error(signal, task: HueyTask, exc):
         msg = f"{exc}"
         if task_obj.message:
             msg += f" (prev: {task_obj.message})"
-        task_obj.transition_to_error(msg)
+        task_obj._transition_to_error(msg)
 
 
 @huey.signal(huey_signals.SIGNAL_INTERRUPTED)
 def on_huey_task_interrupted(signal, task: HueyTask):
     log.warning(f"Interrupt was sent to task {task.id} - {task.name} {task.args}")
 
-    # Note: using filter except of a exception on DoesNotExist because I think
+    # Note: using filter instead of a exception on DoesNotExist because I think
     # the exception handling was rewinding some atomic transactions
     if not HueyTaskTracker.objects.filter(huey_id=task.id).exists():
         # task has been deleted from underneath us, or did not exist yet b/c of race conditions
@@ -393,14 +393,14 @@ def on_huey_task_interrupted(signal, task: HueyTask):
         msg = "Huey task was interrupted, perhaps by the OS?"
         if task_obj.message:
             msg += f" (prev: {task_obj.message})"
-        task_obj.transition_to_error(msg)
+        task_obj._transition_to_error(msg)
 
 
 @huey.signal(huey_signals.SIGNAL_TIMEOUT)
 def on_huey_task_timeout(signal, task: HueyTask):
     log.error(f"Timeout for {task.id} - {task.name} {task.args}")
 
-    # Note: using filter except of a exception on DoesNotExist because I think
+    # Note: using filter instead of a exception on DoesNotExist because I think
     # the exception handling was rewinding some atomic transactions
     if not HueyTaskTracker.objects.filter(huey_id=task.id).exists():
         log.error(
@@ -414,7 +414,7 @@ def on_huey_task_timeout(signal, task: HueyTask):
         msg = "Background chore timed out,"
         if task_obj.message:
             msg += f" (prev: {task_obj.message})"
-        task_obj.transition_to_error(msg)
+        task_obj._transition_to_error(msg)
 
 
 @huey.signal(huey_signals.SIGNAL_ENQUEUED)
@@ -457,7 +457,7 @@ def on_huey_task_enqueued(signal, task: HueyTask):
         # only one task tracker
         task_tracker = task_trackers[0]
 
-    HueyTaskTracker.transition_to_queued_or_running(task_tracker.pk, task)
+    HueyTaskTracker._transition_to_queued_or_running(task_tracker.pk, task)
 
 
 @huey.signal(huey_signals.SIGNAL_EXECUTING)
@@ -488,7 +488,7 @@ def on_huey_task_begin_execution(signal, task: HueyTask):
         # only one task tracker
         task_tracker = task_trackers[0]
 
-    HueyTaskTracker.transition_to_running(task_tracker.pk, task)
+    HueyTaskTracker._transition_to_running(task_tracker.pk, task)
 
 
 @huey.signal(huey_signals.SIGNAL_REVOKED, huey_signals.SIGNAL_CANCELED)
@@ -496,7 +496,7 @@ def on_huey_task_not_executed(signal, task: HueyTask):
     """Action to take when a Huey task was not executed."""
     log.warning(f"Huey task not executed: {task.id} {task.name} {signal}")
 
-    # Note: using filter except of a exception on DoesNotExist because I think
+    # Note: using filter instead of a exception on DoesNotExist because I think
     # the exception handling was rewinding some atomic transactions
     if not HueyTaskTracker.objects.filter(huey_id=task.id).exists():
         # tracker deleted under us, did not exist yet, or this huey task not being tracked
@@ -512,10 +512,10 @@ def on_huey_task_not_executed(signal, task: HueyTask):
         msg = "Background chore was revoked/cancelled."
         if tracker.message:
             msg += f" (prev: {tracker.message})"
-        tracker.transition_to_error(msg)
+        tracker._transition_to_error(msg)
 
 
 @huey.signal(huey_signals.SIGNAL_COMPLETE)
 def on_huey_task_complete(signal, task: HueyTask):
     """Action to take when a Huey task has returned a result."""
-    HueyTaskTracker.transition_to_complete(task)
+    HueyTaskTracker._transition_to_complete(task)
