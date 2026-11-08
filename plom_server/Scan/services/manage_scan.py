@@ -69,8 +69,8 @@ class ManageScanService:
             A tuple containing two (lazy) querysets - the first queryset contains
             all used papers, the second contains all unused papers.
         """
-        fixed_pages = FixedPage.objects.filter(paper_segment__paper=OuterRef("pk"))
-        mobile_pages = MobilePage.objects.filter(paper_segment__paper=OuterRef("pk"))
+        fixed_pages = FixedPage.objects.filter(paper_segments__paper=OuterRef("pk"))
+        mobile_pages = MobilePage.objects.filter(paper_segments__paper=OuterRef("pk"))
         # Get papers without fixedpages or mobilepages
         unused_papers_queryset = Paper.objects.filter(
             ~Exists(fixed_pages), ~Exists(mobile_pages)
@@ -109,10 +109,10 @@ class ManageScanService:
 
         # Get papers with fixed page count equal to num_pages
         all_fixed_pages = (
-            FixedPage.objects.values("paper_segment__paper")
+            FixedPage.objects.values("paper_segments__paper")
             .annotate(counts=Count("id", distinct=True))
             .filter(counts=num_pages)
-            .values_list("paper_segment__paper", flat=True)
+            .values_list("paper_segments__paper", flat=True)
         )
         papers_all_fixed_pages = Paper.objects.filter(id__in=all_fixed_pages)
 
@@ -128,7 +128,7 @@ class ManageScanService:
             .filter(mobilepage__isnull=True, paper=OuterRef("pk"))
         )
         # Get papers with 0 fixed pages
-        fixed_pages = FixedPage.objects.filter(paper_segment__paper=OuterRef("pk"))
+        fixed_pages = FixedPage.objects.filter(paper_segments__paper=OuterRef("pk"))
         no_fixed_but_all_mobile = Paper.objects.filter(
             ~Exists(fixed_pages), ~Exists(papers_missing_mobile)
         )
@@ -434,10 +434,10 @@ class ManageScanService:
         fp_obj = FixedPage.objects.get(pk=page_pk)
         return {
             "page_type": "fixed",
-            "paper_number": fp_obj.paper_segment.first().paper.paper_number,
+            "paper_number": fp_obj.paper_segments.first().paper.paper_number,
             "page_number": fp_obj.page_number,
             # TODO: pages don't have a version, remove this eventually
-            "version": fp_obj.paper_segment.first().version,
+            "version": fp_obj.paper_segments.first().version,
             "image_pk": fp_obj.image.pk,
             "bundle_name": fp_obj.image.bundle.name,
             "bundle_order": fp_obj.image.bundle_order,
@@ -476,13 +476,13 @@ class ManageScanService:
         # same image might be used for multiple questions - get all those
         q_idx_list = [
             paper_segment.question_index
-            for paper_segment in MobilePage.objects.get(image=img).paper_segment.all()
+            for paper_segment in MobilePage.objects.get(image=img).paper_segments.all()
             if paper_segment.segment_type != PaperSegment.DNM
         ]
         _render = SpecificationService.render_html_flat_question_label_list
         return {
             "page_type": "mobile",
-            "paper_number": mp_obj.paper_segment.first().paper.paper_number,
+            "paper_number": mp_obj.paper_segments.first().paper.paper_number,
             "question_idx_list": q_idx_list,
             "question_list_html": _render(q_idx_list),
             "image_pk": img.pk,
@@ -599,8 +599,8 @@ class ManageScanService:
             .order_by("page_number")
             .select_related("image")
         ):
-            # TODO: these can reference more than one paper_segment
-            qidx_field = fp_obj.paper_segment.question_index
+            # TODO: these can reference more than one paper_segments
+            qidx_field = fp_obj.paper_segments.question_index
             dat = {
                 "page_type": "fixed",
                 "page_number": fp_obj.page_number,
@@ -618,7 +618,7 @@ class ManageScanService:
             dat = {
                 "page_type": "mobile",
                 # TODO: could be multiple question indexes
-                "question_index": mp_obj.paper_segment.question_index,
+                "question_index": mp_obj.paper_segments.question_index,
                 "page_pk": mp_obj.pk,
             }
             dat.update({"image": mp_obj.image.pk})
@@ -634,7 +634,7 @@ class ManageScanService:
             A list of pairs `(paper_number (int), [missing fixed pages (int)])`.
         """
         # Get fixed pages
-        fixed_with_scan = FixedPage.objects.filter(paper_segment__paper=OuterRef("pk"))
+        fixed_with_scan = FixedPage.objects.filter(paper_segments__paper=OuterRef("pk"))
 
         _, incomplete_papers = self._get_complete_incomplete_paper_querysets()
 

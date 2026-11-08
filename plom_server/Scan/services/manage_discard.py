@@ -39,7 +39,7 @@ class ManageDiscardService:
         Returns:
             A message describing what happened.
         """
-        segments = list(mpage_obj.paper_segment.select_related("paper").all())
+        segments = list(mpage_obj.paper_segments.select_related("paper").all())
         used_in = []
 
         image = mpage_obj.image
@@ -135,13 +135,13 @@ class ManageDiscardService:
             ) from e
 
         msg = ""
-        for fp in FixedPage.objects.filter(paper_segment__paper=paper_obj).distinct():
+        for fp in FixedPage.objects.filter(paper_segments__paper=paper_obj).distinct():
             msg += self.discard_pushed_fixed_page(user_obj, fp.pk)
         # Out of date ID task, even if the paper didn't have an ID page scanned
         if "ID" not in msg:
             IdentifyTaskService().set_paper_idtask_outdated(paper_number)
 
-        for mp in MobilePage.objects.filter(paper_segment__paper=paper_obj).distinct():
+        for mp in MobilePage.objects.filter(paper_segments__paper=paper_obj).distinct():
             msg += self.discard_pushed_mobile_page(user_obj, mp.pk)
         return msg
 
@@ -167,7 +167,7 @@ class ManageDiscardService:
                 f"A fixed page with pk {fixedpage_pk} does not exist"
             ) from e
 
-        segments = list(fp_obj.paper_segment.select_related("paper").all())
+        segments = list(fp_obj.paper_segments.select_related("paper").all())
         used_in = []
 
         image = fp_obj.image
@@ -287,7 +287,8 @@ class ManageDiscardService:
 
         try:
             fp = FixedPage.objects.get(
-                paper_segment__paper__paper_number=paper_number, page_number=page_number
+                paper_segments__paper__paper_number=paper_number,
+                page_number=page_number,
             )
             raise ValueError(
                 f"There's already a FixedPage with paper_number '{paper_number}' and page_number '{page_number}' (id: {fp.id})"
@@ -322,7 +323,7 @@ class ManageDiscardService:
             # this makes one db query per iteration, not efficient for bulk creation.
             for seg in relevant_paper_segments:
                 # order matters here - must add segment, then check readiness
-                fp_obj.paper_segment.add(seg)
+                fp_obj.paper_segments.add(seg)
                 if seg.segment_type == PaperSegment.QUESTION:
                     mts.set_paper_marking_task_outdated(
                         paper_number, seg.question_index
@@ -387,7 +388,7 @@ class ManageDiscardService:
             # this makes one db query per iteration, not efficient for bulk creation.
             for seg in relevant_paper_segments:
                 # order matters here - must add segment, then update marking task
-                mp_obj.paper_segment.add(seg)
+                mp_obj.paper_segments.add(seg)
                 if seg.segment_type == PaperSegment.QUESTION:
                     mts.set_paper_marking_task_outdated(
                         paper_number, seg.question_index

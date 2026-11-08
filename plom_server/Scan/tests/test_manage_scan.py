@@ -48,15 +48,15 @@ class ManageScanServiceTests(TestCase):
                 fp = baker.make(FixedPage, page_number=pagenum, image=img)
                 if pagenum == spec["id"]:
                     seg = paper_segments.get(segment_type=PaperSegment.ID)
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
                 if pagenum in spec["doNotMarkPages"]:
                     seg = paper_segments.get(segment_type=PaperSegment.DNM)
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
                 for qidx_str, q_dict in spec["question"].items():
                     if pagenum not in q_dict["pages"]:
                         continue
                     seg = paper_segments.get(question_index=int(qidx_str))
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
 
         self.bundle = baker.make(
             Bundle,
@@ -67,7 +67,7 @@ class ManageScanServiceTests(TestCase):
         paper_dict = {p.paper_number: p for p in Paper.objects.all()}
         # * 1 has all fixed-page images  (6 scanned pages) and 1 mobile page for Q1.
         mp = baker.make(MobilePage, image=img)
-        mp.paper_segment.add(
+        mp.paper_segments.add(
             PaperSegment.objects.get(paper=paper_dict[1], question_index=1)
         )
 
@@ -79,41 +79,41 @@ class ManageScanServiceTests(TestCase):
         papers = [paper_dict[6], paper_dict[7]]
         pagenums = [3, 4, 5, 6]
         FixedPage.objects.filter(
-            paper_segment__paper__in=papers, page_number__in=pagenums
+            paper_segments__paper__in=papers, page_number__in=pagenums
         ).distinct().delete()
 
         # * 8,9 = completely unscanned = unused
         papers = [paper_dict[8], paper_dict[9]]
-        FixedPage.objects.filter(paper_segment__paper__in=papers).distinct().delete()
+        FixedPage.objects.filter(paper_segments__paper__in=papers).distinct().delete()
 
         # * 10,11 = 2 scanned fixed pages, 4 unscanned, 2 mobile pages = incomplete  (2*2 scanned, 2*2 mobile)
         papers = [paper_dict[10], paper_dict[11]]
         pagenums = [3, 4, 5, 6]
         FixedPage.objects.filter(
-            paper_segment__paper__in=papers, page_number__in=pagenums
+            paper_segments__paper__in=papers, page_number__in=pagenums
         ).distinct().delete()
 
         for p in papers:
             mp = baker.make(MobilePage, image=img)
-            mp.paper_segment.add(PaperSegment.objects.get(paper=p, question_index=1))
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=1))
             mp = baker.make(MobilePage, image=img)
-            mp.paper_segment.add(PaperSegment.objects.get(paper=p, question_index=2))
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=2))
 
         # * 12,13,14 = three mobile pages each (questions 1, 2, 3). (3*3 mobile)
         #   15 = four mobile pages (questions 1, 2, 3, and a DNM) - (4*1 mobile)
         papers = [paper_dict[12], paper_dict[13], paper_dict[14], paper_dict[15]]
-        FixedPage.objects.filter(paper_segment__paper__in=papers).distinct().delete()
+        FixedPage.objects.filter(paper_segments__paper__in=papers).distinct().delete()
 
         for p in papers:
             mp = baker.make(MobilePage, image=img)
-            mp.paper_segment.add(PaperSegment.objects.get(paper=p, question_index=1))
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=1))
             mp = baker.make(MobilePage, image=img)
-            mp.paper_segment.add(PaperSegment.objects.get(paper=p, question_index=2))
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=2))
             mp = baker.make(MobilePage, image=img)
-            mp.paper_segment.add(PaperSegment.objects.get(paper=p, question_index=3))
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=3))
 
         mp = baker.make(MobilePage, image=img)
-        mp.paper_segment.add(
+        mp.paper_segments.add(
             PaperSegment.objects.get(
                 paper=paper_dict[15], segment_type=PaperSegment.DNM
             )
@@ -122,15 +122,15 @@ class ManageScanServiceTests(TestCase):
         # * 16, 17 = two mobile pages, no fixed pages (incomplete)
         #   18 = three mobile pages (one is a DNM), no fixed pages (incomplete)
         papers = [paper_dict[16], paper_dict[17], paper_dict[18]]
-        FixedPage.objects.filter(paper_segment__paper__in=papers).distinct().delete()
+        FixedPage.objects.filter(paper_segments__paper__in=papers).distinct().delete()
 
         for p in papers:
             mp = baker.make(MobilePage, image=img)
-            mp.paper_segment.add(PaperSegment.objects.get(paper=p, question_index=1))
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=1))
             mp = baker.make(MobilePage, image=img)
-            mp.paper_segment.add(PaperSegment.objects.get(paper=p, question_index=2))
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=2))
         mp = baker.make(MobilePage, image=img)
-        mp.paper_segment.add(
+        mp.paper_segments.add(
             PaperSegment.objects.get(
                 paper=paper_dict[18], segment_type=PaperSegment.DNM
             )
@@ -332,8 +332,8 @@ class ManageScanServiceTests(TestCase):
         """Test whether we can tell if a paper is scanned."""
         # papers 6, 7, 10, 11, 16, 17, 18 are incomplete
 
-        FixedPage.objects.filter(paper_segment__paper__paper_number=16)
-        MobilePage.objects.filter(paper_segment__paper__paper_number=16)
+        FixedPage.objects.filter(paper_segments__paper__paper_number=16)
+        MobilePage.objects.filter(paper_segments__paper__paper_number=16)
 
         assert ManageScanService.is_paper_completely_scanned(1)
         assert ManageScanService.is_paper_completely_scanned(12)

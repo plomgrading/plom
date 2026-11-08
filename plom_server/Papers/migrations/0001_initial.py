@@ -375,7 +375,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name="mobilepage",
-            name="paper_segment",
+            name="paper_segments",
             field=models.ManyToManyField(
                 through="Papers.MobilePageLink", to="Papers.papersegment"
             ),
@@ -410,7 +410,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name="fixedpage",
-            name="paper_segment",
+            name="paper_segments",
             field=models.ManyToManyField(
                 through="Papers.FixedPageLink", to="Papers.papersegment"
             ),

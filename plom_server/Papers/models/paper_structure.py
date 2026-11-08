@@ -74,12 +74,12 @@ class MobilePage(models.Model):
     Or the paper might have no particular "fixed" structure ("homework" mode).
     This table represents these extra pages.
 
-    paper_segment: a link to a PaperSegment object.
+    paper_segments: a link to a PaperSegment object.
     image: a link to an Image object.  Multiple pages could share a common Image.
 
     Two MobilePages shouldn't share a common Image. A page that should be shown
     when marking multiple questions should be associated with all the relevant
-    paper segments via paper_segment.
+    paper segments via paper_segments.
 
     For now, Mobile pages should only point to paper segments for a common paper,
     and the ID paper segment for a particular paper should only have a single page
@@ -95,7 +95,7 @@ class MobilePage(models.Model):
     do that.
     """
 
-    paper_segment = models.ManyToManyField(PaperSegment, through="MobilePageLink")
+    paper_segments = models.ManyToManyField(PaperSegment, through="MobilePageLink")
     image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
     # TODO: user modifiable order/index field?
 
@@ -110,12 +110,12 @@ class FixedPage(models.Model):
     page_number: the integer position of this page within the paper,
         starting from one. This can be used as the canonical position
         of the page as it's scans are uploaded to the server, but it
-        doesn't determine what the page refers to - the paper_segment
+        doesn't determine what the page refers to - the paper_segments
         should be used for this. This is because the FixedPage is only
         intended as a record of something submitted by an examinee and
-        uploaded by a scanner, whereas paper_segment describes the
+        uploaded by a scanner, whereas paper_segments describes the
         marking intention of the manager.
-    paper_segment: the paper segments to which this fixed page belongs.
+    paper_segments: the paper segments to which this fixed page belongs.
         Note that this should be used to determine where the page
         belongs in the paper.
         For now, this should always point to something (even if it's
@@ -128,7 +128,7 @@ class FixedPage(models.Model):
     page *must* have an associated image.
     """
 
-    paper_segment = models.ManyToManyField(PaperSegment, through="FixedPageLink")
+    paper_segments = models.ManyToManyField(PaperSegment, through="FixedPageLink")
     image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
     page_number = models.PositiveIntegerField(null=False)
 

@@ -401,7 +401,7 @@ class ImageBundleService:
         # SELECT *
         # FROM StagingImage INNER JOIN FixedPage
         # WHERE FixedPage.image IS NOT NULL
-        # ON StagingImage.paper_number = FixedPage.paper_segment.paper.paper_number AND StagingImage.page_number = FixedPage.page_number;
+        # ON StagingImage.paper_number = FixedPage.paper_segments.paper.paper_number AND StagingImage.page_number = FixedPage.page_number;
 
         # Django can't construct direct JOINs unless there is an
         # explicit reference between each table (i.e., an FK connecting
@@ -411,7 +411,7 @@ class ImageBundleService:
         # not quite as efficient (it's still very efficient)
         fixed_pages = FixedPage.objects.filter(
             image__isnull=False,
-            paper_segment__paper__paper_number=OuterRef("paper_number"),
+            paper_segments__paper__paper_number=OuterRef("paper_number"),
             page_number=OuterRef("page_number"),
         )
         colliding_staged_imgs = staged_imgs.annotate(
@@ -510,7 +510,7 @@ class ImageBundleService:
         # this away for the most part, but it can't do bulk create :(
         # We must deal with the junction table (FixedPageLink) ourselves
 
-        # first make the FixedPage rows without paper_segment
+        # first make the FixedPage rows without paper_segments
         new_fixed_pages = [
             FixedPage(image=d["image"], page_number=d["page_number"])
             for d in fixed_page_dicts
@@ -547,7 +547,7 @@ class ImageBundleService:
         # this away for the most part, but it can't do bulk create :(
         # We must deal with the junction table (MobilePageLink) ourselves
 
-        # first make the MobilePage rows without paper_segment
+        # first make the MobilePage rows without paper_segments
         new_mobile_pages = [MobilePage(image=d["image"]) for d in mobile_page_dicts]
         with transaction.atomic():
             mobile_page_objects = MobilePage.objects.bulk_create(new_mobile_pages)

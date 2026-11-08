@@ -47,15 +47,15 @@ class MiscIncomingAnnotationsTests(TestCase):
                 fp = baker.make(FixedPage, page_number=pagenum, image=img)
                 if pagenum == spec["id"]:
                     seg = paper_segments.get(segment_type=PaperSegment.ID)
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
                 if pagenum in spec["doNotMarkPages"]:
                     seg = paper_segments.get(segment_type=PaperSegment.DNM)
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
                 for qidx_str, q_dict in spec["question"].items():
                     if pagenum not in q_dict["pages"]:
                         continue
                     seg = paper_segments.get(question_index=int(qidx_str))
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
 
         user1: User = baker.make(User, username="User1")
         self.rubric1_on_3 = baker.make(

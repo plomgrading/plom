@@ -80,11 +80,11 @@ class Command(BaseCommand):
                 )
 
         pages = FixedPage.objects.filter(
-            paper_segment__segment_type=PaperSegment.QUESTION,
-            paper_segment__question_index=question_index,
+            paper_segments__segment_type=PaperSegment.QUESTION,
+            paper_segments__question_index=question_index,
         )
         if question_version != 0:
-            pages = pages.filter(paper_segment__version=question_version)
+            pages = pages.filter(paper_segments__version=question_version)
         pages = pages.distinct().select_related("image", "paper")
 
         count = pages.count()

@@ -63,15 +63,15 @@ class IdentifyTaskTests(TestCase):
                 fp = baker.make(FixedPage, page_number=pagenum, image=img)
                 if pagenum == spec["id"]:
                     seg = paper_segments.get(segment_type=PaperSegment.ID)
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
                 if pagenum in spec["doNotMarkPages"]:
                     seg = paper_segments.get(segment_type=PaperSegment.DNM)
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
                 for qidx_str, q_dict in spec["question"].items():
                     if pagenum not in q_dict["pages"]:
                         continue
                     seg = paper_segments.get(question_index=int(qidx_str))
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
 
         return super().setUp()
 
@@ -281,7 +281,7 @@ class IdentifyTaskTests(TestCase):
 
         # remove IDPage so the "out-of-date" doesn't make another task.
         # make sure this function shows false when there's only out of date tasks.
-        FixedPage.objects.get(paper_segment__paper=paper, page_number=1).delete()
+        FixedPage.objects.get(paper_segments__paper=paper, page_number=1).delete()
         its.set_paper_idtask_outdated(10)
         self.assertFalse(its.id_task_exists(paper))
 
@@ -311,7 +311,7 @@ class IdentifyTaskTests(TestCase):
         # create a paper with at least one out-of-date tasks
         paper1 = Paper.objects.get(paper_number=1)
         baker.make(PaperIDTask, paper=paper1, status=PaperIDTask.OUT_OF_DATE)
-        idp1 = FixedPage.objects.get(page_number=1, paper_segment__paper=paper1)
+        idp1 = FixedPage.objects.get(page_number=1, paper_segments__paper=paper1)
         # make a new task for it, claim it, and id it.
         IdentifyTaskService.create_task(paper1)
         IdentifyTaskService.claim_task(self.user0, 1)
@@ -339,11 +339,11 @@ class IdentifyTaskTests(TestCase):
         ids = IDProgressService()
 
         idpage1 = FixedPage.objects.get(
-            paper_segment__paper__paper_number=1, page_number=1
+            paper_segments__paper__paper_number=1, page_number=1
         )
         img1 = idpage1.image
         idpage2 = FixedPage.objects.get(
-            paper_segment__paper__paper_number=2, page_number=1
+            paper_segments__paper__paper_number=2, page_number=1
         )
         img2 = idpage2.image
         for n in range(1, 3):
@@ -372,11 +372,11 @@ class IdentifyTaskTests(TestCase):
         ids = IDProgressService()
 
         idpage1 = FixedPage.objects.get(
-            paper_segment__paper__paper_number=1, page_number=1
+            paper_segments__paper__paper_number=1, page_number=1
         )
         img1 = idpage1.image
         idpage2 = FixedPage.objects.get(
-            paper_segment__paper__paper_number=2, page_number=1
+            paper_segments__paper__paper_number=2, page_number=1
         )
         img2 = idpage2.image
         for n in range(1, 3):

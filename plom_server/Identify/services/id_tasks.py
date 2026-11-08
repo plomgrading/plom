@@ -199,8 +199,8 @@ class IdentifyTaskService:
         # per exam paper.
         id_page = (
             FixedPage.objects.get(
-                paper_segment__paper__paper_number=paper_number,
-                paper_segment__segment_type=PaperSegment.ID,
+                paper_segments__paper__paper_number=paper_number,
+                paper_segments__segment_type=PaperSegment.ID,
             )
             .distinct()
             .first()
