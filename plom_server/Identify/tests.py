@@ -6,6 +6,7 @@
 # Copyright (C) 2024-2026 Colin B. Macdonald
 # Copyright (C) 2024 Bryan Tanady
 # Copyright (C) 2026 Deep Shah
+# Copyright (C) 2026 Aidan Murphy
 
 from datetime import timedelta
 from pathlib import Path
