@@ -71,37 +71,39 @@
         </div>
     </div>
     <div class="card my-2">
-        <div class="row my-2 mx-2">
-            <div class="col-10">
-                <form method="get" action="" class="form-inline">
-                    <div class="mr-2">
-                        {{ rubric_filter_form }}
-                        <button type="submit" class="btn btn-success">
-                            <i class="bi bi-filter"></i> Filter
-                        </button>
-                    </div>
-                </form>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-10">
+                    <form method="get" action="">
+                        <div class="mr-2">
+                            {{ rubric_filter_form }}
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-filter"></i> Filter
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="col-2">
+                    <button type="submit"
+                            class="btn btn-primary float-end"
+                            data-bs-toggle="modal"
+                            data-bs-target="#editModal"
+                            onclick="populateFields()">
+                        <i class="bi bi-plus-circle-fill"></i> Create Rubric
+                    </button>
+                </div>
             </div>
-            <div class="col-2">
-                <button type="submit"
-                        class="btn btn-primary float-end"
-                        data-bs-toggle="modal"
-                        data-bs-target="#editModal"
-                        onclick="populateFields()">
-                    <i class="bi bi-plus-circle-fill"></i> Create Rubric
-                </button>
+            {% comment %} Table {% endcomment %}
+            <div class="my-2">{% render_table rubrics_table %}</div>
+            <div>
+                <p class="mx-2 mt-0 mb-1 fw-light small">
+                    <small>
+                        <q>Use count</q> is not always accurate b/c
+                        it currently includes out-of-date annotations; see
+                        <a href="https://gitlab.com/plom/plom/-/work_items/4221">Issue #4221</a>.
+                    </small>
+                </p>
             </div>
-        </div>
-        {% comment %} Table {% endcomment %}
-        <div class="m-2">{% render_table rubrics_table %}</div>
-        <div>
-            <p class="mx-2 mt-0 mb-1 fw-light small">
-                <small>
-                    <q>Use count</q> is not always accurate b/c
-                    it currently includes out-of-date annotations; see
-                    <a href="https://gitlab.com/plom/plom/-/work_items/4221">Issue #4221</a>.
-                </small>
-            </p>
         </div>
     </div>
     {% include "./modal_forms.html" %}
