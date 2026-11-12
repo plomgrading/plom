@@ -25,7 +25,7 @@
                 {% if "ID" in kinds %}
                     <div class="alert alert-danger text-center">
                         <p>
-                            This is a page that identifies this paper with a particular student.
+                            This missing page is supposed to identify this paper with a particular student.
                             <br />
                             If you replace this page, you will need to determine the student's identity by other means.
                         </p>
@@ -40,7 +40,7 @@
                     </div>
                 {% elif "QUESTION" in kinds %}
                     <div class="alert alert-warning text-center">
-                        <p>This is a page that normally contains student-work.</p>
+                        <p>This missing page normally contains student-work.</p>
                         <button type="button"
                                 class="btn btn-warning"
                                 hx-post="{% url 'substitute_img_wrap' paper_number page_number %}"
