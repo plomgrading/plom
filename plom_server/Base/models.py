@@ -64,7 +64,7 @@ class HueyTaskTracker(models.Model):
     COMPLETE = StatusChoices.COMPLETE
     ERROR = StatusChoices.ERROR
 
-    huey_id = models.UUIDField(null=True)
+    huey_id = models.UUIDField(null=True, unique=True)
     # self.get_status_display is automatically created
     status = models.IntegerField(
         null=False, choices=StatusChoices.choices, default=TO_DO

@@ -47,7 +47,7 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("huey_id", models.UUIDField(null=True)),
+                ("huey_id", models.UUIDField(null=True, unique=True)),
                 (
                     "status",
                     models.IntegerField(
