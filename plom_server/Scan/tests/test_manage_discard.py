@@ -66,23 +66,23 @@ class TestManageDiscard(TestCase):
             fp = baker.make(FixedPage, page_number=pagenum, image=self.img1)
             if pagenum == spec["id"]:
                 seg = paper_segments.get(segment_type=PaperSegment.ID)
-                fp.paper_segment.add(seg)
+                fp.paper_segments.add(seg)
             if pagenum in spec["doNotMarkPages"]:
                 seg = paper_segments.get(segment_type=PaperSegment.DNM)
-                fp.paper_segment.add(seg)
+                fp.paper_segments.add(seg)
             for qidx_str, q_dict in spec["question"].items():
                 if pagenum not in q_dict["pages"]:
                     continue
                 seg = paper_segments.get(question_index=int(qidx_str))
-                fp.paper_segment.add(seg)
+                fp.paper_segments.add(seg)
             page_count += 1
 
         mp = baker.make(MobilePage, image=self.img1)
         page_count += 1
-        mp.paper_segment.add(
+        mp.paper_segments.add(
             PaperSegment.objects.get(paper=self.paper1, question_index=1)
         )
-        mp.paper_segment.add(
+        mp.paper_segments.add(
             PaperSegment.objects.get(paper=self.paper1, question_index=2)
         )
 
@@ -92,19 +92,19 @@ class TestManageDiscard(TestCase):
 
     def test_discard_idpage(self) -> None:
         # TODO: check that this does anything
-        id1 = FixedPage.objects.get(paper_segment__segment_type=PaperSegment.ID)
+        id1 = FixedPage.objects.get(paper_segments__segment_type=PaperSegment.ID)
         self.mds.discard_pushed_fixed_page(self.user0, id1.pk)
 
     def test_discard_dnm(self) -> None:
         # TODO: check that this does anything
         dnm1 = FixedPage.objects.filter(
-            paper_segment__segment_type=PaperSegment.DNM
+            paper_segments__segment_type=PaperSegment.DNM
         ).first()
         self.mds.discard_pushed_fixed_page(self.user0, dnm1.pk)
 
     def test_discard_questionpage(self) -> None:
         # TODO: check that this does anything
-        qp1 = FixedPage.objects.filter(paper_segment__question_index=1).first()
+        qp1 = FixedPage.objects.filter(paper_segments__question_index=1).first()
         self.mds.discard_pushed_fixed_page(self.user0, qp1.pk)
 
     def test_discard_fixedpage_exceptions(self) -> None:
@@ -130,7 +130,7 @@ class TestManageDiscard(TestCase):
         `refresh_from_db` is sort of like 'assert_exists'.
         """
         mp1 = MobilePage.objects.get(
-            paper_segment__paper=self.paper1, paper_segment__question_index=1
+            paper_segments__paper=self.paper1, paper_segments__question_index=1
         )
         mp_img = mp1.image
         task1 = MarkingTask.objects.get(paper=self.paper1, question_index=1)
@@ -387,10 +387,10 @@ class TestManageDiscard(TestCase):
 
         # (3)
         self.assertFalse(
-            FixedPage.objects.filter(paper_segment__paper=self.paper1).exists()
+            FixedPage.objects.filter(paper_segments__paper=self.paper1).exists()
         )
         self.assertFalse(
-            MobilePage.objects.filter(paper_segment__paper=self.paper1).exists()
+            MobilePage.objects.filter(paper_segments__paper=self.paper1).exists()
         )
 
         # (4)
@@ -434,10 +434,10 @@ class TestManageDiscard(TestCase):
 
         # (3)
         self.assertFalse(
-            FixedPage.objects.filter(paper_segment__paper=self.paper1).exists()
+            FixedPage.objects.filter(paper_segments__paper=self.paper1).exists()
         )
         self.assertFalse(
-            MobilePage.objects.filter(paper_segment__paper=self.paper1).exists()
+            MobilePage.objects.filter(paper_segments__paper=self.paper1).exists()
         )
 
         # (4)

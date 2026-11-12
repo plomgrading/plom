@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025-2026 Colin B. Macdonald
-# Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2025-2026 Aidan Murphy
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
@@ -70,7 +70,7 @@ class TestForgiveService(TestCase):
         paper = Paper.objects.get(paper_number=pn)
         paperseg = PaperSegment.objects.get(paper=paper, question_index=1)
         fp = baker.make(FixedPage, page_number=pg)
-        fp.paper_segment.add(paperseg)
+        fp.paper_segments.add(paperseg)
 
         img = baker.make(Image, bundle=bundle, bundle_order=0)
         fp.image = img
@@ -86,10 +86,10 @@ class TestForgiveService(TestCase):
         # ensure the fixed page isn't there anymore, by discarding it
         ManageDiscardService().discard_pushed_fixed_page(user, fp.pk)
         with self.assertRaises(ObjectDoesNotExist):
-            FixedPage.objects.get(paper_segment__paper=paper, page_number=pg)
+            FixedPage.objects.get(paper_segments__paper=paper, page_number=pg)
 
         ForgiveMissingService.forgive_missing_fixed_page(user, pn, pg)
-        fp = FixedPage.objects.get(paper_segment__paper=paper, page_number=pg)
+        fp = FixedPage.objects.get(paper_segments__paper=paper, page_number=pg)
         img = fp.image
 
         # some checks about the image name, ensure the substitution really happened
@@ -132,7 +132,7 @@ class TestForgiveServiceSharedPages(TestCase):
         paper = Paper.objects.get(paper_number=pn)
         paperseg = PaperSegment.objects.get(paper=paper, question_index=1)
         fp = baker.make(FixedPage, page_number=pg)
-        fp.paper_segment.add(paperseg)
+        fp.paper_segments.add(paperseg)
 
         img = baker.make(Image, bundle=bundle, bundle_order=0)
         fp.image = img
@@ -148,11 +148,11 @@ class TestForgiveServiceSharedPages(TestCase):
         # ensure the fixed page isn't there anymore, by discarding it
         ManageDiscardService().discard_pushed_fixed_page(user, fp.pk)
         with self.assertRaises(ObjectDoesNotExist):
-            FixedPage.objects.get(paper_segment__paper=paper, page_number=pg)
+            FixedPage.objects.get(paper_segments__paper=paper, page_number=pg)
 
         ForgiveMissingService.forgive_missing_fixed_page(user, pn, pg)
         fps = FixedPage.objects.filter(
-            paper_segment__paper=paper, page_number=pg
+            paper_segments__paper=paper, page_number=pg
         ).distinct()
         self.assertEqual(len(fps), 1)
         fp = fps.first()

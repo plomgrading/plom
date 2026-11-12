@@ -155,7 +155,8 @@ class ReassembleService:
         """
         try:
             id_page_obj = FixedPage.objects.select_related("image__baseimage").get(
-                paper_segment__paper=paper, paper_segment__segment_type=PaperSegment.ID
+                paper_segments__paper=paper,
+                paper_segments__segment_type=PaperSegment.ID,
             )
         except ObjectDoesNotExist:
             return []
@@ -180,7 +181,8 @@ class ReassembleService:
         """
         dnm_pages = (
             FixedPage.objects.filter(
-                paper_segment__paper=paper, paper_segment__segment_type=PaperSegment.DNM
+                paper_segments__paper=paper,
+                paper_segments__segment_type=PaperSegment.DNM,
             )
             .distinct()
             .order_by("page_number")
@@ -210,7 +212,7 @@ class ReassembleService:
             image.
         """
         mobile_dnm = MobilePage.objects.filter(
-            paper_segment__paper=paper, paper_segment__segment_type=PaperSegment.DNM
+            paper_segments__paper=paper, paper_segments__segment_type=PaperSegment.DNM
         ).prefetch_related("image", "image__baseimage")
         return [
             {
@@ -252,14 +254,14 @@ class ReassembleService:
             image.
         """
         nonmarked_fixed = (
-            FixedPage.objects.filter(paper_segment__paper=paper)
+            FixedPage.objects.filter(paper_segments__paper=paper)
             .distinct()
             .prefetch_related("image", "image__baseimage")
             .order_by("page_number")
         )
         # Papers/models/structure.py claims MobilePages have no order so sort by id
         nonmarked_mobile = (
-            MobilePage.objects.filter(paper_segment__paper=paper)
+            MobilePage.objects.filter(paper_segments__paper=paper)
             .distinct()
             .prefetch_related("image", "image__baseimage")
             .order_by("pk")

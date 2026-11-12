@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2025-2026 Aidan Murphy
 # Copyright (C) 2025-2026 Colin B. Macdonald
 
 from django.contrib.auth.models import User
@@ -52,15 +52,15 @@ class TestStudentMarkService(TestCase):
                 fp = baker.make(FixedPage, page_number=pagenum, image=img)
                 if pagenum == spec["id"]:
                     seg = paper_segments.get(segment_type=PaperSegment.ID)
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
                 if pagenum in spec["doNotMarkPages"]:
                     seg = paper_segments.get(segment_type=PaperSegment.DNM)
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
                 for qidx_str, q_dict in spec["question"].items():
                     if pagenum not in q_dict["pages"]:
                         continue
                     seg = paper_segments.get(question_index=int(qidx_str))
-                    fp.paper_segment.add(seg)
+                    fp.paper_segments.add(seg)
 
     def test_is_paper_marked(self) -> None:
         """Are all questions in a paper marked."""
@@ -101,7 +101,7 @@ class TestStudentMarkService(TestCase):
                 ord += 1
                 img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
                 mp = baker.make(MobilePage, image=img)
-                mp.paper_segment.add(
+                mp.paper_segments.add(
                     PaperSegment.objects.get(paper=paper, question_index=qn)
                 )
 
@@ -173,7 +173,7 @@ class TestStudentMarkService(TestCase):
                 ord += 1
                 img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
                 mp = baker.make(MobilePage, image=img)
-                mp.paper_segment.add(
+                mp.paper_segments.add(
                     PaperSegment.objects.get(paper=paper, question_index=qn)
                 )
 

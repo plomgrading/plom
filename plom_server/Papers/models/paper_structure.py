@@ -3,6 +3,7 @@
 # Copyright (C) 2023 Andrew Rechnitzer
 # Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2023 Julian Lapenna
+# Copyright (C) 2026 Aidan Murphy
 
 from django.db import models
 
@@ -41,9 +42,6 @@ class PaperSegment(models.Model):
     version: if you know the version of this page, it can be set here.  It can
         be zero or None, although presumably only if question_index is also
         zero/None.
-
-    This will eventually be junction table between Paper and SpecQuestion,
-    but that's too big a change to do all at once.
     """
 
     QUESTION = "Q"
@@ -63,13 +61,13 @@ class PaperSegment(models.Model):
     segment_type = models.CharField(
         max_length=3, choices=SegmentTypeChoices, null=False, blank=False
     )
-    # This must be NULL when type is not QUESTION
+    # This should be NULL when type is not QUESTION
     # TODO: where are some invariants that are not enforced yet
     question_index = models.PositiveIntegerField(null=True, blank=True)
 
 
 class MobilePage(models.Model):
-    """Mobile pages represent pages not expected to be submitted, such as extra pages.
+    """Mobile pages represent pages not part of the original paper, such as extra pages.
 
     The "fixed" or "expected" pages typically have QR codes on a hardcopy.
     But for example, scrap or extra work might be attached to the paper that
@@ -77,14 +75,16 @@ class MobilePage(models.Model):
     Or the paper might have no particular "fixed" structure ("homework" mode).
     This table represents these extra pages.
 
-    paper: a link to a PaperSegment object.
+    paper_segments: a link to a PaperSegment object.
     image: a link to an Image object.  Multiple pages could share a common Image.
 
-    Its perfectly fine to create two MobilePages sharing a common Image to be
-    associated with different PaperSegments.  Such a page would appear
-    in the work for both questions.  However, sharing an Image between a
-    DNM segment and a question segment is frowned upon and undefined: at best its
-    likely to confuse end-users.
+    Two MobilePages shouldn't share a common Image. A page that should be shown
+    when marking multiple questions should be associated with all the relevant
+    paper segments via paper_segments.
+
+    For now, Mobile pages should only point to paper segments for a common paper,
+    and the ID paper segment for a particular paper should only have a single page
+    referencing it.
 
     Note there is no particular ordering to mobile pages specified in
     this table.  Services using this table might infer (in fact currently
@@ -96,7 +96,7 @@ class MobilePage(models.Model):
     do that.
     """
 
-    paper_segment = models.ManyToManyField(PaperSegment)
+    paper_segments = models.ManyToManyField(PaperSegment, through="MobilePageLink")
     image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
     # TODO: user modifiable order/index field?
 
@@ -111,29 +111,38 @@ class FixedPage(models.Model):
     page_number: the integer position of this page within the paper,
         starting from one. This can be used as the canonical position
         of the page as it's scans are uploaded to the server, but it
-        doesn't determine what the page refers to - the paper_segment
-        should be used for this.
-    paper_segment: the paper segment to which this fixed page belongs.
+        doesn't determine what the page refers to - the paper_segments
+        should be used for this. This is because the FixedPage is only
+        intended as a record of something submitted by an examinee and
+        uploaded by a scanner, whereas paper_segments describes the
+        marking intention of the manager.
+    paper_segments: the paper segments to which this fixed page belongs.
         Note that this should be used to determine where the page
         belongs in the paper.
-        This should always point to something (even if it's a default
-        DNM paper segment).
+        For now, this should always point to something (even if it's
+        a default DNM paper segment).
 
     Note that the image associated to a fixed page is allowed to be
-    None.
-        * If the image is not-none then this indicates that there is a
-        scan of this fixed page in the system.
-        * If the image is None then this indicates that an image
-        associated with this fixed page has not been pushed.
+    None for historical reasons - in reality it should never be None.
 
     Notice also that this contrasts with mobile pages where a mobile
-    page *must* have an associated image. This is because the fixed
-    pages are used by plom to record structure of papers and so are
-    fixed (independent of whether anything is scanned), while the
-    mobile pages only exist when an additional page for a given paper
-    is scanned and pushed.
+    page *must* have an associated image.
     """
 
-    paper_segment = models.ManyToManyField(PaperSegment)
+    paper_segments = models.ManyToManyField(PaperSegment, through="FixedPageLink")
     image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
     page_number = models.PositiveIntegerField(null=False)
+
+
+class MobilePageLink(models.Model):
+    """Link a paper segment to a mobile page."""
+
+    paper_segment = models.ForeignKey(PaperSegment, on_delete=models.CASCADE)
+    mobile_page = models.ForeignKey(MobilePage, on_delete=models.CASCADE)
+
+
+class FixedPageLink(models.Model):
+    """Link a paper segment to a fixed page."""
+
+    paper_segment = models.ForeignKey(PaperSegment, on_delete=models.CASCADE)
+    fixed_page = models.ForeignKey(FixedPage, on_delete=models.CASCADE)

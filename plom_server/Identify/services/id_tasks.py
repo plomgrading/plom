@@ -3,6 +3,7 @@
 # Copyright (C) 2023 Natalie Balashov
 # Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2023-2025 Andrew Rechnitzer
+# Copyright (C) 2026 Aidan Murphy
 
 from django.contrib.auth.models import User
 from django.core.exceptions import (
@@ -199,8 +200,8 @@ class IdentifyTaskService:
         # per exam paper.
         id_page = (
             FixedPage.objects.get(
-                paper_segment__paper__paper_number=paper_number,
-                paper_segment__segment_type=PaperSegment.ID,
+                paper_segments__paper__paper_number=paper_number,
+                paper_segments__segment_type=PaperSegment.ID,
             )
             .distinct()
             .first()

@@ -217,12 +217,12 @@ class ImageBundleTests(TestCase):
         paper3 = Paper.objects.get(paper_number=3)
         # hardcoded the correct M2M relations
         fp1 = baker.make(FixedPage, page_number=1, image=img4)
-        fp1.paper_segment.add(
+        fp1.paper_segments.add(
             PaperSegment.objects.get(paper=paper3, segment_type=PaperSegment.ID)
         )
 
         fp2 = baker.make(FixedPage, page_number=2, image=img5)
-        fp2.paper_segment.add(
+        fp2.paper_segments.add(
             PaperSegment.objects.get(paper=paper3, segment_type=PaperSegment.DNM)
         )
 
@@ -245,7 +245,7 @@ class ImageBundleTests(TestCase):
         self.assertFalse(res.exists())
 
         # now there's a collision
-        fp3.paper_segment.add(PaperSegment.objects.get(paper=paper3, question_index=1))
+        fp3.paper_segments.add(PaperSegment.objects.get(paper=paper3, question_index=1))
 
         res = ImageBundleService._find_external_collisions(StagingImage.objects.all())
         self.assertEqual(list(res), [staging_image1])
@@ -284,7 +284,7 @@ class ImageBundleTests(TestCase):
         self.assertEqual(Bundle.objects.all()[0].pdf_hash, bundle.pdf_hash)
         self.assertEqual(
             Image.objects.get(
-                fixedpage__page_number=1, fixedpage__paper_segment__paper=paper2
+                fixedpage__page_number=1, fixedpage__paper_segments__paper=paper2
             ).baseimage.image_hash,
             bimg1.image_hash,
         )
@@ -312,12 +312,12 @@ class ImageBundleReadyTests(TestCase):
             fp = baker.make(FixedPage, page_number=pagenum)
             if pagenum == spec["id"]:
                 seg = paper_segments.get(segment_type=PaperSegment.ID)
-                fp.paper_segment.add(seg)
+                fp.paper_segments.add(seg)
             for qidx_str, q_dict in spec["question"].items():
                 if pagenum not in q_dict["pages"]:
                     continue
                 seg = paper_segments.get(question_index=int(qidx_str))
-                fp.paper_segment.add(seg)
+                fp.paper_segments.add(seg)
             # we should also be doing the dnm segment (page 2), but I don't care
 
         # questions that are ready: 1,2,5
@@ -333,11 +333,11 @@ class ImageBundleReadyTests(TestCase):
             (self.paper.paper_number, 5),
         ]
         pair_ready = ImageBundleService.check_if_paper_question_pairs_ready(pq_pairs)
-        self.assertTrue(pair_ready[(self.paper.paper_number, 1)])
-        self.assertTrue(pair_ready[(self.paper.paper_number, 2)])
-        self.assertFalse(pair_ready[(self.paper.paper_number, 3)])
-        self.assertFalse(pair_ready[(self.paper.paper_number, 4)])
-        self.assertTrue(pair_ready[(self.paper.paper_number, 5)])
+        self.assertTrue((self.paper.paper_number, 1) in pair_ready)
+        self.assertTrue((self.paper.paper_number, 2) in pair_ready)
+        self.assertFalse((self.paper.paper_number, 3) in pair_ready)
+        self.assertFalse((self.paper.paper_number, 4) in pair_ready)
+        self.assertTrue((self.paper.paper_number, 5) in pair_ready)
 
     def test_paper_question_pairs_ready_ValueError(self) -> None:
         with self.assertRaises(ValueError):
@@ -361,7 +361,7 @@ class ImageBundleReadyTests(TestCase):
         # q index 4 has one fixed page present and one missing, i.e. not ready
         # adding a mobilepage shouldn't cause it to be ready
         mp = baker.make(MobilePage)
-        mp.paper_segment.add(
+        mp.paper_segments.add(
             PaperSegment.objects.get(paper=self.paper, question_index=4)
         )
 
