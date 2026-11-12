@@ -2,12 +2,13 @@
 # Copyright (C) 2023, 2025 Colin B. Macdonald
 # Copyright (C) 2025 Philip D. Loewen
 
-from rest_framework import serializers
-from rest_framework.response import Response
-
 import datetime
 import pytz
+import re
 import sys
+
+from rest_framework import serializers
+from rest_framework.response import Response
 
 
 def debugnote(text: str, newline: bool = False) -> None:
@@ -41,7 +42,21 @@ def _error_response(e: Exception | str, status) -> Response:
         # Note this special case is used for `serializers.ValidationError`
         # but should *not* be used for `django.forms.ValidationError`.
         # (see Issue #3808 which discusses the two kinds)
-        (r.reason_phrase,) = e.args
-        return r
-    r.reason_phrase = str(e)
+        (raw,) = e.args
+        raw = str(raw)
+    else:
+        raw = str(e)
+
+    # Deal with non-ascii chars (replace with question marks or "&#xxxxx;")
+    # raw = raw.encode('ascii', 'replace').decode('ascii')
+    raw = raw.encode("ascii", "xmlcharrefreplace").decode("ascii")
+
+    # replace control chars (newlines, bells, tabs, etc) with spaces
+    clean_reason = re.sub(r"[\x00-\x1f\x7f]", " ", raw)
+
+    r.reason_phrase = clean_reason
+
+    # future work...
+    # r.data = {"status_code": status, "detail": raw}
+
     return r
