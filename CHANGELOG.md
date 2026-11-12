@@ -21,14 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.22.4] 2026-10-23
 
-### Added
-
-### Removed
-
-### Changed
-
 ### Fixed
-* "Prepare -> Reset" was broken by a recent change in how comments arestored in html files.
+* "Prepare -> Reset" was broken by a recent change in how comments are stored in html files.
 
 
 
