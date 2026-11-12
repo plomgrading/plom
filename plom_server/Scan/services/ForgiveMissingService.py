@@ -28,7 +28,7 @@ from ..services import ManageDiscardService, ManageScanService
 system_substitute_images_bundle_name = "__system_substitute_pages_bundle__"
 system_substitute_images_bundle_hash = "bundle_for_substitute_pages"
 font_size_for_forgiven_blurb = 36
-page_not_submitted_text = "Page Not Submitted"
+header_footer_text = "NOT STUDENT WORK"
 
 
 def create_system_bundle_of_substitute_pages() -> bool:
@@ -66,17 +66,17 @@ def create_system_bundle_of_substitute_pages() -> bool:
 def _put_stuff_on_page(
     the_page: pymupdf.Page, the_rect: pymupdf.Rect, pagenum: int | None = None
 ):
-    pns_length = pymupdf.get_text_length(
-        page_not_submitted_text, fontsize=font_size_for_forgiven_blurb
+    head_foot_length = pymupdf.get_text_length(
+        header_footer_text, fontsize=font_size_for_forgiven_blurb
     )
     text_start = (
-        (the_rect.width - pns_length) // 2,
+        (the_rect.width - head_foot_length) // 2,
         the_rect.height // 10 + font_size_for_forgiven_blurb,
     )
     text_box = pymupdf.Rect(
         text_start[0] - 8,
         text_start[1] - font_size_for_forgiven_blurb,
-        text_start[0] + 8 + pns_length,
+        text_start[0] + 8 + head_foot_length,
         text_start[1] + font_size_for_forgiven_blurb * 0.3,
     )
     the_page.draw_rect(
@@ -89,18 +89,18 @@ def _put_stuff_on_page(
     )
     the_page.insert_text(
         text_start,
-        page_not_submitted_text,
+        header_footer_text,
         fontsize=font_size_for_forgiven_blurb,
         color=(1, 0, 0),
     )
     text_start = (
-        (the_rect.width - pns_length) // 2,
+        (the_rect.width - head_foot_length) // 2,
         9 * the_rect.height // 10 + font_size_for_forgiven_blurb,
     )
     text_box = pymupdf.Rect(
         text_start[0] - 8,
         text_start[1] - font_size_for_forgiven_blurb,
-        text_start[0] + 8 + pns_length,
+        text_start[0] + 8 + head_foot_length,
         text_start[1] + font_size_for_forgiven_blurb * 0.3,
     )
     the_page.draw_rect(
@@ -113,14 +113,14 @@ def _put_stuff_on_page(
     )
     the_page.insert_text(
         text_start,
-        page_not_submitted_text,
+        header_footer_text,
         fontsize=font_size_for_forgiven_blurb,
         color=(1, 0, 0),
     )
+    text_blob = "Generic Substitute Page"
     if pagenum is not None:
-        text_blob = f"Substitute Page {pagenum}"
-    else:
-        text_blob = "Generic Substitute Page"
+        text_blob += f" {pagenum}"
+
     text_blob_length = pymupdf.get_text_length(
         text_blob, fontsize=font_size_for_forgiven_blurb
     )
