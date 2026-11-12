@@ -451,7 +451,8 @@ def on_huey_task_enqueued(signal, task: HueyTask):
         )
     elif len(task_trackers) > 1:
         raise RuntimeError(
-            "Multiple huey task trackers found for ({task.id}): {t.__dict__ for t in task_trackers}"
+            f"Multiple huey task trackers found for ({task.id}): "
+            f"{[t.__dict__ for t in task_trackers]}"
         )
     else:
         # only one task tracker
@@ -482,7 +483,8 @@ def on_huey_task_begin_execution(signal, task: HueyTask):
         )
     elif len(task_trackers) > 1:
         raise RuntimeError(
-            "Multiple huey task trackers found for ({task.id}): {t.__dict__ for t in task_trackers}"
+            f"Multiple huey task trackers found for ({task.id}): "
+            f"{[t.__dict__ for t in task_trackers]}"
         )
     else:
         # only one task tracker
