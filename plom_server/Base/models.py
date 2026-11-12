@@ -14,7 +14,6 @@ from huey.contrib.djhuey import HUEY as huey
 
 from django.contrib.auth.models import User
 from django.db import models, transaction
-from django.db.models import Q
 from django.utils import timezone
 
 log = logging.getLogger(__name__)
@@ -230,6 +229,35 @@ class HueyTaskTracker(models.Model):
         with transaction.atomic(durable=True):
             cls.objects.select_for_update().filter(pk=pk).update(message=msg)
 
+    @classmethod
+    def _get_or_create_from_huey_task(cls, huey_task: HueyTask) -> HueyTaskTracker:
+        """Get or create a tracker from a running huey task.
+
+        Django's usual get_or_create isn't sufficient because an
+        existing task tracker may not have the huey task id, so we
+        need to do some extra work to check for it first.
+
+        Safe to call in racing signal handlers.
+        """
+        tracker_pk = huey_task.kwargs.get("tracker_pk")
+
+        if tracker_pk is not None:
+            # If the caller provides a tracker_pk, just assume it exists
+            return cls.objects.filter(pk=tracker_pk).first()
+
+        # now check if another signal handler has already created a tracker
+        # for this huey task
+        tracker, created = cls.objects.get_or_create(
+            huey_id=huey_task.id,
+            defaults={"task_name": huey_task.name, "status": cls.STARTING},
+        )
+        if created:
+            log.info(
+                "huey task ({huey_task.id}) {huey_task.name} had no task tracker, "
+                "a generic one was created"
+            )
+        return tracker
+
 
 # ---------------------------------
 # Define a singleton model as per
@@ -436,27 +464,7 @@ def on_huey_task_enqueued(signal, task: HueyTask):
 
     # we need to check if the code has provided an existing task tracker (check pk)
     # or if we lost the race and signal_enqueued created one (check huey_id)
-    task_trackers = HueyTaskTracker.objects.filter(
-        Q(pk=task.kwargs.get("tracker_pk")) | Q(huey_id=task.id)
-    )
-    if len(task_trackers) == 0:
-        task_tracker = HueyTaskTracker.objects.create(
-            huey_id=task.id,
-            task_name=task.name,
-            status=HueyTaskTracker.STARTING,
-        )
-        log.info(
-            f"huey task: ({task.id}) {task.name} didn't have a task tracker,"
-            " a generic one was instantiated."
-        )
-    elif len(task_trackers) > 1:
-        raise RuntimeError(
-            f"Multiple huey task trackers found for ({task.id}): "
-            f"{[t.__dict__ for t in task_trackers]}"
-        )
-    else:
-        # only one task tracker
-        task_tracker = task_trackers[0]
+    task_tracker = HueyTaskTracker._get_or_create_from_huey_task(task)
 
     HueyTaskTracker._transition_to_queued_or_running(task_tracker.pk, task)
 
@@ -468,27 +476,7 @@ def on_huey_task_begin_execution(signal, task: HueyTask):
 
     # we need to check if the code has provided an existing task tracker (check pk)
     # or if we lost the race and signal_enqueued created one (check huey_id)
-    task_trackers = HueyTaskTracker.objects.filter(
-        Q(pk=task.kwargs.get("tracker_pk")) | Q(huey_id=task.id)
-    )
-    if len(task_trackers) == 0:
-        task_tracker = HueyTaskTracker.objects.create(
-            huey_id=task.id,
-            task_name=task.name,
-            status=HueyTaskTracker.STARTING,
-        )
-        log.info(
-            f"huey task: ({task.id}) {task.name} didn't have a task tracker,"
-            " a generic one was instantiated."
-        )
-    elif len(task_trackers) > 1:
-        raise RuntimeError(
-            f"Multiple huey task trackers found for ({task.id}): "
-            f"{[t.__dict__ for t in task_trackers]}"
-        )
-    else:
-        # only one task tracker
-        task_tracker = task_trackers[0]
+    task_tracker = HueyTaskTracker._get_or_create_from_huey_task(task)
 
     HueyTaskTracker._transition_to_running(task_tracker.pk, task)
 
