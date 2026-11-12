@@ -182,7 +182,13 @@ class HueyTaskTracker(models.Model):
         # TODO: should we interact with other non-Obsolete chores?
         # Currently we prevent multiple non-Obsolete Chores at creation
         with transaction.atomic(durable=True):
-            tr = cls.objects.select_for_update().get(huey_id=huey_task.id)
+            tr = cls.objects.select_for_update().filter(huey_id=huey_task.id).first()
+            if tr is None:
+                log.warning(
+                    f"huey task ({huey_task.id}) {huey_task.name} completed, "
+                    "but didn't have a task tracker."
+                )
+                return
             assert tr.status == cls.RUNNING, (
                 f"Tracker cannot transition from {tr.get_status_display()}"
                 " to Complete (only from Running)"
