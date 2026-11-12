@@ -265,9 +265,7 @@ class Migration(migrations.Migration):
                 (
                     "image",
                     models.ForeignKey(
-                        null=True,
-                        on_delete=django.db.models.deletion.SET_NULL,
-                        to="Papers.image",
+                        on_delete=django.db.models.deletion.CASCADE, to="Papers.image"
                     ),
                 ),
             ],
@@ -311,7 +309,7 @@ class Migration(migrations.Migration):
                     "image",
                     models.ForeignKey(
                         null=True,
-                        on_delete=django.db.models.deletion.SET_NULL,
+                        on_delete=django.db.models.deletion.CASCADE,
                         to="Papers.image",
                     ),
                 ),

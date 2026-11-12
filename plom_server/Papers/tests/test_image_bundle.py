@@ -302,6 +302,7 @@ class ImageBundleReadyTests(TestCase):
     def setUp(self) -> None:
         # make a spec and a paper
         self.paper = Paper.objects.get(paper_number=1)
+        img1 = baker.make(Image)
         paper_segments = PaperSegment.objects.filter(paper=self.paper)
 
         spec = SpecificationService.get_the_spec()
@@ -309,7 +310,7 @@ class ImageBundleReadyTests(TestCase):
         # quick and nasty incomplete paper pushed
         # this is abhorrently inefficient (generates many db queries)
         for pagenum in [1, 2, 3, 6]:
-            fp = baker.make(FixedPage, page_number=pagenum)
+            fp = baker.make(FixedPage, page_number=pagenum, image=img1)
             if pagenum == spec["id"]:
                 seg = paper_segments.get(segment_type=PaperSegment.ID)
                 fp.paper_segments.add(seg)
@@ -360,7 +361,8 @@ class ImageBundleReadyTests(TestCase):
 
         # q index 4 has one fixed page present and one missing, i.e. not ready
         # adding a mobilepage shouldn't cause it to be ready
-        mp = baker.make(MobilePage)
+        img = baker.make(Image)
+        mp = baker.make(MobilePage, image=img)
         mp.paper_segments.add(
             PaperSegment.objects.get(paper=self.paper, question_index=4)
         )

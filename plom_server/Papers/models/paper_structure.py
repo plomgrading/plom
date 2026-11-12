@@ -76,11 +76,11 @@ class MobilePage(models.Model):
     This table represents these extra pages.
 
     paper_segments: a link to a PaperSegment object.
-    image: a link to an Image object.  Multiple pages could share a common Image.
+    image: a link to an Image object.
 
-    Two MobilePages shouldn't share a common Image. A page that should be shown
-    when marking multiple questions should be associated with all the relevant
-    paper segments via paper_segments.
+    Multiple pages could share a common Image, but probably shouldn't.
+    A page that should be shown when marking multiple questions should instead
+    be associated with all the relevant paper segments via paper_segments.
 
     For now, Mobile pages should only point to paper segments for a common paper,
     and the ID paper segment for a particular paper should only have a single page
@@ -97,7 +97,7 @@ class MobilePage(models.Model):
     """
 
     paper_segments = models.ManyToManyField(PaperSegment, through="MobilePageLink")
-    image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
+    image = models.ForeignKey(Image, null=True, on_delete=models.CASCADE)
     # TODO: user modifiable order/index field?
 
 
@@ -122,15 +122,12 @@ class FixedPage(models.Model):
         For now, this should always point to something (even if it's
         a default DNM paper segment).
 
-    Note that the image associated to a fixed page is allowed to be
-    None for historical reasons - in reality it should never be None.
-
     Notice also that this contrasts with mobile pages where a mobile
     page *must* have an associated image.
     """
 
     paper_segments = models.ManyToManyField(PaperSegment, through="FixedPageLink")
-    image = models.ForeignKey(Image, null=True, on_delete=models.SET_NULL)
+    image = models.ForeignKey(Image, null=False, on_delete=models.CASCADE)
     page_number = models.PositiveIntegerField(null=False)
 
 
