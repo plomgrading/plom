@@ -7,6 +7,7 @@
 # Copyright (C) 2026 Aidan Murphy
 
 import logging
+from typing import Self
 
 from huey import signals as huey_signals
 from huey.api import Task as HueyTask
@@ -236,7 +237,7 @@ class HueyTaskTracker(models.Model):
             cls.objects.select_for_update().filter(pk=pk).update(message=msg)
 
     @classmethod
-    def _get_or_create_from_huey_task(cls, huey_task: HueyTask) -> HueyTaskTracker:
+    def _get_or_create_from_huey_task(cls, huey_task: HueyTask) -> Self:
         """Get or create a tracker from a running huey task.
 
         Django's usual get_or_create isn't sufficient because an
