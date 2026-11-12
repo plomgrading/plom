@@ -19,17 +19,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Background chores for splitting PDF files are simplified, removing the parent-child structure.
 
 ### Fixed
-* Server 500 error and client crash on rubric duplication due to newlines appearing in the error message.
 
 
 
-## [0.22.4] 2026-10-23
+## Upcoming 0.22.5
 
 ### Added
 
 ### Removed
 
 ### Changed
+
+### Fixed
+* Server 500 error and client crash on rubric duplication due to newlines appearing in the error message.
+
+
+
+## [0.22.4] 2026-10-23
 
 ### Fixed
 * "Prepare -> Reset" was broken by a recent change in how comments arestored in html files.
