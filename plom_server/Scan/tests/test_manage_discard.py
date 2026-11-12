@@ -327,7 +327,8 @@ class TestManageDiscard(TestCase):
             1,
             1,
         )
-        dp1 = baker.make(DiscardPage)
+        img1 = baker.make(Image)
+        dp1 = baker.make(DiscardPage, image=img1)
         # test non-existent paper
         paper_not_there = Paper.objects.latest("paper_number").paper_number + 1
         self.assertRaises(

@@ -69,12 +69,9 @@ class TestForgiveService(TestCase):
         pg = 3
         paper = Paper.objects.get(paper_number=pn)
         paperseg = PaperSegment.objects.get(paper=paper, question_index=1)
-        fp = baker.make(FixedPage, page_number=pg)
-        fp.paper_segments.add(paperseg)
-
         img = baker.make(Image, bundle=bundle, bundle_order=0)
-        fp.image = img
-        fp.save()
+        fp = baker.make(FixedPage, page_number=pg, image=img)
+        fp.paper_segments.add(paperseg)
 
         # setup complete, now test
 
@@ -131,12 +128,9 @@ class TestForgiveServiceSharedPages(TestCase):
         pg = 3
         paper = Paper.objects.get(paper_number=pn)
         paperseg = PaperSegment.objects.get(paper=paper, question_index=1)
-        fp = baker.make(FixedPage, page_number=pg)
-        fp.paper_segments.add(paperseg)
-
         img = baker.make(Image, bundle=bundle, bundle_order=0)
-        fp.image = img
-        fp.save()
+        fp = baker.make(FixedPage, page_number=pg, image=img)
+        fp.paper_segments.add(paperseg)
 
         # setup complete, now test
 
