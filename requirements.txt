@@ -42,7 +42,7 @@ Pillow==13.0.0
 # TODO: put back to a pin before/during 0.23.0 release
 plom-common @ git+https://gitlab.com/plom/plom-common.git@main
 psycopg[binary]==3.3.9
-pydyf==0.12.1
+pydyf==0.13.0
 pymupdf==1.28.2
 PyMySQL==1.2.4  # I don't see this being used anywhere, maybe a hidden dep
 pyyaml==6.0.3
