@@ -110,8 +110,8 @@ class ManageScanService:
         # Get papers with fixed page count equal to num_pages
         all_fixed_pages = (
             FixedPage.objects.values("paper_segments__paper")
-            .annotate(counts=Count("id", distinct=True))
-            .filter(counts=num_pages)
+            .annotate(fixed_page_count=Count("id", distinct=True))
+            .filter(fixed_page_count=num_pages)
             .values_list("paper_segments__paper", flat=True)
         )
         papers_all_fixed_pages = Paper.objects.filter(id__in=all_fixed_pages)

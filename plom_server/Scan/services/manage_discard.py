@@ -291,7 +291,8 @@ class ManageDiscardService:
                 page_number=page_number,
             )
             raise ValueError(
-                f"There's already a FixedPage with paper_number '{paper_number}' and page_number '{page_number}' (id: {fp.id})"
+                f"There's already a FixedPage with paper_number '{paper_number}'"
+                f" and page_number '{page_number}' (id: {fp.id})"
             )
         except ObjectDoesNotExist:
             pass
