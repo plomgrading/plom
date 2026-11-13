@@ -66,7 +66,11 @@ class MarkTaskAuthorizationTests(TestCase):
         )
 
     def _race_at_lock(self, inject: Callable[[], None]) -> AbstractContextManager[Any]:
-        """Run ``inject`` once, in the window between the read and the lock."""
+        """Run ``inject`` once, in the window between the read and the lock.
+
+        Once only: the path under test can call ``select_for_update`` more
+        than once, and re-injecting would supersede or reassign repeatedly.
+        """
         real = QuerySet.select_for_update
         done = False
 

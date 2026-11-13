@@ -19,6 +19,7 @@ def _get_latest_task(
     question_version: int | None = None,
     for_update: bool = False,
 ) -> MarkingTask:
+    """Shared by the locking and non-locking wrappers below."""
     qs = MarkingTask.objects
     if for_update:
         qs = qs.select_for_update()
