@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023 Julian Lapenna
-# Copyright (C) 2024-2025 Colin B. Macdonald
+# Copyright (C) 2024-2026 Colin B. Macdonald
 
+from django.contrib import messages
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render, redirect
+from django.urls import reverse
+from django_htmx.http import HttpResponseClientRedirect
 
 from plom_server.Base.base_group_views import ManagerRequiredView
 from .forms import TagFormFilter, TagEditForm
@@ -13,7 +16,7 @@ from .services import TagService
 class TagLandingPageView(ManagerRequiredView):
     """A landing page for displaying and analyzing papers by tag."""
 
-    def get(self, request):
+    def get(self, request: HttpRequest) -> HttpResponse:
         template_name = "Tags/tags_landing.html"
         ts = TagService()
 
@@ -50,8 +53,11 @@ class TagLandingPageView(ManagerRequiredView):
 
         return render(request, template_name, context=context)
 
-    @staticmethod
-    def tag_filter(request):
+
+class TagFilterView(ManagerRequiredView):
+    """Store the tag filter, then return to the landing page."""
+
+    def post(self, request: HttpRequest) -> HttpResponse:
         """Filter papers by tag."""
         request.session["tag_filter_text"] = request.POST.get("tag_filter_text", "")
         request.session["strict_match"] = request.POST.get("strict_match", "off")
@@ -62,30 +68,39 @@ class TagLandingPageView(ManagerRequiredView):
 class TagItemView(ManagerRequiredView):
     """A page for displaying a single tag and related information."""
 
-    def get(self, request, tag_id):
+    def get(self, request: HttpRequest, tag_id: int) -> HttpResponse:
         template_name = "Tags/tag_item.html"
         ts = TagService()
-        form = TagEditForm
 
         context = self.build_context()
 
         tag = ts.get_tag_from_id(tag_id=tag_id)
-        context.update({"tag": tag, "form": form(instance=tag)})
+        context.update({"tag": tag, "form": TagEditForm(instance=tag)})
 
         return render(request, template_name, context=context)
 
-    @staticmethod
-    def post(request: HttpRequest, *, tag_id: int) -> HttpResponse:
+
+class TagEditView(ManagerRequiredView):
+    """Update the content of a tag."""
+
+    def post(self, request: HttpRequest, tag_id: int) -> HttpResponse:
         form = TagEditForm(request.POST)
         if not form.is_valid():
-            # TODO for now we just do nothing and let it redirect (?)
-            pass
+            messages.error(request, form.errors.as_text())
+            return redirect("tag_item", tag_id=tag_id)
+
         tag = TagService().get_tag_from_id(tag_id=tag_id)
         TagService().update_tag_content(tag=tag, content=form.cleaned_data)
         return redirect("tag_item", tag_id=tag_id)
 
-    @staticmethod
-    def tag_delete(request, tag_id):
-        """Delete a tag."""
+
+class TagDeleteView(ManagerRequiredView):
+    """Delete a tag.
+
+    Called by HTMX; redirects back to the landing page because the tag
+    being viewed no longer exists.
+    """
+
+    def delete(self, request: HttpRequest, tag_id: int) -> HttpResponse:
         TagService().delete_tag(tag_id=tag_id)
-        return redirect("tags_landing")
+        return HttpResponseClientRedirect(reverse("tags_landing"))
