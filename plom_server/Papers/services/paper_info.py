@@ -208,6 +208,6 @@ class PaperInfoService:
             elif segment.segment_type == PaperSegment.ID:
                 pqvmapping.setdefault(pn, {})["id"] = segment.version
             else:
-                raise RuntimeError('segment type "{segment.segment_type}" unhandled')
+                raise RuntimeError(f'segment type "{segment.segment_type}" unhandled')
 
         return pqvmapping
