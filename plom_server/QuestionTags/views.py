@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2024 Elisa Pan
 # Copyright (C) 2024 Andrew Rechnitzer
-# Copyright (C) 2024-2025 Colin B. Macdonald
+# Copyright (C) 2024-2026 Colin B. Macdonald
 # Copyright (C) 2025 Aden Chan
 
 import csv
 import io
 
-from django.http import JsonResponse, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect, get_object_or_404
 from django.urls import reverse
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView
@@ -191,20 +191,19 @@ class EditTagView(UpdateView, ManagerRequiredView):
 class DownloadQuestionTagsView(ManagerRequiredView):
     """View to download question tags as CSV or JSON file."""
 
-    def get(self, request, *args, **kwargs):
+    def get(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
         """Handle GET requests to download question tags as CSV or JSON."""
         format = request.GET.get("format", "json")
         csv_type = request.GET.get("csv_type", "questions")
 
         if format == "csv":
             if csv_type == "tags":
-                return self.download_tags_csv()
+                return self._download_tags_csv()
             else:
-                return self.download_questions_csv()
-        else:
-            return self.download_json()
+                return self._download_questions_csv()
+        return HttpResponseBadRequest("only 'csv' is implemented")
 
-    def download_questions_csv(self):
+    def _download_questions_csv(self) -> HttpResponse:
         """Generate and return a CSV response for questions."""
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="question_tags.csv"'
@@ -224,7 +223,7 @@ class DownloadQuestionTagsView(ManagerRequiredView):
 
         return response
 
-    def download_tags_csv(self):
+    def _download_tags_csv(self) -> HttpResponse:
         """Generate and return a CSV response for tags."""
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="tags.csv"'

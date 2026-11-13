@@ -22,13 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
-## Upcoming 0.22.5
-
-### Added
-
-### Removed
+## [0.22.5]
 
 ### Changed
+* Refactoring of some Views to be more homogeneous with the rest of the code.
 
 ### Fixed
 * Server 500 error and client crash on rubric duplication due to newlines appearing in the error message.
@@ -1785,7 +1782,7 @@ in most cases.
 This is the first release of Plom, Paperless Open Marking.
 
 
-[Unreleased]: https://gitlab.com/plom/plom/-/compare/v0.22.4...022x
+[0.22.5]: https://gitlab.com/plom/plom/-/compare/v0.22.4...v0.22.5
 [0.22.4]: https://gitlab.com/plom/plom/-/compare/v0.22.3...v0.22.4
 [0.22.3]: https://gitlab.com/plom/plom/-/compare/v0.22.2...v0.22.3
 [0.22.2]: https://gitlab.com/plom/plom/-/compare/v0.22.1...v0.22.2

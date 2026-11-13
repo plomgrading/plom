@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023 Julian Lapenna
-# Copyright (C) 2023-2025 Colin B. Macdonald
+# Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2024-2025 Bryan Tanady
 
 import csv
 from io import StringIO
 
-from django.core.exceptions import ValidationError
 from django.contrib import messages
 from django.shortcuts import render, redirect
 from django.http import HttpRequest, HttpResponse
@@ -45,44 +44,51 @@ class TaskOrderPageView(ManagerRequiredView):
 
         return render(request, template_name, context=context)
 
-    @staticmethod
-    def upload_task_priorities(request: HttpRequest) -> HttpResponse:
-        """Upload the task priorities as a CSV file and update the database."""
-        if request.method == "POST":
-            order_by = request.POST.get("order_tasks_by")
-            request.session["order_tasks_by"] = order_by
 
-            custom_order: dict[tuple[int, int], int | float] = {}
+class TaskOrderUploadView(ManagerRequiredView):
+    """Upload the task priorities as a CSV file and update the database."""
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        order_form = TaskOrderForm(request.POST)
+        if not order_form.is_valid():
+            messages.error(request, order_form.errors.as_text())
+            return redirect("task_order_landing")
+
+        order_by = order_form.cleaned_data["order_tasks_by"]
+        request.session["order_tasks_by"] = order_by
+
+        custom_order: dict[tuple[int, int], int | float] = {}
+        if order_by == "custom":
+            upload_form = UploadFileForm(request.POST, request.FILES)
+            if not upload_form.is_valid():
+                messages.error(request, upload_form.errors.as_text())
+                return redirect("task_order_landing")
+            csv_data = upload_form.cleaned_data.get("file")
+            if csv_data is None:
+                messages.error(request, "Custom order requires a CSV file upload")
+                return redirect("task_order_landing")
             try:
-                if order_by == "custom":
-
-                    form = UploadFileForm(request.POST, request.FILES)
-                    if not request.FILES:
-                        raise ValidationError("No file uploaded")
-
-                    elif not form.is_valid():
-                        raise ValidationError("Invalid form: " + form.errors.as_text())
-
-                    else:
-                        file = form.cleaned_data["file"]
-                        custom_order = TaskOrderService.handle_file_upload(file)
-                MarkingPriorityService.update_priority_ordering(
-                    order_by, custom_order=custom_order
-                )
-            except ValidationError as e:
-                messages.error(request, str(e.message))
-
+                custom_order = TaskOrderService.handle_file_upload(csv_data)
             except ValueError as e:
                 messages.error(request, str(e))
+                return redirect("task_order_landing")
 
-            else:
-                messages.success(request, "Task order updated successfully")
+        try:
+            MarkingPriorityService.update_priority_ordering(
+                order_by, custom_order=custom_order
+            )
+        except ValueError as e:
+            messages.error(request, str(e))
+        else:
+            messages.success(request, "Task order updated successfully")
 
         return redirect("task_order_landing")
 
-    @staticmethod
-    def download_priorities(request: HttpRequest) -> HttpResponse:
-        """Download the task priorities."""
+
+class TaskOrderDownloadView(ManagerRequiredView):
+    """Download the task priorities."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
         shortname = SpecificationService.get_short_name_slug()
         keys = TaskOrderService.get_csv_header()
         priorities = TaskOrderService.get_task_priorities_download()

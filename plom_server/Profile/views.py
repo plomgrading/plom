@@ -65,10 +65,14 @@ class PrivateProfileView(LoginRequiredMixin, View):
         return redirect("private_profile")
 
 
-def password_change_redirect(request):
-    request_domain = get_current_site(request).domain
-    link = AuthService.generate_link(request.user, request_domain)
-    return redirect(link)
+class PasswordChangeRedirectView(LoginRequiredMixin, View):
+    """Send the user to the password-reset flow."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Redirect to a password reset link for the logged-in user."""
+        request_domain = get_current_site(request).domain
+        link = AuthService.generate_link(request.user, request_domain)
+        return redirect(link)
 
 
 class ProfileView(ManagerRequiredView):

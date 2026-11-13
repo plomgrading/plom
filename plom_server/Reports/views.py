@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023 Divy Patel
 # Copyright (C) 2023 Julian Lapenna
-# Copyright (C) 2023-2025 Colin B. Macdonald
+# Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2023-2024 Andrew Rechnitzer
 # Copyright (C) 2024 Elisa Pan
 
 from django.shortcuts import render
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 
 from plom_server.Base.base_group_views import ManagerRequiredView
 from plom_server.Finish.services import (
@@ -23,7 +23,7 @@ class ReportLandingPageView(ManagerRequiredView):
 
     template_name = "Reports/reports_landing.html"
 
-    def get(self, request):
+    def get(self, request: HttpRequest) -> HttpResponse:
         context = self.build_context()
         if not SpecificationService.is_there_a_spec():
             return render(request, "Finish/finish_no_spec.html", context=context)
@@ -41,18 +41,18 @@ class ReportLandingPageView(ManagerRequiredView):
 
         return render(request, self.template_name, context=context)
 
-    @staticmethod
-    def report_download(request):
-        # Get the selected report type from the form
-        report_type = request.POST.get("report_type", "brief")
 
-        # Get the selected graphs for the brief report
+class ReportDownloadView(ManagerRequiredView):
+    """Download a PDF report; the options arrive as query parameters."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Download a PDF file of a report."""
+        report_type = request.GET.get("report_type") or "brief"
         selected_graphs = {
-            key: request.POST.get(key) == "on" for key in GRAPH_DETAILS.keys()
+            key: request.GET.get(key) == "on" for key in GRAPH_DETAILS.keys()
         }
 
         try:
-            # Generate the report based on the selected type and graphs
             if report_type == "full":
                 d = ReportPDFService.pdf_builder(versions=True, brief=False)
             else:
