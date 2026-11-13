@@ -18,7 +18,6 @@ urlpatterns = [
         views.PasswordResetPage.as_view(),
         name="reset_user_password",
     ),
-    # path("users/refresh/", views.UserPage.retryConnection, name="retry_user_page"),
     path(
         "disableScanners/",
         views.BulkDisableScannersView.as_view(),
