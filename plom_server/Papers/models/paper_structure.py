@@ -110,12 +110,12 @@ class FixedPage(models.Model):
     image: a reference to an Image of the page, see notes below.
     page_number: the integer position of this page within the paper,
         starting from one. This can be used as the canonical position
-        of the page as it's scans are uploaded to the server, but it
-        doesn't determine what the page refers to - the paper_segments
-        should be used for this. This is because the FixedPage is only
-        intended as a record of something submitted by an examinee and
-        uploaded by a scanner, whereas paper_segments describes the
-        marking intention of the manager.
+        of the page within the source PDF file, but it doesn't determine
+        what the page refers to - the paper_segments do (generally the
+        page number and paper segment information will agree, but it
+        doesn't have to). The FixedPage is only intended as a record of
+        something submitted by an examinee and uploaded by a scanner, whereas
+        paper_segments describes the marking intention of the manager.
     paper_segments: the paper segments to which this fixed page belongs.
         Note that this should be used to determine where the page
         belongs in the paper.
