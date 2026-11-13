@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 ### Changed
+* Refactoring of some Views to be more homogeneous with the rest of the code.
 
 ### Fixed
 * Server 500 error and client crash on rubric duplication due to newlines appearing in the error message.
