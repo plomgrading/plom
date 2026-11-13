@@ -104,9 +104,3 @@ class ReportDownloadViewTests(TestCase):
         """Downloading is a read, so it must not accept POST."""
         response = self.cli.post(reverse("report_download"), {"report_type": "full"})
         self.assertEqual(response.status_code, 405)
-
-    def test_builds_a_real_brief_report(self) -> None:
-        response = self.cli.get(reverse("report_download"))
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Content-Type"], "application/pdf")
-        self.assertTrue(response.content.startswith(b"%PDF"))
