@@ -159,7 +159,7 @@ class MiscIncomingAnnotationsTests(TestCase):
             img1,
             [(self.rubric1_on_3.rid, 0)],
         )
-        task.latest_annotation == a1
+        assert task.latest_annotation == a1
         img2 = baker.make(AnnotationImage)
         a2 = _create_new_annotation_in_database(
             task,
@@ -170,8 +170,8 @@ class MiscIncomingAnnotationsTests(TestCase):
         )
         task.refresh_from_db()
         # creating the new annotation replaces the task's latest annotation
-        task.latest_annotation != a1
-        task.latest_annotation == a2
+        assert task.latest_annotation != a1
+        assert task.latest_annotation == a2
 
         assert a2.edition > a1.edition
 
@@ -180,7 +180,7 @@ class MiscIncomingAnnotationsTests(TestCase):
         task.refresh_from_db()
         assert task.status == MarkingTask.OUT_OF_DATE
         # Do we care?  Maybe is illdefined what latest should point to?
-        task.latest_annotation == a2
+        assert task.latest_annotation == a2
 
     def test_marking_submits_non_existent_rubrics(self) -> None:
         user0: User = baker.make(User)
