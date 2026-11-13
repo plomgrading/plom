@@ -292,7 +292,7 @@ class ManageScanService:
                         label_list.append(f"qi.{seg.question_index}")
                     else:
                         raise ValueError(
-                            "Mobile Page assigned to segment of unknown type: {seg.segment_type}"
+                            f"Mobile Page assigned to segment of unknown type: {seg.segment_type}"
                         )
                 mobile_entries.append(
                     (
