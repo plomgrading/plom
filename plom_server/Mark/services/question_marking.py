@@ -234,7 +234,7 @@ class QuestionMarkingService:
 
         # Lock the latest task for this paper/question and validate everything
         # against the locked row.  The client's `integrity_check` tells us which
-        # generation they were working against; if it no longer matches the
+        # edition they were working against; if it no longer matches the
         # latest, their submission is stale and we reject it with a conflict.
         try:
             task = mark_task.get_latest_task_for_update(papernum, question_idx)
@@ -277,8 +277,7 @@ class QuestionMarkingService:
 
         # Various work in creating the new Annotation object: linking it to the
         # associated Rubrics and managing the task's latest annotation link.
-        # The helper also marks the task COMPLETE (and persists both the new
-        # latest_annotation link and the status in a single task.save()).
+        # The helper also marks the task COMPLETE and saves the task.
         create_new_annotation_in_database(
             task,
             score,

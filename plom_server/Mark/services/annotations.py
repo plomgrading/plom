@@ -45,8 +45,9 @@ def create_new_annotation_in_database(
             the user who submitted this annotation.
             *Caution*: this task is also modified; you should probably
             have called ``select_for_update`` on it.
-            Specifically, it will have it `status` set to Complete and
-            its `latest_annotation` set to the newly created `Annotation`.
+            Specifically, its ``status`` is set to ``COMPLETE`` and
+            its ``latest_annotation`` is set to the newly created
+            ``Annotation``.
         score: the points awarded in the annotation.
         time: the amount of time it took to mark the question.
         annot_img_md5sum: the annotation image's hash.
@@ -101,7 +102,6 @@ def _create_new_annotation_in_database(
     user_agent_version: str = "",
     user_agent_data: dict[str, Any] = {},
     require_latest_rubrics: bool = True,
-    _also_complete_task: bool = True,
 ) -> Annotation:
 
     # first check the rubric use is consistent and valid
@@ -132,8 +132,7 @@ def _create_new_annotation_in_database(
 
     # caution: we are writing to an object given as an input
     task.latest_annotation = new_annotation
-    if _also_complete_task:
-        task.status = MarkingTask.COMPLETE
+    task.status = MarkingTask.COMPLETE
     task.save()
 
     return new_annotation
