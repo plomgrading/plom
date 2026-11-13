@@ -37,7 +37,6 @@ def create_new_annotation_in_database(
     user_agent_version: str = "",
     user_agent_data: dict[str, Any] = {},
     require_latest_rubrics: bool = True,
-    mark_task_complete: bool = False,
 ) -> Annotation:
     """Save an annotation.
 
@@ -45,7 +44,9 @@ def create_new_annotation_in_database(
         task: the relevant MarkingTask. Assumes that task.assigned_user is
             the user who submitted this annotation.
             *Caution*: this task is also modified; you should probably
-            have called `select_for_update` on it.
+            have called ``select_for_update`` on it.
+            Specifically, it will have it `status` set to Complete and
+            its `latest_annotation` set to the newly created `Annotation`.
         score: the points awarded in the annotation.
         time: the amount of time it took to mark the question.
         annot_img_md5sum: the annotation image's hash.
@@ -60,13 +61,6 @@ def create_new_annotation_in_database(
         require_latest_rubrics: if True (the default), we check if the
             rubrics in-use are (a) the latest and (b) published and
             fail if those conditions are not satisfied.
-        mark_task_complete: if True, also set the task's status to
-            ``COMPLETE`` as part of saving the annotation.  This is
-            persisted by the same ``task.save()`` that stores the new
-            latest_annotation link, so it does not add an extra write.
-            Only ``mark_task`` passes this; direct callers (e.g. tests
-            that append multiple revisions to a task) leave it False so
-            the task's status is preserved.
 
     Returns:
         A reference to the new Annotation object, but there are various
@@ -93,7 +87,6 @@ def create_new_annotation_in_database(
         user_agent_version=user_agent_version,
         user_agent_data=user_agent_data,
         require_latest_rubrics=require_latest_rubrics,
-        mark_task_complete=mark_task_complete,
     )
 
 
@@ -108,7 +101,7 @@ def _create_new_annotation_in_database(
     user_agent_version: str = "",
     user_agent_data: dict[str, Any] = {},
     require_latest_rubrics: bool = True,
-    mark_task_complete: bool = False,
+    _also_complete_task: bool = True,
 ) -> Annotation:
 
     # first check the rubric use is consistent and valid
@@ -139,7 +132,7 @@ def _create_new_annotation_in_database(
 
     # caution: we are writing to an object given as an input
     task.latest_annotation = new_annotation
-    if mark_task_complete:
+    if _also_complete_task:
         task.status = MarkingTask.COMPLETE
     task.save()
 

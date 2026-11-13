@@ -172,6 +172,8 @@ class MiscIncomingAnnotationsTests(TestCase):
         # creating the new annotation replaces the task's latest annotation
         assert task.latest_annotation != a1
         assert task.latest_annotation == a2
+        # and sets the task complete
+        assert task.status == MarkingTask.COMPLETE
 
         assert a2.edition > a1.edition
 

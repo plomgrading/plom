@@ -290,7 +290,6 @@ class QuestionMarkingService:
             user_agent_version=user_agent_version,
             user_agent_data=user_agent_data,
             require_latest_rubrics=require_latest_rubrics,
-            mark_task_complete=True,
         )
 
         if require_latest_rubrics:
