@@ -738,7 +738,6 @@ class ScanService:
             f"and target papernum={papernum}, question_indices={question_indices}."
         )
 
-        # empty list is legal, so we must be precise with our checks
         if question_indices is None:
             raise ValueError("You must supply a list of question indices")
 
