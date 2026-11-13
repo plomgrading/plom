@@ -95,9 +95,7 @@ def get_latest_task_for_update(
     """
     r = (
         MarkingTask.objects.select_for_update()
-        .filter(
-            paper__paper_number=paper_number, question_index=question_idx
-        )
+        .filter(paper__paper_number=paper_number, question_index=question_idx)
         .prefetch_related("assigned_user")
         .order_by("-time", "-pk")
         .first()

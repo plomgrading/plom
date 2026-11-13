@@ -237,9 +237,7 @@ class QuestionMarkingService:
         # generation they were working against; if it no longer matches the
         # latest, their submission is stale and we reject it with a conflict.
         try:
-            task = mark_task.get_latest_task_for_update(
-                papernum, question_idx
-            )
+            task = mark_task.get_latest_task_for_update(papernum, question_idx)
         except ObjectDoesNotExist as e:
             raise PlomTaskDeletedError(f"{str(e)}: perhaps something was deleted?")
 
