@@ -8,7 +8,7 @@ from django.db import transaction, models
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 
 from plom.common.exceptions import PlomConflict
-from plom_server.Papers.models import Paper, PaperSegment
+from plom_server.Papers.models import Paper
 from plom_server.Papers.services import PaperInfoService, SpecificationService
 
 from ..models import StagingBundle, StagingImage
@@ -400,27 +400,23 @@ class ScanCastService:
         check_bundle_object_is_neither_locked_nor_pushed(bundle_obj)
 
         try:
-            paper = Paper.objects.get(paper_number=paper_number)
+            Paper.objects.get(paper_number=paper_number)
         except ObjectDoesNotExist:
             raise ValueError(f"Paper {paper_number} is not in the database.")
 
-        # check all the questions
-        # TODO: consider using question_list_utils.check_question_list: fewer DB hits?
-        if False:
-            for qi in assign_to_question_indices:
-                if not PaperSegment.objects.filter(
-                    paper=paper, question_index=qi
-                ).exists():
-                    raise ValueError(f"No question index {qi} in database.")
-        else:
-            nq = SpecificationService.get_n_questions()
-            if (
-                any(qi < 1 or qi > nq for qi in assign_to_question_indices)
-                and assign_to_question_indices != []
-            ):
-                raise ValueError(
-                    f"Question list {assign_to_question_indices} deemed invalid."
-                )
+        # check all the question indices are valid
+        nq = SpecificationService.get_n_questions()
+        # The "and" isn't functionally necessary (the second condition will
+        # always be the same as the first), but use an explicit check
+        # for DNM pages.
+        if (
+            # "any question index is out of range, and it's not a DNM page"
+            any(qi < 1 or qi > nq for qi in assign_to_question_indices)
+            and assign_to_question_indices != []
+        ):
+            raise ValueError(
+                f"Question list {assign_to_question_indices} deemed invalid."
+            )
 
         # at this point the paper-number and question-list are valid, so get the image at that bundle-order.
         try:
