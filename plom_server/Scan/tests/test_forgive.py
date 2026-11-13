@@ -19,7 +19,9 @@ class TestForgiveMissingService(TestCase):
         pass
 
     def test_subs_bundle_no_images(self) -> None:
-        self.assertEqual(ForgiveMissingService.get_list_of_all_missing_dnm_pages(), [])
+        self.assertEqual(
+            ForgiveMissingService.get_list_of_all_missing_purely_dnm_pages(), []
+        )
 
     def test_subs_bundle_no_bundle(self) -> None:
         with self.assertRaises(Bundle.DoesNotExist):

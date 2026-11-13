@@ -421,7 +421,7 @@ def get_substitute_page_info(paper_number: int, page_number: int) -> dict[str, A
     }
 
 
-def get_list_of_all_missing_dnm_pages() -> list[dict[str, int]]:
+def get_list_of_all_missing_purely_dnm_pages() -> list[dict[str, int]]:
     """Get list of missing do-not-mark pages from incomplete papers.
 
     This will only fetch pages which are exclusively DNM - pages sharing
