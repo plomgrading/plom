@@ -13,7 +13,6 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.sites.shortcuts import get_current_site
 from django.core.cache import cache
@@ -81,28 +80,40 @@ class UserPage(ManagerRequiredView):
             messages.error(request, e, extra_tags="danger")
         return HttpResponseClientRefresh()
 
-    @staticmethod
-    @login_required
-    def enableScanners(request):
-        PermissionChanger.set_all_scanners_active(True)
-        return HttpResponseClientRefresh()
 
-    @staticmethod
-    @login_required
-    def disableScanners(request):
-        PermissionChanger.set_all_scanners_active(False)
-        return HttpResponseClientRefresh()
+class BulkEnableMarkersView(ManagerRequiredView):
+    """View to enable all markers."""
 
-    @staticmethod
-    @login_required
-    def enableMarkers(request):
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Post to enable all markers."""
         PermissionChanger.set_all_markers_active(True)
         return HttpResponseClientRefresh()
 
-    @staticmethod
-    @login_required
-    def disableMarkers(request):
+
+class BulkDisableMarkersView(ManagerRequiredView):
+    """View to disable all markers."""
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Post to disable all markers."""
         PermissionChanger.set_all_markers_active(False)
+        return HttpResponseClientRefresh()
+
+
+class BulkEnableScannersView(ManagerRequiredView):
+    """View to enable all scanners."""
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Post to enable all scanners."""
+        PermissionChanger.set_all_scanners_active(True)
+        return HttpResponseClientRefresh()
+
+
+class BulkDisableScannersView(ManagerRequiredView):
+    """View to disable all scanners."""
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Post to disable all scanners."""
+        PermissionChanger.set_all_scanners_active(False)
         return HttpResponseClientRefresh()
 
 
