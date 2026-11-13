@@ -13,10 +13,11 @@ from django.test import TestCase
 from model_bakery import baker
 
 from plom.common.exceptions import PlomConflict, PlomTaskChangedError
-from plom_server.Papers.services import SpecificationService
+from plom_server.Papers.models import Paper
 from plom_server.Rubrics.models import Rubric
+from plom_server.TestingSupport.utils import config_test
 
-from ..services import QuestionMarkingService
+from ..services import MarkingTaskService, QuestionMarkingService
 from ..models import MarkingTask
 
 
@@ -28,22 +29,8 @@ class MarkTaskAuthorizationTests(TestCase):
     checked against the row locked for the write.
     """
 
+    @config_test({"test_spec": "tiny_spec.toml", "num_to_produce": 1})
     def setUp(self) -> None:
-        spec_dict = {
-            "idPage": 1,
-            "numberOfVersions": 2,
-            "numberOfPages": 6,
-            "totalMarks": 10,
-            "numberOfQuestions": 2,
-            "name": "papers_demo",
-            "longName": "Papers Test",
-            "doNotMarkPages": [2, 5, 6],
-            "question": [
-                {"pages": [3], "mark": 5},
-                {"pages": [4], "mark": 5},
-            ],
-        }
-        SpecificationService.install_spec_from_dict(spec_dict)
         self.user = baker.make(User, username="marker1")
         self.other_user = baker.make(User, username="marker2")
         self.rubric = baker.make(
@@ -60,15 +47,10 @@ class MarkTaskAuthorizationTests(TestCase):
             json.dumps({}).encode("utf-8"),
             content_type="application/json",
         )
-        self.task = baker.make(
-            MarkingTask,
-            code="0001g1",
-            status=MarkingTask.OUT,
-            assigned_user=self.user,
-            paper__paper_number=1,
-            question_index=1,
-        )
-        return super().setUp()
+        paper = Paper.objects.get(paper_number=1)
+        self.task = MarkingTaskService().create_task(paper, 1, user=self.user)
+        self.task.status = MarkingTask.OUT
+        self.task.save()
 
     def _mark(self, *, integrity_check: int) -> None:
         QuestionMarkingService.mark_task(
@@ -107,14 +89,7 @@ class MarkTaskAuthorizationTests(TestCase):
         stale_pk = self.task.pk
 
         def supersede() -> None:
-            baker.make(
-                MarkingTask,
-                code="0001g1",
-                status=MarkingTask.OUT,
-                assigned_user=self.user,
-                paper=self.task.paper,
-                question_index=1,
-            )
+            MarkingTaskService().create_task(Paper.objects.get(paper_number=1), 1)
 
         with self._race_at_lock(supersede):
             with self.assertRaises(PlomConflict):
