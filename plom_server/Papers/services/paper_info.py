@@ -9,7 +9,8 @@ import logging
 from django.db import transaction
 from django.db.models import Count
 
-from ..models import Paper, FixedPage, PaperSegment
+from ..models import Paper, PaperSegment
+from ..models.paper_structure import FixedPageLink
 from ..services import SpecificationService
 from .paper_creator import PaperCreatorService
 
@@ -162,14 +163,14 @@ class PaperInfoService:
                 independent of version.
             limit: At most how many unique papers to be returns. If not provided, then return all papers
         """
-        query = FixedPage.objects.filter(page_number=page_number, image__isnull=False)
+        query = FixedPageLink.objects.filter(fixed_page__page_number=page_number)
         if version is not None:
-            query = query.filter(version=version)
-        # Note lazy evaluation: no query should be actually performed until now
+            query = query.filter(paper_segment__version=version)
+
         unsorted = list(
-            query.prefetch_related("paper")
-            .values_list("paper__paper_number", flat=True)
+            query.select_related("paper_segment", "fixed_page")
             .distinct()
+            .values_list("paper_segment__paper__paper_number", flat=True)
         )
 
         return sorted(unsorted if not limit else unsorted[:limit])

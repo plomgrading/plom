@@ -199,7 +199,7 @@ class IdentifyTaskService:
         # TODO: this assumes there's only one ID segment and page
         # per exam paper.
         id_page = (
-            FixedPage.objects.get(
+            FixedPage.objects.filter(
                 paper_segments__paper__paper_number=paper_number,
                 paper_segments__segment_type=PaperSegment.ID,
             )
