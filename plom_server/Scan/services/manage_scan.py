@@ -607,7 +607,6 @@ class ManageScanService:
                 "page_pk": fp_obj.pk,
                 "question_index": qidx_field,
             }
-            # TODO: this should always have an image
             dat.update({"image": fp_obj.image.pk})
             page_images.append(dat)
         for mp_obj in (
