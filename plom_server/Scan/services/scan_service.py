@@ -746,10 +746,6 @@ class ScanService:
 
             # TODO: Check design assumptions here. We interpret []
             # as DNM. But previously an enum singleton was used.
-            # This code is currently in agreement with check_question_list()
-            # found in plom/scan/question_list_utils.py,
-            # if question_indices == [MobilePage.DNM_qidx]:
-            #     question_indices = []
             log.info(
                 f"Mapping page with id {page_img.pk} and type {page_img.image_type} "
                 f"to paper {papernum} with list {question_indices}."
@@ -1326,10 +1322,6 @@ class ScanService:
                     label += f" {info['paper_number']}."
                     qidx_list = info["question_idx_list"]
                     if not qidx_list:
-                        # TODO: seems to use [] rather than the MobilePage.DNM_qidx
-                        # not quite sure why but seems like something that might
-                        # bite us later
-                        # As of Nov. 2026, still hasn't bitten yet.
                         label += "DNM"
                     elif len(qidx_list) == 1:
                         label += f"qidx{qidx_list[0]}"
