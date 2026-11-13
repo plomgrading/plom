@@ -44,7 +44,7 @@ def get_latest_task(
             paper__paper_number=paper_number, question_index=question_idx
         )
         .prefetch_related("assigned_user")
-        .order_by("-time")
+        .order_by("-time", "-pk")
         .first()
     )
     if r is None:
@@ -99,7 +99,7 @@ def get_latest_task_for_update(
             paper__paper_number=paper_number, question_index=question_idx
         )
         .prefetch_related("assigned_user")
-        .order_by("-time")
+        .order_by("-time", "-pk")
         .first()
     )
     if r is None:
