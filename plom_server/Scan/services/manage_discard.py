@@ -187,7 +187,7 @@ class ManageDiscardService:
                 used_in.append(f"Paper {papernum} ID")
             elif seg.segment_type == PaperSegment.QUESTION:
                 mts.set_paper_marking_task_outdated(papernum, seg.question_index)
-                used_in.append(f"Paper {papernum} Q{seg.question_index}")
+                used_in.append(f"Paper {papernum} qidx{seg.question_index}")
             else:
                 raise RuntimeError(f"Unexpected segment type {seg.segment_type}")
 
