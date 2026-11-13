@@ -332,9 +332,6 @@ class ManageScanServiceTests(TestCase):
         """Test whether we can tell if a paper is scanned."""
         # papers 6, 7, 10, 11, 16, 17, 18 are incomplete
 
-        FixedPage.objects.filter(paper_segments__paper__paper_number=16)
-        MobilePage.objects.filter(paper_segments__paper__paper_number=16)
-
         assert ManageScanService.is_paper_completely_scanned(1)
         assert ManageScanService.is_paper_completely_scanned(12)
         assert not ManageScanService.is_paper_completely_scanned(6)
