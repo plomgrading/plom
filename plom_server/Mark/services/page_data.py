@@ -110,21 +110,21 @@ class PageDataService:
         )
 
         for page in fixed_pages:
-            contents = set()
+            contents_set = set()
             if page.page_type == FixedPage.QUESTIONPAGE:
-                contents.add(page.question_index)
+                contents_set.add(page.question_index)
                 prefix = "t"
             elif page.page_type == FixedPage.IDPAGE:
-                contents.add("ID")
+                contents_set.add("ID")
                 prefix = "id"
             elif page.page_type == FixedPage.DNMPAGE:
-                contents.add("DNM")
+                contents_set.add("DNM")
                 prefix = "dnm"
             else:
                 raise NotImplementedError(f"Page type {type(page)} not handled")
             d = {
                 "md5": page.image.baseimage.image_hash,
-                "contents": list(contents),
+                "contents": list(contents_set),
                 "order": page.page_number,
                 "id": page.image.pk,
                 "orientation": page.image.rotation,
