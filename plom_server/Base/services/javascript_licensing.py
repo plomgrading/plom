@@ -69,6 +69,7 @@ class JavascriptLicensingService:
         for script in sorted(js_dir.glob("*.js")):
             static_path = f"js/{script.name}"
             spdx = cls._spdx_identifier(script)
+            assert isinstance(spdx, str)
             license_name, license_url = cls._SPDX_TO_LIBREJS[spdx]
             entries.append(
                 {
@@ -87,6 +88,7 @@ class JavascriptLicensingService:
         for row in get_js.table:
             assert isinstance(row, dict)
             spdx = row.get("spdx_license")
+            assert isinstance(spdx, str)
             license_name, license_url = cls._SPDX_TO_LIBREJS[spdx]
             if row.get("files"):
                 for f in row["files"]:
