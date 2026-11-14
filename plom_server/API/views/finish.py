@@ -5,7 +5,8 @@
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import FileResponse
 from rest_framework.views import APIView
-from rest_framework.request import Request, Response
+from rest_framework.request import Request
+from rest_framework.response import Response
 from rest_framework import status
 
 from plom_server.Finish.services import (
