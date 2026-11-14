@@ -6,9 +6,9 @@
 # Copyright (C) 2021 Elizabeth Xiao
 # Copyright (C) 2025 Aidan Murphy
 
-"""Plom script for post-grading tasks.
+"""Plom script for digital return tasks.
 
-See help for each subcommand or consult online documentation.
+Hasn't been used in a while, maybe deprecated, but could be resurrected.
 """
 
 __copyright__ = "Copyright (C) 2020-2026 Andrew Rechnitzer, Colin B. Macdonald, et al"
