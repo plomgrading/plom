@@ -17,11 +17,9 @@
         <p>User: {{ tag.user }}</p>
         <p>Time: {{ tag.time }}</p>
         <p>
-            Associated codes:
-            {{ tag.task.first.code }}
-            {% for task in tag.task.all|slice:"1:" %}
-                <!-- so that it doesn't end with a comma -->
-                , {{ task.code }}
+            Associated tasks:
+            {% for task in tag.task.all %}
+                <a href="{% url 'progress_marking_task_details' task.id %}">{{ task.code }}</a>{% if not forloop.last %}, {% endif %}
             {% endfor %}
         </p>
         <p>Used: {{ tag.task.count }} times</p>
