@@ -16,14 +16,9 @@ __credits__ = "The Plom Project Developers"
 __license__ = "AGPL-3.0-or-later"
 
 import argparse
-import os
 from textwrap import dedent
 
-from stdiomask import getpass
-
-from plom.finish import __version__, Default_Port
-from plom.finish import start_messenger
-from plom.finish import clear_manager_login
+from plom.finish import __version__
 from plom.finish import make_coded_return_webpage
 
 
@@ -54,13 +49,29 @@ def get_parser():
         """),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    # TODO: does this *need* to match the server shortname?
+    spCodedReturn.add_argument(
+        "--shortname",
+        type=str,
+        help="""
+            A short code that represents the assessment, should be something
+            like 'm130ex'; probably you want this to match the Plom server
+            specification.  See docs.
+        """,
+    )
+    spCodedReturn.add_argument(
+        "--longname",
+        type=str,
+        help="""
+            A longer human readable description of the assessment.
+            Enclose it in quotes, like "Math 130 Exam".
+        """,
+    )
     spCodedReturn.add_argument(
         "--solutions",
         action="store_true",
         help="""
             Add a 'get solutions' button to the return website.
-            No longer supported. Use `plom-cli` or the web ui for
-            modern Plom.
         """,
     )
     spCodedReturn.add_argument(
@@ -93,35 +104,6 @@ def get_parser():
             `--salt "Many a slip twixt the cup and the lip"`.
         """,
     )
-    spClear = sub.add_parser(
-        "clear",
-        help='Clear "manager" login',
-        description='Clear "manager" login after a crash or other expected event.',
-    )
-    for x in (
-        spClear,
-        spCodedReturn,
-    ):
-        x.add_argument(
-            "-s",
-            "--server",
-            metavar="SERVER[:PORT]",
-            action="store",
-            help=f"""
-                Which server to contact, port defaults to {Default_Port}.
-                Also checks the environment variable PLOM_SERVER if omitted.
-            """,
-        )
-        x.add_argument(
-            "-w",
-            "--password",
-            type=str,
-            help="""
-                for the "manager" user, also checks the
-                environment variable PLOM_MANAGER_PASSWORD.
-            """,
-        )
-
     return parser
 
 
@@ -129,32 +111,15 @@ def main():
     parser = get_parser()
     args = parser.parse_args()
 
-    if hasattr(args, "server"):
-        args.server = args.server or os.environ.get("PLOM_SERVER")
-
-    if hasattr(args, "password"):
-        args.password = args.password or os.environ.get("PLOM_MANAGER_PASSWORD")
-        if not args.password:
-            args.password = getpass('Please enter the "manager" password: ')
-
-    # Note: some of these commands use exit() directly
     if args.command == "webpage":
-        msgr = start_messenger(args.server, args.password)
-        try:
-            spec = msgr.get_spec()
-        finally:
-            msgr.closeUser()
-            msgr.stop()
         make_coded_return_webpage(
-            spec["name"],
+            args.shortname,
             use_hex=args.hex,
             digits=args.digits,
-            longname=spec["longName"],
+            longname=args.longname,
             salt=args.salt,
             solutions=args.solutions,
         )
-    elif args.command == "clear":
-        clear_manager_login(args.server, args.password)
     else:
         parser.print_help()
 
