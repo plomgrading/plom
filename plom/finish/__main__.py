@@ -8,12 +8,7 @@
 
 """Plom script for post-grading tasks.
 
-See help for each subcommand or consult online documentation for an
-overview reassembling and returning work to students.
-
-Most subcommands communicate with a server, which can be specified
-on the command line or by setting environment variables PLOM_SERVER
-and PLOM_MANAGER_PASSWORD.
+See help for each subcommand or consult online documentation.
 """
 
 __copyright__ = "Copyright (C) 2020-2026 Andrew Rechnitzer, Colin B. Macdonald, et al"
@@ -29,9 +24,7 @@ from stdiomask import getpass
 from plom.finish import __version__, Default_Port
 from plom.finish import start_messenger
 from plom.finish import clear_manager_login
-from plom.finish import reassemble_paper, reassemble_all_papers
 from plom.finish import make_coded_return_webpage
-import plom.finish.reassemble_ID_only
 
 
 def get_parser():
@@ -46,49 +39,6 @@ def get_parser():
 
     sub = parser.add_subparsers(dest="command")
 
-    spAssemble = sub.add_parser(
-        "reassemble",
-        help="Create PDFs to return to students",
-        description="""
-            After papers have been ID'd and marked, this command builds PDFs
-            to return to students.  A special case deals with the online-return
-            of papers that were marked offline (before scanning).
-        """,
-    )
-    spAssemble.add_argument(
-        "testnum",
-        type=int,
-        nargs="?",
-        help="""
-            Which test number to reassemble or omit to reassemble all papers.
-        """,
-    )
-    spAssemble.add_argument(
-        "--skip-existing",
-        action="store_true",
-        help="""
-            If a file already exists, don't rebuild it.  Careful: does not
-            check if the file is out of date!  Thus turned off by default.
-        """,
-    )
-    spAssemble.add_argument(
-        "--tmpdir",
-        type=str,
-        help="""
-            By default, we use OS-provided temporary space for downloads.
-            You can override that.  Then its your reasponsible to clean up.
-            Caution: its undefined whether two runs will reuse the images
-            etc, although currently it probably downloads them again
-            (because they could have changed).
-        """,
-    )
-    spAssemble.add_argument(
-        "--ided_only",
-        action="store_true",
-        help="""
-            Reassemble PDF files for ID'ed (but offline-graded) papers.
-        """,
-    )
     spCodedReturn = sub.add_parser(
         "webpage",
         help="Create HTML page for digital return",
@@ -143,42 +93,13 @@ def get_parser():
             `--salt "Many a slip twixt the cup and the lip"`.
         """,
     )
-    spSolution = sub.add_parser(
-        "solutions",
-        help="Create solution-PDFs to return to students",
-        description="""
-            If all solution images present, then this will build individualised
-            solution PDFs for the students (based on the particular q/v of their
-            test.
-            No longer supported
-        """,
-    )
-    spSolution.add_argument(
-        "-m",
-        "--mark",
-        action="store_true",
-        help="""
-            Watermark the solutions with the student number.
-        """,
-    )
-    spSolution.add_argument(
-        "testnum",
-        type=int,
-        nargs="?",
-        help="""
-            Build a solution for this particular test, or omit to reassemble
-            solutions for all identified and marked papers.
-        """,
-    )
     spClear = sub.add_parser(
         "clear",
         help='Clear "manager" login',
         description='Clear "manager" login after a crash or other expected event.',
     )
     for x in (
-        spAssemble,
         spClear,
-        spSolution,
         spCodedReturn,
     ):
         x.add_argument(
@@ -217,25 +138,7 @@ def main():
             args.password = getpass('Please enter the "manager" password: ')
 
     # Note: some of these commands use exit() directly
-    if args.command == "reassemble":
-        if args.ided_only:
-            plom.finish.reassemble_ID_only.main(args.server, args.password)
-        elif args.testnum:
-            reassemble_paper(
-                args.testnum,
-                msgr=(args.server, args.password),
-                skip=args.skip_existing,
-                tmpdir=args.tmpdir,
-            )
-        else:
-            reassemble_all_papers(
-                msgr=(args.server, args.password),
-                skip=args.skip_existing,
-                tmpdir=args.tmpdir,
-            )
-    elif args.command == "solutions":
-        print("Assembly of solutions is no longer supported.")
-    elif args.command == "webpage":
+    if args.command == "webpage":
         msgr = start_messenger(args.server, args.password)
         try:
             spec = msgr.get_spec()
