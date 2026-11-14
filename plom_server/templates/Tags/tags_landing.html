@@ -13,18 +13,21 @@
 {% endblock page_heading %}
 {% block main_content %}
     <div>
-        <div>
-            <h5>Tag filtering form:</h5>
-            <form method="post" action="{% url 'tag_filter' %}">
-                {% csrf_token %}
-                {{ text_field_form.as_p }}
-                <button class="btn btn-primary" type="submit">Filter</button>
-            </form>
-            <p class="mt-4">
-                You are filtering for tags containing <q><code>{{ tag_filter_text }}</code></q>
-                with strict matching {{ tag_filter_strict }}.
-            </p>
+        <div class="d-flex">
+            <div>
+                <form method="post" action="{% url 'tag_filter' %}">
+                    {% csrf_token %}
+                    {{ text_field_form }}
+                    <button class="btn btn-primary" type="submit">Filter</button>
+                </form>
+            </div>
         </div>
+        <p class="mt-4">
+            You are filtering for tags containing <q><code>{{ tag_filter_text }}</code></q>
+            with strict matching {{ tag_filter_strict }}.
+        </p>
+    </div>
+    <div>
         <div class="d-flex gap-4 mt-4">
             <div>
                 <h5>Papers by tags</h5>
