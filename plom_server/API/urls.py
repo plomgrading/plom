@@ -35,9 +35,6 @@ from .views import (
     FinishSolution,
     FinishUnmarked,
     REPspreadsheet,
-    REPidentified,
-    REPcompletionStatus,
-    REPcoverPageInfo,
     SourceOverview,
     SourceDetail,
     SpecificationAPIView,
@@ -144,21 +141,6 @@ urlpatterns = [
         "REP/spreadsheet",
         REPspreadsheet.as_view(),
         name="api_REP_spreadsheet",
-    ),
-    path(
-        "REP/identified",
-        REPidentified.as_view(),
-        name="api_REP_identified",
-    ),
-    path(
-        "REP/completionStatus",
-        REPcompletionStatus.as_view(),
-        name="api_REP_completion_status",
-    ),
-    path(
-        "REP/coverPageInfo/<int:papernum>",
-        REPcoverPageInfo.as_view(),
-        name="api_REP_cover_page_info",
     ),
     path(
         "api/v0/spec",

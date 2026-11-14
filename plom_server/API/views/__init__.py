@@ -73,9 +73,6 @@ from .finish import (
 
 from .report import (
     REPspreadsheet,
-    REPidentified,
-    REPcompletionStatus,
-    REPcoverPageInfo,
 )
 
 from .rubrics import (
