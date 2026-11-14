@@ -287,7 +287,7 @@ class Tag(models.Model):
     """
 
     user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
-    time = models.DateField(default=timezone.now)
+    time = models.DateTimeField(default=timezone.now)
     text = models.TextField(null=False)
 
     class Meta:

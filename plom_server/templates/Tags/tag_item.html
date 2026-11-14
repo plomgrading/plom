@@ -5,6 +5,7 @@
     Copyright (C) 2023, 2026 Colin B. Macdonald
 {% endcomment %}
 {% load static %}
+{% load humanize %}
 {% block title %}
     Tag Info
 {% endblock title %}
@@ -13,9 +14,9 @@
 {% endblock page_heading %}
 {% block main_content %}
     <section>
-        <p>Tag text: {{ tag.text }}</p>
-        <p>User: {{ tag.user }}</p>
-        <p>Time: {{ tag.time }}</p>
+        <p>Tag text: <code>{{ tag.text }}</code></p>
+        <p>Originally created by: {{ tag.user }}</p>
+        <p>Created: {{ tag.time|naturaltime }}</p>
         <p>
             Associated tasks:
             {% for task in tag.task.all %}
