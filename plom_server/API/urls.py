@@ -34,7 +34,7 @@ from .views import (
     FinishReport,
     FinishSolution,
     FinishUnmarked,
-    REPspreadsheet,
+    FinishMarkData,
     SourceOverview,
     SourceDetail,
     SpecificationAPIView,
@@ -138,8 +138,8 @@ urlpatterns = [
         name="api_user_manage",
     ),
     path(
-        "REP/spreadsheet",
-        REPspreadsheet.as_view(),
+        "api/beta/finish/markdata",
+        FinishMarkData.as_view(),
         name="api_REP_spreadsheet",
     ),
     path(

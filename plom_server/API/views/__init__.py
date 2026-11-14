@@ -6,9 +6,7 @@
 # Copyright (C) 2025 Philip D. Loewen
 # Copyright (C) 2025-2026 Aidan Murphy
 
-from .paperstoprint import (
-    papersToPrint,
-)
+from .paperstoprint import papersToPrint
 
 from .server_info import (
     ExamInfo,
@@ -20,11 +18,7 @@ from .server_info import (
 
 from .user_info import UserInfo, UserManage
 
-
-from .source_handler import (
-    SourceOverview,
-    SourceDetail,
-)
+from .source_handler import SourceOverview, SourceDetail
 
 from .spec_handler import SpecificationAPIView
 from .public_code import PublicCodeAPIView
@@ -69,10 +63,7 @@ from .finish import (
     FinishReport,
     FinishSolution,
     FinishUnmarked,
-)
-
-from .report import (
-    REPspreadsheet,
+    FinishMarkData,
 )
 
 from .rubrics import (
@@ -84,9 +75,7 @@ from .rubrics import (
     MgetRubricMarkingTasks,
 )
 
-from .latex import (
-    MlatexFragment,
-)
+from .latex import MlatexFragment
 
 from .mark_question import MarkTaskNextAvailable, MarkTask
 

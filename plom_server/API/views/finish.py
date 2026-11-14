@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2025 Colin B. Macdonald
+# Copyright (C) 2025-2026 Colin B. Macdonald
 # Copyright (C) 2025-2026 Aidan Murphy
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import FileResponse
 from rest_framework.views import APIView
-from rest_framework.request import Request
+from rest_framework.request import Request, Response
 from rest_framework import status
 
-from plom_server.Finish.services import ReassembleService, BuildSolutionService
+from plom_server.Finish.services import (
+    BuildSolutionService,
+    ReassembleService,
+    StudentMarkService,
+)
 
 from .utils import _error_response
 
@@ -122,3 +126,29 @@ class FinishUnmarked(APIView):
             )
         # note: filename set in service function
         return FileResponse(pdf_bytestream, status=status.HTTP_200_OK)
+
+
+# /api/beta/finish/markdata
+class FinishMarkData(APIView):
+    """API related to spreadsheat-like data."""
+
+    def get(self, request: Request) -> Response:
+        """API to get information about all marked and ID papers, similar to the contents of Plom's `marks.csv`.
+
+        Only managers and lead_markers can access this, others will receive a 403.
+
+        Returns a list of dicts, with homogeneous keys, appropriate for the headers
+        of a csv file, for example.
+        """
+        group_list = list(request.user.groups.values_list("name", flat=True))
+        if not ("manager" in group_list or "lead_marker" in group_list):
+            return _error_response(
+                'Only "manager" and "lead_marker" users access spreadsheet data',
+                status.HTTP_403_FORBIDDEN,
+            )
+
+        spreadsheet_data = StudentMarkService.get_all_marking_info()
+        return Response(
+            spreadsheet_data,
+            status=status.HTTP_200_OK,
+        )
