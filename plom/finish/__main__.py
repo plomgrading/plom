@@ -29,8 +29,6 @@ from stdiomask import getpass
 from plom.finish import __version__, Default_Port
 from plom.finish import start_messenger
 from plom.finish import clear_manager_login
-from plom.finish import CSVFilename
-from plom.finish import pull_spreadsheet
 from plom.finish import reassemble_paper, reassemble_all_papers
 from plom.finish import make_coded_return_webpage
 import plom.finish.reassemble_ID_only
@@ -48,15 +46,6 @@ def get_parser():
 
     sub = parser.add_subparsers(dest="command")
 
-    spCSV = sub.add_parser(
-        "csv",
-        help="CSV file with marks/progress info",
-        description='Create a spreadsheet of grades named "{}".'.format(CSVFilename),
-        epilog="""
-            If grading is not yet complete, the spreadsheet contains partial info
-            and any warnings so far.
-        """,
-    )
     spAssemble = sub.add_parser(
         "reassemble",
         help="Create PDFs to return to students",
@@ -187,7 +176,6 @@ def get_parser():
         description='Clear "manager" login after a crash or other expected event.',
     )
     for x in (
-        spCSV,
         spAssemble,
         spClear,
         spSolution,
@@ -229,9 +217,7 @@ def main():
             args.password = getpass('Please enter the "manager" password: ')
 
     # Note: some of these commands use exit() directly
-    if args.command == "csv":
-        pull_spreadsheet(msgr=(args.server, args.password))
-    elif args.command == "reassemble":
+    if args.command == "reassemble":
         if args.ided_only:
             plom.finish.reassemble_ID_only.main(args.server, args.password)
         elif args.testnum:

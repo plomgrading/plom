@@ -20,7 +20,6 @@ from .start_messenger import start_messenger
 from .start_messenger import with_finish_messenger
 from .clear_manager_login import clear_manager_login
 
-from .spreadsheet import pull_spreadsheet
 from .reassemble_completed import reassemble_paper, reassemble_all_papers
 from .coded_return import make_coded_return_webpage
 
