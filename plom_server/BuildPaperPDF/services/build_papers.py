@@ -211,7 +211,8 @@ class BuildPapersService:
             )
         ]
 
-    def send_all_tasks(self) -> int:
+    @classmethod
+    def send_all_tasks(cls) -> int:
         """For each Paper without an QUEUED or COMPLETE chore, start building PDFs.
 
         Raises:
@@ -233,7 +234,7 @@ class BuildPapersService:
             else:  # rebuild this paper's pdf
                 papers_to_build.append(paper.paper_number)
 
-        self._send_list_of_tasks(papers_to_build)
+        cls._send_list_of_tasks(papers_to_build)
         return len(papers_to_build)
 
     def send_single_task(self, paper_num: int):
@@ -246,7 +247,8 @@ class BuildPapersService:
         Settings.get_or_create_new_public_code()
         self._send_list_of_tasks([paper_num])
 
-    def _send_list_of_tasks(self, paper_number_list: list[int]) -> None:
+    @staticmethod
+    def _send_list_of_tasks(paper_number_list: list[int]) -> None:
         """Create a new list of chores and enqueue the tasks to Huey to build PDF for papers.
 
         If there are any existing chores for those paper numbers, they
