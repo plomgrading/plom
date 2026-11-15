@@ -2,7 +2,7 @@
 # Copyright (C) 2022-2023 Edith Coates
 # Copyright (C) 2022 Brennen Chiu
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2023-2025 Colin B. Macdonald
+# Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2024 Aden Chan
 # Copyright (C) 2024 Aidan Murphy
 
@@ -67,7 +67,7 @@ def _task_context_and_status() -> tuple[dict[str, Any], int]:
 
 
 class BuildPaperPDFs(ManagerRequiredView):
-    template_name = "BuildPaperPDF/build_paper_pdfs.html"
+    """View that builds tables of the the built PDF files."""
 
     def _table_fragment(self, request: HttpRequest) -> str:
         """Get the current state of the tasks, render it as an HTML table, and return."""
@@ -80,6 +80,7 @@ class BuildPaperPDFs(ManagerRequiredView):
         return table_fragment
 
     def get(self, request: HttpRequest) -> HttpResponse:
+        """Render a table of the the built PDF files."""
         # Here we build an initial version of the table, which is likely to be updated
         # later via various HTMX or other refresh calls.
         table_fragment = self._table_fragment(request)
@@ -89,7 +90,7 @@ class BuildPaperPDFs(ManagerRequiredView):
                 "pdf_table": table_fragment,
             }
         )
-        return render(request, self.template_name, context)
+        return render(request, "BuildPaperPDF/build_paper_pdfs.html", context)
 
 
 class PDFTableView(ManagerRequiredView):
