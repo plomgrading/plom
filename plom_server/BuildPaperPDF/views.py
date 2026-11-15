@@ -10,7 +10,6 @@ from typing import Any
 from io import BytesIO
 
 from django.shortcuts import render
-from django.template.loader import render_to_string
 
 from django.http import HttpRequest, HttpResponse
 from django.http import FileResponse, StreamingHttpResponse, Http404
@@ -70,23 +69,11 @@ class BuildPaperPDFs(ManagerRequiredView):
     """View of the main landing page for building PDF files of the papers."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """Render the main landing page for building PDF files of the papers."""
-        # Here we build an initial version of the table, which is likely to be updated
-        # later via various HTMX or other refresh calls.
+        """Render the main landing page for building PDF files of the papers.
 
-        context, _ = _task_context_and_status()
-        table_fragment = render_to_string(
-            "BuildPaperPDF/fragments/pdf_table.html",
-            context,
-            request=request,
-        )
-
+        The main content will be filled-in / updated via htmx calls.
+        """
         context = self.build_context()
-        context.update(
-            {
-                "pdf_table": table_fragment,
-            }
-        )
         return render(request, "BuildPaperPDF/build_paper_pdfs.html", context)
 
 

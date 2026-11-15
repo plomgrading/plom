@@ -18,7 +18,13 @@
         <div>
             <a class="btn btn-primary" href="{% url 'prep_landing' %}">Return to assessment preparation page</a>
         </div>
-        <div id="pdf_table">{{ pdf_table |safe }}</div>
+        <div id="pdf_table"
+             hx-get="{% url 'update_paperPDFs' %}"
+             hx-trigger="load">
+            {% comment %}
+                Other htmx calls will manage the content of this div
+            {% endcomment %}
+        </div>
     </div>
     <div class="modal fade"
          id="deleteBtnModal"
