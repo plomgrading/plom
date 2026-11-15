@@ -30,8 +30,6 @@ from ..services import (
 
 class PreparationLandingView(ManagerRequiredView):
     def build_context(self):
-        bps = BuildPapersService()
-
         context = {
             "num_uploaded_source_versions": SourceService.how_many_source_versions_uploaded(),
             "all_sources_uploaded": SourceService.are_all_sources_uploaded(),
@@ -39,8 +37,8 @@ class PreparationLandingView(ManagerRequiredView):
             "is_db_chore_running": PaperInfoService.is_paper_database_being_updated_in_background(),
             "db_population_chore_status": PaperCreatorService.get_chore_status(),
             "is_db_populated": PaperInfoService.is_paper_database_populated(),
-            "all_papers_built": bps.are_all_papers_built(),
-            "any_papers_built": bps.are_any_papers_built(),
+            "all_papers_built": BuildPapersService.are_all_papers_built(),
+            "any_papers_built": BuildPapersService.are_any_papers_built(),
             "have_papers_been_printed": PapersPrinted.have_papers_been_printed(),
         }
         try:

@@ -139,22 +139,26 @@ def huey_build_single_paper(
 class BuildPapersService:
     """Generate and stamp test-paper PDFs."""
 
-    def get_n_papers(self) -> int:
+    @staticmethod
+    def get_n_papers() -> int:
         """Get the number of Papers."""
         return Paper.objects.count()
 
-    def get_n_complete_tasks(self) -> int:
+    @staticmethod
+    def get_n_complete_tasks() -> int:
         """Get the number of chores that have completed."""
         return BuildPaperPDFChore.objects.filter(
             status=BuildPaperPDFChore.COMPLETE, obsolete=False
         ).count()
 
-    def get_n_obsolete_tasks(self) -> int:
+    @staticmethod
+    def get_n_obsolete_tasks() -> int:
         """Get the number of obsolete chores."""
         return BuildPaperPDFChore.objects.filter(obsolete=True).count()
 
+    @staticmethod
     @transaction.atomic
-    def get_n_tasks_started_but_not_complete(self) -> int:
+    def get_n_tasks_started_but_not_complete() -> int:
         """Get the number of chores with the status 'STARTING', 'QUEUED' or 'RUNNING'.
 
         These are the tasks that users could think of as "in-progress" in situations
@@ -170,32 +174,36 @@ class BuildPapersService:
             .count()
         )
 
-    def get_n_tasks(self) -> int:
+    @staticmethod
+    def get_n_tasks() -> int:
         """Get the total number of non-obsolete chores."""
         return BuildPaperPDFChore.objects.filter(obsolete=False).count()
 
-    def are_any_papers_built(self) -> bool:
+    @staticmethod
+    def are_any_papers_built() -> bool:
         """Return true if any papers have had their PDFs built successfully."""
         return BuildPaperPDFChore.objects.filter(
             status=BuildPaperPDFChore.COMPLETE, obsolete=False
         ).exists()
 
+    @classmethod
     @transaction.atomic
-    def are_all_papers_built(self) -> bool:
+    def are_all_papers_built(cls) -> bool:
         """Return True if all of the papers have had their PDF built successfully.
 
         If there are no Papers, we still return False (despite this being technically
         trivially true).
         """
-        num_papers = self.get_n_papers()
+        num_papers = cls.get_n_papers()
         if not num_papers:
             # special case for no papers exist
             return False
         # instead of checking that each paper has one, just compare numbers
-        return num_papers == self.get_n_complete_tasks()
+        return num_papers == cls.get_n_complete_tasks()
 
+    @staticmethod
     @transaction.atomic
-    def are_there_errors(self) -> bool:
+    def are_there_errors() -> bool:
         """Return True if there are any chores with an 'error' status."""
         return BuildPaperPDFChore.objects.filter(
             obsolete=False, status=BuildPaperPDFChore.ERROR
@@ -237,7 +245,8 @@ class BuildPapersService:
         cls._send_list_of_tasks(papers_to_build)
         return len(papers_to_build)
 
-    def send_single_task(self, paper_num: int):
+    @classmethod
+    def send_single_task(cls, paper_num: int):
         """Start building the PDF for the given paper, provided it does not have a QUEUED or COMPLETE chore.
 
         Raises:
@@ -245,7 +254,7 @@ class BuildPapersService:
         """
         assert_can_rebuild_test_pdfs()
         Settings.get_or_create_new_public_code()
-        self._send_list_of_tasks([paper_num])
+        cls._send_list_of_tasks([paper_num])
 
     @staticmethod
     def _send_list_of_tasks(paper_number_list: list[int]) -> None:
@@ -351,7 +360,8 @@ class BuildPapersService:
             chore_pk_huey_id_list.append((chore.pk, res.id))
         HueyTaskTracker.bulk_transition_to_queued_or_running(chore_pk_huey_id_list)
 
-    def try_to_cancel_all_queued_tasks(self) -> int:
+    @staticmethod
+    def try_to_cancel_all_queued_tasks() -> int:
         """Try to cancel all the queued tasks in the Huey queue.
 
         If a task is already running, it is probably difficult to cancel
@@ -403,7 +413,8 @@ class BuildPapersService:
         if task.status in (BuildPaperPDFChore.STARTING, BuildPaperPDFChore.QUEUED):
             task.transition_to_error("never ran: forcibly dequeued")
 
-    def retry_all_task(self) -> None:
+    @classmethod
+    def retry_all_tasks(cls) -> None:
         """Retry all non-obsolete tasks that have error status.
 
         Raises:
@@ -416,9 +427,10 @@ class BuildPapersService:
         )
         for task in retry_tasks:
             paper_number = task.paper.paper_number
-            self.send_single_task(paper_number)
+            cls.send_single_task(paper_number)
 
-    def reset_all_tasks(self) -> None:
+    @classmethod
+    def reset_all_tasks(cls) -> None:
         """Reset all tasks, discarding all in-progress and complete PDF files.
 
         Raises:
@@ -429,13 +441,14 @@ class BuildPapersService:
             return
 
         assert_can_rebuild_test_pdfs()
-        self.try_to_cancel_all_queued_tasks()
+        cls.try_to_cancel_all_queued_tasks()
         with transaction.atomic():
             # bulk set all obsolete and delete associated files
             BuildPaperPDFChore.set_every_task_obsolete(unlink_files=True)
 
+    @staticmethod
     @transaction.atomic
-    def get_all_task_status(self) -> dict[int, str]:
+    def get_all_task_status() -> dict[int, str]:
         """Get the status of every task and return as a dict."""
         return {
             task.paper.paper_number: task.get_status_display()
@@ -456,10 +469,9 @@ class BuildPapersService:
 
         return (task.display_filename, task.pdf_file.read())
 
+    @staticmethod
     @transaction.atomic
-    def get_task_context(
-        self, *, include_obsolete: bool = False
-    ) -> list[dict[str, Any]]:
+    def get_task_context(*, include_obsolete: bool = False) -> list[dict[str, Any]]:
         """Get information about all tasks.
 
         Keyword Args:

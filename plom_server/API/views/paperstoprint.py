@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2022-2023 Edith Coates
-# Copyright (C) 2022-2025 Colin B. Macdonald
+# Copyright (C) 2022-2026 Colin B. Macdonald
 # Copyright (C) 2023 Andrew Rechnitzer
 # Copyright (C) 2024 Bryan Tanady
 # Copyright (C) 2025 Philip D. Loewen
@@ -54,7 +54,7 @@ class papersToPrint(APIView):
             )
 
         try:
-            BuildPapersService().reset_all_tasks()
+            BuildPapersService.reset_all_tasks()
         except PlomDependencyConflict as err:
             return _error_response(
                 f"Request to reset papers rejected--dependency conflict; {err}.",
@@ -101,7 +101,7 @@ class papersToPrint(APIView):
                 flagvalue = have_papers_been_printed()
                 return Response(f"{flagvalue}")
             if action == "ready":
-                flagvalue = BuildPapersService().are_all_papers_built()
+                flagvalue = BuildPapersService.are_all_papers_built()
                 return Response(f"{flagvalue}")
             else:
                 return _error_response(
@@ -199,7 +199,7 @@ class papersToPrint(APIView):
 
         # Here action is None, so the request is to make all the PDFs
         try:
-            BuildPapersService().send_all_tasks()
+            BuildPapersService.send_all_tasks()
         except PlomDependencyConflict as err:
             return _error_response(
                 f"Request to build papers rejected--dependency conflict. {err}",
