@@ -67,23 +67,20 @@ def _task_context_and_status() -> tuple[dict[str, Any], int]:
 
 
 class BuildPaperPDFs(ManagerRequiredView):
-    """View that builds tables of the the built PDF files."""
+    """View of the main landing page for building PDF files of the papers."""
 
-    def _table_fragment(self, request: HttpRequest) -> str:
-        """Get the current state of the tasks, render it as an HTML table, and return."""
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Render the main landing page for building PDF files of the papers."""
+        # Here we build an initial version of the table, which is likely to be updated
+        # later via various HTMX or other refresh calls.
+
         context, _ = _task_context_and_status()
         table_fragment = render_to_string(
             "BuildPaperPDF/fragments/pdf_table.html",
             context,
             request=request,
         )
-        return table_fragment
 
-    def get(self, request: HttpRequest) -> HttpResponse:
-        """Render a page with a table of the built PDF files."""
-        # Here we build an initial version of the table, which is likely to be updated
-        # later via various HTMX or other refresh calls.
-        table_fragment = self._table_fragment(request)
         context = self.build_context()
         context.update(
             {
@@ -157,7 +154,10 @@ class StartAllPDFs(ManagerRequiredView):
 
 
 class StartOnePDF(ManagerRequiredView):
+    """View to start building one PDF file."""
+
     def post(self, request: HttpRequest, paper_number: int) -> HttpResponse:
+        """Posting here starts building one PDF file."""
         try:
             BuildPapersService().send_single_task(paper_number)
         except PlomDependencyConflict as err:
@@ -173,7 +173,10 @@ class StartOnePDF(ManagerRequiredView):
 
 
 class CancelAllPDFs(ManagerRequiredView):
+    """View to (try) to cancel building all the PDF files."""
+
     def post(self, request: HttpRequest) -> HttpResponse:
+        """Posting here tries to cancel any queued PDF file builds."""
         BuildPapersService().try_to_cancel_all_queued_tasks()
 
         context = self.build_context()
@@ -201,12 +204,14 @@ class RetryAllPDF(ManagerRequiredView):
 
 
 class DeleteAllPDFs(ManagerRequiredView):
+    """View to delete all the built PDF files."""
 
     def post(self, request: HttpRequest) -> HttpResponse:
+        """Posting here deletes all built PDF files."""
         try:
             BuildPapersService().reset_all_tasks()
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))
 
-        return HttpResponseClientRedirect(reverse("create_paperPDFs"))
+        return HttpResponseClientRedirect(reverse("paperPDFs_landing"))
