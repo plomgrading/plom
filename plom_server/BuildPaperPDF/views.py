@@ -38,6 +38,8 @@ def _task_context_and_status() -> tuple[dict[str, Any], int]:
     elif n_papers == 0:
         msg = f"There are {n_papers} papers to be built (none triggered)."
     else:
+        # TODO: this message is shown even when nothing has been started,
+        # which is a bit misleading.
         _percent = n_complete / n_papers * 100
         msg = f"Progress: {n_complete} papers of {n_papers} built ({_percent:.0f}%)"
 
