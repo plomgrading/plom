@@ -25,6 +25,7 @@ from ..services import SourceService
 
 class SourceManageView(ManagerRequiredView):
     def build_context(self):
+        context = super().build_context()
         server_paper_size_name = Settings.get_paper_size()
         sources = SourceService.get_list_of_sources()
         paper_warnings = []
@@ -52,7 +53,7 @@ class SourceManageView(ManagerRequiredView):
             has_spec = False
             allowSharedPages = None
 
-        return {
+        _context = {
             "has_spec": has_spec,
             "number_of_pages": number_of_pages,
             "allowSharedPages": allowSharedPages,
@@ -62,6 +63,8 @@ class SourceManageView(ManagerRequiredView):
             "server_paper_size_name": server_paper_size_name,
             "paper_warnings": paper_warnings,
         }
+        context.update(_context)
+        return context
 
     def get(self, request: HttpRequest, *, version: int | None = None) -> HttpResponse:
         """Get to render the sources management page or specify a version to download a PDF."""

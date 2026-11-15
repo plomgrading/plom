@@ -30,7 +30,8 @@ from ..services import (
 
 class PreparationLandingView(ManagerRequiredView):
     def build_context(self):
-        context = {
+        context = super().build_context()
+        _context = {
             "num_uploaded_source_versions": SourceService.how_many_source_versions_uploaded(),
             "all_sources_uploaded": SourceService.are_all_sources_uploaded(),
             "student_list_present": StagingStudentService.are_there_students(),
@@ -41,6 +42,7 @@ class PreparationLandingView(ManagerRequiredView):
             "any_papers_built": BuildPapersService.are_any_papers_built(),
             "have_papers_been_printed": PapersPrinted.have_papers_been_printed(),
         }
+        context.update(_context)
         try:
             spec = SpecificationService.get_the_spec()
             context.update(

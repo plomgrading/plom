@@ -23,7 +23,7 @@ class RoleRequiredView(LoginRequiredMixin, GroupRequiredMixin, View):
     redirect_unauthenticated_users = True
 
     def build_context(self) -> dict[str, Any]:
-        return {}
+        return super().build_context()
 
     # TODO: this is doing weird things when we prefix the server
     # this is adapted from the django braces source code for access-required-mixin
