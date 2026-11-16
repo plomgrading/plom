@@ -447,29 +447,17 @@ def huey_id_reading_task(
     if huey.is_revoked(task):
         raise CancelExecution(retry=False)
 
-    try:
-        probabilities = IDBoxProcessorService.get_or_compute_probability_heatmaps(
-            id_box_image_dict, use_existing_heatmaps=use_existing_heatmaps
-        )
-    except PlomDigitServiceError as e:
-        HueyTaskTracker.transition_chore_to_error(
-            tracker_pk, f"Digit recognition service error: {e}"
-        )
-        return True
+    probabilities = IDBoxProcessorService.get_or_compute_probability_heatmaps(
+        id_box_image_dict, use_existing_heatmaps=use_existing_heatmaps
+    )
 
     HueyTaskTracker.set_message(
         tracker_pk, "Heatmaps saved.  Computing ID predictions..."
     )
 
-    try:
-        if not probabilities:
-            raise ValueError("No digit probability heatmaps available")
-        IDBoxProcessorService.compute_id_predictions(user, probabilities)
-    except ValueError as e:
-        HueyTaskTracker.transition_chore_to_error(
-            tracker_pk, f"ID prediction failed: {e}"
-        )
-        return True
+    if not probabilities:
+        raise ValueError("No digit probability heatmaps available")
+    IDBoxProcessorService.compute_id_predictions(user, probabilities)
 
     # short pause, unlikely to help w/ Issue #4165 (cannot reproduce)
     time.sleep(0.1)

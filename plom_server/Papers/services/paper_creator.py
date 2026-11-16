@@ -82,15 +82,6 @@ def huey_populate_whole_db(
         )
         raise
 
-    # TODO: currently we let the catch-all in Base/models.py handle exceptions but
-    # we could do so here, avoiding errors in Huey logs... Which is better?
-    # except Exception as e:
-    #     PopulateEvacuateDBChore.transition_chore_to_error(
-    #          tracker_pk,
-    #          f"Something went wrong building database: {e}",
-    #     )
-    #     return True
-
     PopulateEvacuateDBChore.set_message(
         tracker_pk, f"Populated all {N} papers in database"
     )
@@ -219,15 +210,6 @@ def huey_evacuate_then_populate_whole_db(
             tracker_pk, f"Populated {idx} of {num_papers_new} papers in database"
         )
         raise
-
-    # TODO: currently we let the catch-all in Base/models.py handle exceptions but
-    # we could do so here, avoiding errors in Huey logs... Which is better?
-    # except Exception as e:
-    #     PopulateEvacuateDBChore.transition_chore_to_error(
-    #          tracker_pk,
-    #          f"Something went wrong building database: {e}",
-    #     )
-    #     return True
 
     PopulateEvacuateDBChore.set_message(
         tracker_pk, f"Populated all {num_papers_new} papers in database"
