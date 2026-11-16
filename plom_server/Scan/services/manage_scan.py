@@ -570,61 +570,6 @@ class ManageScanService:
 
         return discards
 
-    def get_page_images_in_paper(self, paper_number: int) -> list[dict[str, Any]]:
-        """Return the fixed/mobile pages in the paper and their images.
-
-        Args:
-            paper_number: which paper.
-
-        Returns:
-            List of the fixed pages and mobile pages in
-            the given paper. For each fixed page a dict with
-            page-number, page-type (ie fixed), the page pk, and the
-            image pk is given (if it exists). For each mobile page the
-            page-type (mobile), the question index, the page pk and
-            image pk is given. Note that a mobile page *must* have an
-            associated image, while a fixed page may not.
-
-        Raises:
-            ValueError: paper not in database.
-        """
-        try:
-            paper_obj = Paper.objects.get(paper_number=paper_number)
-        except Paper.DoesNotExist as e:
-            raise ValueError(f"Paper {paper_number} is not in the database") from e
-
-        page_images = []
-        for fp_obj in (
-            paper_obj.papersegment_set.fixedpage_set.all()
-            .order_by("page_number")
-            .select_related("image")
-        ):
-            # TODO: these can reference more than one paper_segments
-            qidx_field = fp_obj.paper_segments.question_index
-            dat = {
-                "page_type": "fixed",
-                "page_number": fp_obj.page_number,
-                "page_pk": fp_obj.pk,
-                "question_index": qidx_field,
-            }
-            dat.update({"image": fp_obj.image.pk})
-            page_images.append(dat)
-        for mp_obj in (
-            paper_obj.papersegment_set.mobilepage_set.all()
-            .order_by("pk")
-            .select_related("image")
-        ):
-            dat = {
-                "page_type": "mobile",
-                # TODO: could be multiple question indexes
-                "question_index": mp_obj.paper_segments.question_index,
-                "page_pk": mp_obj.pk,
-            }
-            dat.update({"image": mp_obj.image.pk})
-            page_images.append(dat)
-
-        return page_images
-
     @transaction.atomic
     def get_papers_missing_fixed_pages(self) -> list[tuple[int, list[int]]]:
         """Return a list of the missing fixed pages in papers.
