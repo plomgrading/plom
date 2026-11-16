@@ -30,7 +30,7 @@ class ManageDiscardService:
     def _discard_mobile_page(
         self, user_obj: User, mpage_obj: MobilePage
     ) -> None | DiscardPage:
-        """Delete a MobilePage object and replace it with a DiscardPage.
+        """Delete a MobilePage object and make a DiscardPage with the same Image.
 
         Args:
             user_obj: The user to attribute this action to.
