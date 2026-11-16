@@ -642,7 +642,7 @@ class ImageBundleService:
     @classmethod
     def check_if_paper_question_pairs_ready(
         cls, paper_qidx_pairs: list[tuple[int, int]]
-    ) -> dict[tuple[int, int], bool]:
+    ) -> list[tuple[int, int]]:
         """Check if provided paper/question pairs are ready for marking, returning a dict.
 
         See :func:`_get_ready_paper_segments` for what 'ready' means.
@@ -655,8 +655,7 @@ class ImageBundleService:
                 in the range 1 to the largest question index.
 
         Returns:
-            A dict with the input paper number/qidx tuples as keys, and True/False
-            as the values.
+            A list of papernum, qidx tuples from the input list which are ready.
 
         Raises:
             ValueError: asking about invalid question indices.
@@ -681,13 +680,3 @@ class ImageBundleService:
             for seg in ready_segments_queryset.select_related("paper")
         ]
         return ready_pairs
-
-        pq_pair_ready = {}
-        for pair in paper_qidx_pairs:
-            if pair[1] not in valid_question_indices:
-                raise ValueError(
-                    f"question index '{pair[1]}' doesn't correspond"
-                    " to any question on this assessment."
-                )
-            pq_pair_ready[pair] = pair in ready_pairs
-        return pq_pair_ready
