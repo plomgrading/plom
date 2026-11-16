@@ -601,7 +601,7 @@ class ManageScanService:
                 for fp in seg.fixedpage_set.all():
                     dat.add(fp.page_number)
             # set subtraction
-            dat = list(all_pages - dat)
+            dat = sorted(list(all_pages - dat))
             missing_paper_fixed_pages.append((paper.paper_number, dat))
 
         return missing_paper_fixed_pages
