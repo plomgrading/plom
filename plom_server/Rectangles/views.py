@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2024 Andrew Rechnitzer
 # Copyright (C) 2024-2025 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -68,9 +69,7 @@ class SelectRectangleView(ManagerRequiredView):
         # get all scanned papers with that page,version
         # paper_numbers may be duplicated if there are multiple questions on a page
         paper_numbers = set(
-            PaperInfoService.get_paper_numbers_containing_page(
-                page, version=version, scanned=True
-            )
+            PaperInfoService.get_paper_numbers_containing_page(page, version=version)
         )
         context.update(
             {

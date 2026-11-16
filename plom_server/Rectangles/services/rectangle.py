@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2023 Natalie Balashov
 # Copyright (C) 2024-2025 Andrew Rechnitzer
+# Copyright (C) 2026 Aidan Murphy
 
 from io import BytesIO
 import logging
@@ -422,7 +423,7 @@ class RectangleExtractor:
         # paper_numbers may be duplicated if there are multiple questions on a page
         paper_numbers = set(
             PaperInfoService.get_paper_numbers_containing_page(
-                self.page_number, version=self.version, scanned=True
+                self.page_number, version=self.version
             )
         )
 

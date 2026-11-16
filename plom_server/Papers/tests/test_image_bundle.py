@@ -12,37 +12,19 @@ from django.contrib.auth.models import User
 from django.db import transaction
 
 from plom_server.Base.models import BaseImage
-from plom_server.Preparation.services import PapersPrinted
 from plom_server.Scan.models import StagingImage, StagingBundle
+from plom_server.TestingSupport.utils import config_test
 from ..services import ImageBundleService, SpecificationService
-from ..models import Bundle, Image, FixedPage, MobilePage, Paper
+from ..models import Bundle, Image, FixedPage, MobilePage, Paper, PaperSegment
 
 
 class ImageBundleTests(TestCase):
     """Tests for Papers.services.ImageBundelService."""
 
+    @config_test({"test_spec": "demo", "num_to_produce": 10})
     def setUp(self) -> None:
-        # make a spec and a paper
-        spec_dict = {
-            "idPage": 1,
-            "numberOfVersions": 2,
-            "numberOfPages": 6,
-            "totalMarks": 10,
-            "numberOfQuestions": 2,
-            "name": "papers_demo",
-            "longName": "Papers Test",
-            "doNotMarkPages": [2, 5, 6],
-            "question": [
-                {"pages": [3], "mark": 5},
-                {"pages": [4], "mark": 5},
-            ],
-        }
-        SpecificationService.install_spec_from_dict(spec_dict)
         self.user: User = baker.make(User, username="testScanner")
-        self.paper = baker.make(Paper, paper_number=1)
-        self.page1 = baker.make(
-            FixedPage, page_type=FixedPage.DNMPAGE, paper=self.paper, page_number=2
-        )
+        self.paper = Paper.objects.get(paper_number=1)
         # make a staged bundle with one known image.
         self.staged_bundle = baker.make(StagingBundle, pdf_hash="abcde", user=self.user)
         self.staged_baseimage = baker.make(
@@ -63,10 +45,6 @@ class ImageBundleTests(TestCase):
             page_number=2,
             version=3,
         )
-
-        # Set preparation as finished - since we are not actually
-        # building the pdfs, we set 'ignore_dependencies'
-        PapersPrinted.set_papers_printed(True, ignore_dependencies=True)
 
         return super().setUp()
 
@@ -236,16 +214,23 @@ class ImageBundleTests(TestCase):
         img4 = baker.make(Image)
         img5 = baker.make(Image)
 
-        baker.make(Paper, paper_number=2)
-        paper3 = baker.make(Paper, paper_number=3)
-        baker.make(FixedPage, paper=paper3, page_number=1, image=img4)
-        baker.make(FixedPage, paper=paper3, page_number=2, image=img5)
+        paper3 = Paper.objects.get(paper_number=3)
+        # hardcoded the correct M2M relations
+        fp1 = baker.make(FixedPage, page_number=1, image=img4)
+        fp1.paper_segments.add(
+            PaperSegment.objects.get(paper=paper3, segment_type=PaperSegment.ID)
+        )
+
+        fp2 = baker.make(FixedPage, page_number=2, image=img5)
+        fp2.paper_segments.add(
+            PaperSegment.objects.get(paper=paper3, segment_type=PaperSegment.DNM)
+        )
 
         res = ImageBundleService._find_external_collisions(StagingImage.objects.all())
         self.assertFalse(res.exists())
 
-        # this isn't a collision, the FixedPage doesn't have a pushed image
-        fixed_page1 = baker.make(FixedPage, paper=paper3, page_number=3, image=None)
+        # this isn't a collision, the FixedPage isn't associated with a PaperSegment
+        fp3 = baker.make(FixedPage, page_number=3, image=img5)
         staging_image1 = baker.make(
             StagingImage,
             image_type=StagingImage.KNOWN,
@@ -260,8 +245,7 @@ class ImageBundleTests(TestCase):
         self.assertFalse(res.exists())
 
         # now there's a collision
-        fixed_page1.image = img5
-        fixed_page1.save()
+        fp3.paper_segments.add(PaperSegment.objects.get(paper=paper3, question_index=1))
 
         res = ImageBundleService._find_external_collisions(StagingImage.objects.all())
         self.assertEqual(list(res), [staging_image1])
@@ -269,16 +253,7 @@ class ImageBundleTests(TestCase):
     def test_push_perfect_bundle(self) -> None:
         """Test that push_valid_bundle() works as intended with a valid staged bundle."""
         bundle = baker.make(StagingBundle, pdf_hash="abcdef", user=self.user)
-        paper2 = baker.make(Paper, paper_number=2)
-        paper3 = baker.make(Paper, paper_number=3)
-        baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=paper2,
-            page_number=1,
-            question_index=1,
-        )
-        baker.make(FixedPage, page_type=FixedPage.DNMPAGE, paper=paper3, page_number=2)
+        paper2 = Paper.objects.get(paper_number=2)
 
         bimg1 = baker.make(BaseImage, image_hash="ghijk", _create_files=True)
         baker.make(
@@ -309,7 +284,7 @@ class ImageBundleTests(TestCase):
         self.assertEqual(Bundle.objects.all()[0].pdf_hash, bundle.pdf_hash)
         self.assertEqual(
             Image.objects.get(
-                fixedpage__page_number=1, fixedpage__paper=paper2
+                fixedpage__page_number=1, fixedpage__paper_segments__paper=paper2
             ).baseimage.image_hash,
             bimg1.image_hash,
         )
@@ -318,92 +293,36 @@ class ImageBundleTests(TestCase):
 class ImageBundleReadyTests(TestCase):
     """Test 'ready' checking functions."""
 
+    @config_test(
+        {
+            "test_spec": "spec_with_shared_pages.toml",
+            "num_to_produce": 10,
+        }
+    )
     def setUp(self) -> None:
         # make a spec and a paper
-        spec_dict = {
-            "idPage": 1,
-            "numberOfVersions": 2,
-            "numberOfPages": 12,
-            "totalMarks": 25,
-            "numberOfQuestions": 5,
-            "name": "papers_demo",
-            "longName": "Papers Test",
-            "doNotMarkPages": [2, 3, 11, 12],
-            "question": [
-                {"pages": [4], "mark": 5},
-                {"pages": [5, 6], "mark": 5},
-                {"pages": [7, 8], "mark": 5},
-                {"pages": [9], "mark": 5},
-                {"pages": [10], "mark": 5},
-            ],
-        }
-        image_obj = baker.make(Image)
-        SpecificationService.install_spec_from_dict(spec_dict)
-        self.paper = baker.make(Paper, paper_number=1)
-        self.page2 = baker.make(
-            FixedPage, page_type=FixedPage.DNMPAGE, paper=self.paper, page_number=2
-        )
-        self.page3 = baker.make(
-            FixedPage, page_type=FixedPage.DNMPAGE, paper=self.paper, page_number=3
-        )
-        self.page4 = baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=self.paper,
-            page_number=4,
-            question_index=1,
-            image=image_obj,
-        )
-        self.page5 = baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=self.paper,
-            page_number=5,
-            question_index=2,
-            image=image_obj,
-        )
-        self.page6 = baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=self.paper,
-            page_number=6,
-            question_index=2,
-            image=image_obj,
-        )
-        self.page7 = baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=self.paper,
-            page_number=7,
-            question_index=3,
-            image=image_obj,
-        )
-        self.page8 = baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=self.paper,
-            page_number=8,
-            question_index=3,
-        )
-        self.page9 = baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=self.paper,
-            page_number=9,
-            question_index=4,
-        )
-        self.extrapage1 = baker.make(
-            MobilePage, paper=self.paper, question_index=4, image=image_obj
-        )
-        self.page10 = baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=self.paper,
-            page_number=10,
-            question_index=5,
-        )
-        # questions that are ready: 1,2,4
-        # questions that are not ready: 3,5
+        self.paper = Paper.objects.get(paper_number=1)
+        img1 = baker.make(Image)
+        paper_segments = PaperSegment.objects.filter(paper=self.paper)
+
+        spec = SpecificationService.get_the_spec()
+
+        # quick and nasty incomplete paper pushed
+        # this is abhorrently inefficient (generates many db queries)
+        for pagenum in [1, 2, 3, 6]:
+            fp = baker.make(FixedPage, page_number=pagenum, image=img1)
+            if pagenum == spec["id"]:
+                seg = paper_segments.get(segment_type=PaperSegment.ID)
+                fp.paper_segments.add(seg)
+            for qidx_str, q_dict in spec["question"].items():
+                if pagenum not in q_dict["pages"]:
+                    continue
+                seg = paper_segments.get(question_index=int(qidx_str))
+                fp.paper_segments.add(seg)
+            # we should also be doing the dnm segment (page 2), but I don't care
+
+        # questions that are ready: 1,2,5
+        # questions that are not ready: 3,4
         return super().setUp()
 
     def test_check_if_paper_question_pairs_ready(self) -> None:
@@ -415,11 +334,11 @@ class ImageBundleReadyTests(TestCase):
             (self.paper.paper_number, 5),
         ]
         pair_ready = ImageBundleService.check_if_paper_question_pairs_ready(pq_pairs)
-        self.assertTrue(pair_ready[(self.paper.paper_number, 1)])
-        self.assertTrue(pair_ready[(self.paper.paper_number, 2)])
-        self.assertFalse(pair_ready[(self.paper.paper_number, 3)])
-        self.assertTrue(pair_ready[(self.paper.paper_number, 4)])
-        self.assertFalse(pair_ready[(self.paper.paper_number, 5)])
+        self.assertTrue((self.paper.paper_number, 1) in pair_ready)
+        self.assertTrue((self.paper.paper_number, 2) in pair_ready)
+        self.assertFalse((self.paper.paper_number, 3) in pair_ready)
+        self.assertFalse((self.paper.paper_number, 4) in pair_ready)
+        self.assertTrue((self.paper.paper_number, 5) in pair_ready)
 
     def test_paper_question_pairs_ready_ValueError(self) -> None:
         with self.assertRaises(ValueError):
@@ -429,33 +348,26 @@ class ImageBundleReadyTests(TestCase):
                 ]
             )
 
-    def test_paper_question_pairs_ready_error_on_DNM(self) -> None:
-        # its an error to ask about DNM mobile pages
-        with self.assertRaises(ValueError):
-            ImageBundleService.check_if_paper_question_pairs_ready(
-                [
-                    (self.paper.paper_number, MobilePage.DNM_qidx),
-                ]
-            )
-
-    def test__get_ready_paper_question_pairs(self) -> None:
+    def test__get_ready_paper_segments(self) -> None:
         ibs = ImageBundleService()
-        ready_pairs = [
-            (self.paper.paper_number, 1),
-            (self.paper.paper_number, 2),
-            (self.paper.paper_number, 4),
-        ]
-        ready_pairs = sorted(ready_pairs)
-        fetched_pairs = sorted(ibs._get_ready_paper_question_pairs())
-        self.assertTrue(fetched_pairs == ready_pairs)
+        ready_segments = PaperSegment.objects.filter(
+            paper=self.paper, question_index__in=[1, 2, 5]
+        )
+        ready_segments = sorted(list(ready_segments), key=lambda x: x.id)
+        fetched_segments = sorted(
+            list(ibs._get_ready_paper_segments()), key=lambda x: x.id
+        )
+        self.assertTrue(fetched_segments == ready_segments)
 
-        # Q3 has one fixed page present and one missing, i.e. not ready
-        # adding a mobilepage shouldn't cause Q3 to be ready
-        baker.make(MobilePage, paper=self.paper, question_index=3)
-        fetched_pairs = sorted(ibs._get_ready_paper_question_pairs())
-        self.assertTrue(fetched_pairs == ready_pairs)
+        # q index 4 has one fixed page present and one missing, i.e. not ready
+        # adding a mobilepage shouldn't cause it to be ready
+        img = baker.make(Image)
+        mp = baker.make(MobilePage, image=img)
+        mp.paper_segments.add(
+            PaperSegment.objects.get(paper=self.paper, question_index=4)
+        )
 
-        # check mobile DNM pages aren't considered 'ready'
-        baker.make(MobilePage, paper=self.paper, question_index=MobilePage.DNM_qidx)
-        fetched_pairs = sorted(ibs._get_ready_paper_question_pairs())
-        self.assertTrue(fetched_pairs == ready_pairs)
+        fetched_segments = sorted(
+            list(ibs._get_ready_paper_segments()), key=lambda x: x.id
+        )
+        self.assertTrue(fetched_segments == ready_segments)

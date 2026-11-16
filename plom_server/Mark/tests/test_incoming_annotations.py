@@ -3,14 +3,14 @@
 # Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2023 Julian Lapenna
 # Copyright (C) 2023-2025 Andrew Rechnitzer
-# Copyright (C) 2024-2025 Aidan Murphy
+# Copyright (C) 2024-2026 Aidan Murphy
 
 from django.test import TestCase
 from django.core.exceptions import MultipleObjectsReturned
 from django.contrib.auth.models import User
 from model_bakery import baker
 
-from plom_server.Papers.models import FixedPage, Paper
+from plom_server.Papers.models import FixedPage, Paper, PaperSegment, Image
 from plom_server.Rubrics.models import Rubric
 
 from plom.common.exceptions import PlomConflict, PlomInconsistentRubric
@@ -18,25 +18,45 @@ from ..services import MarkingTaskService
 from ..models import MarkingTask, AnnotationImage
 from ..services.annotations import _create_new_annotation_in_database
 from plom_server.Papers.services import SpecificationService
+from plom_server.TestingSupport.utils import config_test
 
 
 class MiscIncomingAnnotationsTests(TestCase):
-    def setUp(self) -> None:
-        spec_dict = {
-            "idPage": 1,
-            "numberOfVersions": 2,
-            "numberOfPages": 6,
-            "totalMarks": 10,
-            "numberOfQuestions": 2,
-            "name": "papers_demo",
-            "longName": "Papers Test",
-            "doNotMarkPages": [2, 5, 6],
-            "question": [
-                {"pages": [3], "mark": 5},
-                {"pages": [4], "mark": 5},
-            ],
+    @config_test(
+        {
+            "test_spec": "demo",
+            "num_to_produce": 2,
+            "auto_init_tasks": True,
         }
-        SpecificationService.install_spec_from_dict(spec_dict)
+    )
+    def setUp(self) -> None:
+
+        self.paper2 = Paper.objects.get(paper_number=2)
+
+        # push all papers
+        paper_segments_dict = {
+            p.paper_number: PaperSegment.objects.filter(paper=p)
+            for p in Paper.objects.all()
+        }
+        img = baker.make(Image)
+        spec = SpecificationService.get_the_spec()
+        # quick and nasty push all pages from all papers
+        # this is abhorrently inefficient (generates many db queries)
+        for paper_segments in paper_segments_dict.values():
+            for pagenum in SpecificationService.get_list_of_pages():
+                fp = baker.make(FixedPage, page_number=pagenum, image=img)
+                if pagenum == spec["id"]:
+                    seg = paper_segments.get(segment_type=PaperSegment.ID)
+                    fp.paper_segments.add(seg)
+                if pagenum in spec["doNotMarkPages"]:
+                    seg = paper_segments.get(segment_type=PaperSegment.DNM)
+                    fp.paper_segments.add(seg)
+                for qidx_str, q_dict in spec["question"].items():
+                    if pagenum not in q_dict["pages"]:
+                        continue
+                    seg = paper_segments.get(question_index=int(qidx_str))
+                    fp.paper_segments.add(seg)
+
         user1: User = baker.make(User, username="User1")
         self.rubric1_on_3 = baker.make(
             Rubric,
@@ -74,18 +94,19 @@ class MiscIncomingAnnotationsTests(TestCase):
             question_index=2,
             user=user1,
         )
+
         return super().setUp()
 
     # some existing rests imported here and split into multiple parts
     def test_marking_outdated(self) -> None:
         mts = MarkingTaskService()
-        self.assertRaises(ValueError, mts.set_paper_marking_task_outdated, 1, 1)
-        baker.make(Paper, paper_number=1)
+        self.assertRaises(ValueError, mts.set_paper_marking_task_outdated, 4, 1)
+        baker.make(Paper, paper_number=4)
         mts.set_paper_marking_task_outdated(1, 1)  # confirm no errors raised
 
     def test_marking_outdated2(self) -> None:
         mts = MarkingTaskService()
-        paper1 = baker.make(Paper, paper_number=1)
+        paper1 = Paper.objects.get(paper_number=1)
 
         user0: User = baker.make(User)
         baker.make(
@@ -111,32 +132,24 @@ class MiscIncomingAnnotationsTests(TestCase):
     def test_marking_outdated3(self) -> None:
         """Use a question index that doesn't correspond to a test question."""
         mts = MarkingTaskService()
-        paper1 = baker.make(Paper, paper_number=1)
+        paper3 = baker.make(Paper, paper_number=3)
         user0: User = baker.make(User)
         baker.make(
             MarkingTask,
-            code="0001g2",
+            code="0003g1",
             status=MarkingTask.OUT_OF_DATE,
             assigned_user=user0,
-            paper=paper1,
-            question_index=2,
+            paper=paper3,
+            question_index=1,
         )
-        self.assertRaises(ValueError, mts.set_paper_marking_task_outdated, 1, 3)
+        self.assertRaises(ValueError, mts.set_paper_marking_task_outdated, 3, 10)
 
     def test_marking_outdated4(self) -> None:
         """Test marking_outdated when there are multiple editions."""
         mts = MarkingTaskService()
         user0: User = baker.make(User)
-        paper2 = baker.make(Paper, paper_number=2)
+        task = MarkingTask.objects.get(code="0002g1")
 
-        task = baker.make(
-            MarkingTask,
-            code="0002g1",
-            status=MarkingTask.TO_DO,
-            assigned_user=user0,
-            paper=paper2,
-            question_index=1,
-        )
         MarkingTaskService.assign_task_to_user(task.pk, user0)
         img1 = baker.make(AnnotationImage)
         a1 = _create_new_annotation_in_database(
@@ -171,20 +184,12 @@ class MiscIncomingAnnotationsTests(TestCase):
 
     def test_marking_submits_non_existent_rubrics(self) -> None:
         user0: User = baker.make(User)
-        paper2 = baker.make(Paper, paper_number=2)
-        baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=paper2,
-            page_number=3,
-            question_index=1,
-        )
         task = baker.make(
             MarkingTask,
             code="0002g1",
             status=MarkingTask.TO_DO,
             assigned_user=user0,
-            paper=paper2,
+            paper=self.paper2,
             question_index=1,
         )
         MarkingTaskService.assign_task_to_user(task.pk, user0)
@@ -194,20 +199,12 @@ class MiscIncomingAnnotationsTests(TestCase):
 
     def test_marking_submits_outofdate_rubric(self) -> None:
         user0: User = baker.make(User)
-        paper2 = baker.make(Paper, paper_number=2)
-        baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=paper2,
-            page_number=3,
-            question_index=1,
-        )
         task = baker.make(
             MarkingTask,
             code="0002g1",
             status=MarkingTask.TO_DO,
             assigned_user=user0,
-            paper=paper2,
+            paper=self.paper2,
             question_index=1,
         )
         rold = baker.make(Rubric, question_index=1, revision=9, latest=False)
@@ -222,20 +219,12 @@ class MiscIncomingAnnotationsTests(TestCase):
 
     def test_marking_submits_unpublished_rubric(self) -> None:
         user0: User = baker.make(User)
-        paper2 = baker.make(Paper, paper_number=2)
-        baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=paper2,
-            page_number=3,
-            question_index=1,
-        )
         task = baker.make(
             MarkingTask,
             code="0002g1",
             status=MarkingTask.TO_DO,
             assigned_user=user0,
-            paper=paper2,
+            paper=self.paper2,
             question_index=1,
         )
         r = baker.make(
@@ -251,23 +240,12 @@ class MiscIncomingAnnotationsTests(TestCase):
 
     def test_marking_rubric_from_wrong_question(self) -> None:
         user0: User = baker.make(User)
-        paper2 = baker.make(Paper, paper_number=2)
-        # make a question-page for this so that the 'is question ready' checker can verify that the question actually exists.
-        # todo - this should likely be replaced with a spec check
-        baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=paper2,
-            page_number=3,
-            question_index=1,
-        )
-
         task = baker.make(
             MarkingTask,
             code="0002g1",
             status=MarkingTask.TO_DO,
             assigned_user=user0,
-            paper=paper2,
+            paper=self.paper2,
             question_index=1,
         )
         MarkingTaskService.assign_task_to_user(task.pk, user0)
@@ -283,23 +261,12 @@ class MiscIncomingAnnotationsTests(TestCase):
 
     def test_marking_rubric_wrong_scores(self) -> None:
         user0: User = baker.make(User)
-        paper2 = baker.make(Paper, paper_number=2)
-        # make a question-page for this so that the 'is question ready' checker can verify that the question actually exists.
-        # todo - this should likely be replaced with a spec check
-        baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=paper2,
-            page_number=3,
-            question_index=1,
-        )
-
         task = baker.make(
             MarkingTask,
             code="0002g1",
             status=MarkingTask.TO_DO,
             assigned_user=user0,
-            paper=paper2,
+            paper=self.paper2,
             question_index=1,
         )
         MarkingTaskService.assign_task_to_user(task.pk, user0)
@@ -323,23 +290,12 @@ class MiscIncomingAnnotationsTests(TestCase):
 
     def test_marking_rubric_no_rubrics_used(self) -> None:
         user0: User = baker.make(User)
-        paper2 = baker.make(Paper, paper_number=2)
-        # make a question-page for this so that the 'is question ready' checker can verify that the question actually exists.
-        # todo - this should likely be replaced with a spec check
-        baker.make(
-            FixedPage,
-            page_type=FixedPage.QUESTIONPAGE,
-            paper=paper2,
-            page_number=3,
-            question_index=1,
-        )
-
         task = baker.make(
             MarkingTask,
             code="0002g1",
             status=MarkingTask.TO_DO,
             assigned_user=user0,
-            paper=paper2,
+            paper=self.paper2,
             question_index=1,
         )
         MarkingTaskService.assign_task_to_user(task.pk, user0)

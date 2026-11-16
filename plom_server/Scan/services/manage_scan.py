@@ -5,7 +5,7 @@
 # Copyright (C) 2023 Julian Lapenna
 # Copyright (C) 2023-2025 Andrew Rechnitzer
 # Copyright (C) 2024-2026 Colin B. Macdonald
-# Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2025-2026 Aidan Murphy
 
 from typing import Any
 
@@ -18,6 +18,7 @@ from plom_server.Papers.models import (
     MobilePage,
     DiscardPage,
     Paper,
+    PaperSegment,
     Image,
     Bundle,
 )
@@ -47,7 +48,7 @@ class ManageScanService:
         Note that any mobile page used in multiple questions is
         counted with multiplicity.
         """
-        scanned_fixed = FixedPage.objects.exclude(image=None)
+        scanned_fixed = FixedPage.objects.all()
         mobile = MobilePage.objects.all()
         return scanned_fixed.count() + mobile.count()
 
@@ -68,22 +69,14 @@ class ManageScanService:
             A tuple containing two (lazy) querysets - the first queryset contains
             all used papers, the second contains all unused papers.
         """
-        # Get fixed pages with image - ie scanned.
-        fixed_with_scan = FixedPage.objects.filter(
-            paper=OuterRef("pk"), image__isnull=False
-        )
-        # Get papers with neither fixed-with-scan nor mobile-pages
-        no_images_at_all = Paper.objects.filter(
-            ~Exists(fixed_with_scan), mobilepage__isnull=True
-        )
-
-        unused_papers_queryset = no_images_at_all
+        fixed_pages = FixedPage.objects.filter(paper_segments__paper=OuterRef("pk"))
+        mobile_pages = MobilePage.objects.filter(paper_segments__paper=OuterRef("pk"))
+        # Get papers without fixedpages or mobilepages
+        unused_papers_queryset = Paper.objects.filter(
+            ~Exists(fixed_pages), ~Exists(mobile_pages)
+        ).distinct()
         # all papers must be used or unused
-        used_papers_queryset = Paper.objects.filter(
-            ~Exists(
-                unused_papers_queryset.filter(paper_number=OuterRef("paper_number"))
-            )
-        )
+        used_papers_queryset = Paper.objects.exclude(pk__in=unused_papers_queryset)
 
         return used_papers_queryset, unused_papers_queryset
 
@@ -105,39 +98,42 @@ class ManageScanService:
             A tuple containing two (lazy) querysets - the first queryset contains
             all complete papers, the second contains all incomplete papers.
         """
-        # Get fixed pages with no image
-        fixed_with_no_scan = FixedPage.objects.filter(paper=OuterRef("pk"), image=None)
-        # Get papers without fixed-page-with-no-scan
-        all_fixed_present = Paper.objects.filter(~Exists(fixed_with_no_scan))
-        # now get papers with **no** fixed page scans
-        fixed_with_scan = FixedPage.objects.filter(
-            paper=OuterRef("pk"), image__isnull=False
-        )
-
         # we save one query by asking directly for questions, rather than the spec
         exam_question_indices: list = SpecificationService.get_question_indices()
         if not exam_question_indices:
             # Short-circuit return: with no spec, scanning project is degenerate
             return Paper.objects.none(), Paper.objects.none()
 
+        page_list = SpecificationService.get_list_of_pages()
+        num_pages = len(page_list)
+
+        # Get papers with fixed page count equal to num_pages
+        all_fixed_pages = (
+            FixedPage.objects.values("paper_segments__paper")
+            .annotate(fixed_page_count=Count("id", distinct=True))
+            .filter(fixed_page_count=num_pages)
+            .values_list("paper_segments__paper", flat=True)
+        )
+        papers_all_fixed_pages = Paper.objects.filter(id__in=all_fixed_pages)
+
         # build a subquery to help us find papers which have at least one mobile page
-        # with a distinct question_index for each question.
-        mobile_pages = (
-            MobilePage.objects.values("paper")
-            # filter out pages with meta question indexes (such as DNM Pages)
-            .filter(question_index__in=exam_question_indices)
-            .annotate(counts=Count("question_index", distinct=True))
-            .filter(counts=len(exam_question_indices))
-            .values_list("paper", flat=True)
+        # referencing each of its PaperSegment.
+        # TODO: stop excluding ID
+
+        papers_missing_mobile = (
+            PaperSegment.objects.exclude(
+                segment_type__in=[PaperSegment.DNM, PaperSegment.ID]
+            )
+            # only segments that don't have a mobile page attached
+            .filter(mobilepage__isnull=True, paper=OuterRef("pk"))
         )
-        all_mobile_pages = MobilePage.objects.filter(
-            paper__in=mobile_pages, paper=OuterRef("pk")
-        )
+        # Get papers with 0 fixed pages
+        fixed_pages = FixedPage.objects.filter(paper_segments__paper=OuterRef("pk"))
         no_fixed_but_all_mobile = Paper.objects.filter(
-            ~Exists(fixed_with_scan), Exists(all_mobile_pages)
+            ~Exists(fixed_pages), ~Exists(papers_missing_mobile)
         )
 
-        complete_papers_queryset = all_fixed_present | no_fixed_but_all_mobile
+        complete_papers_queryset = papers_all_fixed_pages | no_fixed_but_all_mobile
 
         # all used papers must be complete or incomplete
         used_papers_queryset, __ = cls._get_used_unused_paper_querysets()
@@ -187,46 +183,55 @@ class ManageScanService:
 
         complete_papers_queryset = complete_papers_queryset.prefetch_related(
             Prefetch(
-                "fixedpage_set", queryset=FixedPage.objects.order_by("page_number")
+                "papersegment_set__fixedpage_set",
+                queryset=FixedPage.objects.select_related("image").order_by(
+                    "page_number"
+                ),
             ),
             # Papers/models/structure.py claims MobilePages have no order so sort by id
             Prefetch(
-                "mobilepage_set",
-                queryset=MobilePage.objects.order_by("question_index", "pk"),
+                "papersegment_set__mobilepage_set",
+                queryset=MobilePage.objects.select_related("image").order_by("pk"),
             ),
-            "fixedpage_set__image",
-            "mobilepage_set__image",
         )
 
         complete: dict[int, Any] = {}  # more precise typing in defn
         for paper in complete_papers_queryset:
-            complete[paper.paper_number] = {"fixed": [], "mobile": []}
-            # notice we don't specify order or prefetch in the loops
-            # below here because we did the hard work above
-            for fp in paper.fixedpage_set.all():
-                # TODO: only need to check the first fixed page before skipping
-                if fp.image_id is None:
-                    continue
-                complete[paper.paper_number]["fixed"].append(
+            fixed_by_pk = {}
+            mobile_by_pk = {}
+            for seg in paper.papersegment_set.all():
+                for fp in seg.fixedpage_set.all():
+                    # a fixed page can be linked to several segments, dedupe here
+                    fixed_by_pk.setdefault(fp, []).append(seg)
+                for mp in seg.mobilepage_set.all():
+                    mobile_by_pk.setdefault(mp, []).append(seg)
+
+            complete[paper.paper_number] = {
+                "fixed": [
                     {
                         "page_number": fp.page_number,
-                        "img_pk": fp.image.pk,
+                        "img_pk": fp.image.id,
                         "page_pk": fp.pk,
                     }
-                )
-            for mp in paper.mobilepage_set.all():
-                complete[paper.paper_number]["mobile"].append(
+                    for fp in sorted(fixed_by_pk.keys(), key=lambda fp: fp.page_number)
+                ],
+                # mobile pages have no defined order, so sort by pk (per model docs)
+                "mobile": [
                     {
-                        "question_idx": mp.question_index,
-                        "img_pk": mp.image.pk,
+                        "question_idx_list": [
+                            seg.question_index for seg in segment_list
+                        ],
+                        "img_pk": mp.image.id,
                         "page_pk": mp.pk,
-                        "page_label": (
-                            "dnm"
-                            if mp.question_index == MobilePage.DNM_qidx
-                            else f"qi.{mp.question_index}"
-                        ),
+                        "page_label_list": [
+                            f"qi.{seg.question_index}" for seg in segment_list
+                        ],
                     }
-                )
+                    for mp, segment_list in sorted(
+                        mobile_by_pk.items(), key=lambda t: t[0].id
+                    )
+                ],
+            }
         return complete
 
     @classmethod
@@ -248,59 +253,100 @@ class ManageScanService:
 
         incomplete_papers_queryset = incomplete_papers_queryset.prefetch_related(
             Prefetch(
-                "fixedpage_set", queryset=FixedPage.objects.order_by("page_number")
+                "papersegment_set__fixedpage_set",
+                queryset=FixedPage.objects.select_related("image").order_by(
+                    "page_number"
+                ),
             ),
+            # Papers/models/structure.py claims MobilePages have no order so sort by id
             Prefetch(
-                "mobilepage_set",
-                queryset=MobilePage.objects.order_by("question_index", "pk"),
+                "papersegment_set__mobilepage_set",
+                queryset=MobilePage.objects.select_related("image").order_by("pk"),
             ),
-            "fixedpage_set__image",
-            "mobilepage_set__image",
         )
 
         incomplete: dict[int, Any] = {}  # more precise typing in defn
         for paper in incomplete_papers_queryset:
-            incomplete[paper.paper_number] = {"fixed": [], "mobile": []}
-            for fp in paper.fixedpage_set.all():
-                if fp.image:
-                    incomplete[paper.paper_number]["fixed"].append(
+            fixed_by_pk = {}
+            mobile_by_pk = {}
+            # .all() on prefetched relations uses the cache: no extra queries here
+            for seg in paper.papersegment_set.all():
+                for fp in seg.fixedpage_set.all():
+                    # a fixed page may be linked to several segments,
+                    # we can't use "distinct()" without more queries
+                    # so dedupe with a dict here:
+                    fixed_by_pk.setdefault(fp, []).append(seg)
+                for mp in seg.mobilepage_set.all():
+                    # a mobile page may be linked to several segments,
+                    # we can't use "distinct()" without more queries
+                    # so dedupe with a dict here:
+                    mobile_by_pk.setdefault(mp, []).append(seg)
+
+            mobile_entries = []
+            for mp, segment_list in mobile_by_pk.items():
+                label_list = []
+                for seg in segment_list:
+                    if seg.segment_type == PaperSegment.DNM:
+                        label_list.append("dnm")
+                    elif seg.segment_type == PaperSegment.QUESTION:
+                        label_list.append(f"qi.{seg.question_index}")
+                    else:
+                        raise ValueError(
+                            f"Mobile Page assigned to segment of unknown type: {seg.segment_type}"
+                        )
+                mobile_entries.append(
+                    (
+                        mp.pk,
+                        {
+                            "question_idx_list": [
+                                seg.question_index for seg in segment_list
+                            ],
+                            "img_pk": mp.image.id,
+                            "page_pk": mp.pk,
+                            "page_label_list": label_list,
+                        },
+                    )
+                )
+            mobile = [d for pk, d in sorted(mobile_entries, key=lambda t: t[0])]
+
+            fixed = []
+            present_fp_dict = {p.page_number: p for p in fixed_by_pk.keys()}
+            expected_page_contents = SpecificationService.get_page_contents()
+            # Iterate over what we expect to be there
+            for pagenum in SpecificationService.get_list_of_pages():
+                try:
+                    fixed.append(
                         {
                             "status": "present",
-                            "page_number": fp.page_number,
-                            "page_pk": fp.pk,
-                            "img_pk": fp.image.pk,
+                            "page_number": present_fp_dict[pagenum].page_number,
+                            "page_pk": present_fp_dict[pagenum].pk,
+                            "img_pk": present_fp_dict[pagenum].image.id,
                         }
                     )
-                else:
-                    incomplete[paper.paper_number]["fixed"].append(
+                except KeyError:
+                    # It's not there
+                    # Well, let me tell you about the way it looked
+                    fixed.append(
                         {
                             "status": "missing",
-                            "page_number": fp.page_number,
-                            "page_pk": fp.pk,
-                            "kind": fp.get_page_type_display(),
+                            "page_number": pagenum,
+                            # FIXME: this used to be defined - what is it used for?
+                            # forgiveness? Substitute page display?
+                            "page_pk": None,
+                            # TODO: get the html labels for the questions
+                            "contents": expected_page_contents[pagenum],
                         }
                     )
-            # if no fixed pages, assume mobile page only paper
-            paper_checks = [
-                p["status"] == "missing"
-                for p in incomplete[paper.paper_number]["fixed"]
-            ]
-            if all(paper_checks):
-                incomplete[paper.paper_number]["fixed"] = []
 
-            for mp in paper.mobilepage_set.all():
-                incomplete[paper.paper_number]["mobile"].append(
-                    {
-                        "question_idx": mp.question_index,
-                        "img_pk": mp.image.pk,
-                        "page_pk": mp.pk,
-                        "page_label": (
-                            "dnm"
-                            if mp.question_index == MobilePage.DNM_qidx
-                            else f"qi.{mp.question_index}"
-                        ),
-                    }
-                )
+            # if no fixed pages are present, assume mobile-page-only paper
+            if all(p["status"] == "missing" for p in fixed):
+                fixed = []
+
+            incomplete[paper.paper_number] = {
+                "fixed": fixed,
+                # mobile pages have no defined order, so sort by pk (stable)
+                "mobile": mobile,
+            }
         return incomplete
 
     @classmethod
@@ -380,28 +426,22 @@ class ManageScanService:
             * image_pk: the pk of the image in the fixed page.
             * bundle_name: the name of the bundle containing the image.
             * bundle_order: the order of the image inside the bundle.
+
+        Raises:
+            FixedPage.DoesNotExist: if the page doesn't exist (perhaps
+                it's been discarded).
         """
         fp_obj = FixedPage.objects.get(pk=page_pk)
-        if fp_obj.image is None:
-            return {
-                "page_type": "fixed",
-                "paper_number": fp_obj.paper.paper_number,
-                "page_number": fp_obj.page_number,
-                "version": fp_obj.version,
-                "image_pk": None,
-                "bundle_name": None,
-                "bundle_order": None,
-            }
-        else:
-            return {
-                "page_type": "fixed",
-                "paper_number": fp_obj.paper.paper_number,
-                "page_number": fp_obj.page_number,
-                "version": fp_obj.version,
-                "image_pk": fp_obj.image.pk,
-                "bundle_name": fp_obj.image.bundle.name,
-                "bundle_order": fp_obj.image.bundle_order,
-            }
+        return {
+            "page_type": "fixed",
+            "paper_number": fp_obj.paper_segments.first().paper.paper_number,
+            "page_number": fp_obj.page_number,
+            # TODO: pages don't have a version, remove this eventually
+            "version": fp_obj.paper_segments.first().version,
+            "image_pk": fp_obj.image.pk,
+            "bundle_name": fp_obj.image.bundle.name,
+            "bundle_order": fp_obj.image.bundle_order,
+        }
 
     @transaction.atomic
     def get_pushed_mobile_page_image_info(self, page_id: int) -> dict[str, Any]:
@@ -435,14 +475,14 @@ class ManageScanService:
         img = mp_obj.image
         # same image might be used for multiple questions - get all those
         q_idx_list = [
-            mp_obj.question_index
-            for mp_obj in MobilePage.objects.filter(image=img)
-            if mp_obj.question_index != MobilePage.DNM_qidx
+            paper_segment.question_index
+            for paper_segment in MobilePage.objects.get(image=img).paper_segments.all()
+            if paper_segment.segment_type != PaperSegment.DNM
         ]
         _render = SpecificationService.render_html_flat_question_label_list
         return {
             "page_type": "mobile",
-            "paper_number": mp_obj.paper.paper_number,
+            "paper_number": mp_obj.paper_segments.first().paper.paper_number,
             "question_idx_list": q_idx_list,
             "question_list_html": _render(q_idx_list),
             "image_pk": img.pk,
@@ -530,65 +570,6 @@ class ManageScanService:
 
         return discards
 
-    def get_page_images_in_paper(self, paper_number: int) -> list[dict[str, Any]]:
-        """Return the fixed/mobile pages in the paper and their images.
-
-        Args:
-            paper_number: which paper.
-
-        Returns:
-            List of the fixed pages and mobile pages in
-            the given paper. For each fixed page a dict with
-            page-number, page-type (ie fixed), the page pk, and the
-            image pk is given (if it exists). For each mobile page the
-            page-type (mobile), the question index, the page pk and
-            image pk is given. Note that a mobile page *must* have an
-            associated image, while a fixed page may not.
-
-        Raises:
-            ValueError: paper not in database.
-        """
-        try:
-            paper_obj = Paper.objects.get(paper_number=paper_number)
-        except Paper.DoesNotExist as e:
-            raise ValueError(f"Paper {paper_number} is not in the database") from e
-
-        page_images = []
-        for fp_obj in (
-            paper_obj.fixedpage_set.all()
-            .order_by("page_number")
-            .select_related("image")
-        ):
-            if fp_obj.page_type == FixedPage.QUESTIONPAGE:
-                qidx_field = fp_obj.question_index
-            else:
-                qidx_field = ""
-            dat = {
-                "page_type": "fixed",
-                "page_number": fp_obj.page_number,
-                "page_pk": fp_obj.pk,
-                "question_index": qidx_field,
-            }
-            if fp_obj.image:
-                dat.update({"image": fp_obj.image.pk})
-            else:
-                dat.update({"image": None})
-            page_images.append(dat)
-        for mp_obj in (
-            paper_obj.mobilepage_set.all()
-            .order_by("question_index")
-            .select_related("image")
-        ):
-            dat = {
-                "page_type": "mobile",
-                "question_index": mp_obj.question_index,
-                "page_pk": mp_obj.pk,
-            }
-            dat.update({"image": mp_obj.image.pk})
-            page_images.append(dat)
-
-        return page_images
-
     @transaction.atomic
     def get_papers_missing_fixed_pages(self) -> list[tuple[int, list[int]]]:
         """Return a list of the missing fixed pages in papers.
@@ -596,30 +577,31 @@ class ManageScanService:
         Returns:
             A list of pairs `(paper_number (int), [missing fixed pages (int)])`.
         """
-        # Get fixed pages with no image - ie not scanned.
-        fixed_with_no_scan = FixedPage.objects.filter(
-            paper=OuterRef("pk"), image__isnull=True
-        )
-        # Get fixed pages with image - ie scanned.
-        fixed_with_scan = FixedPage.objects.filter(
-            paper=OuterRef("pk"), image__isnull=False
-        )
+        # Get fixed pages
+        fixed_with_scan = FixedPage.objects.filter(paper_segments__paper=OuterRef("pk"))
 
-        # Get papers with some but not all scanned fixed pages
+        _, incomplete_papers = self._get_complete_incomplete_paper_querysets()
+
+        # Get papers with some but not all fixed pages
         some_but_not_all_fixed_present = Paper.objects.filter(
-            Exists(fixed_with_no_scan), Exists(fixed_with_scan)
+            Exists(fixed_with_scan), Exists(incomplete_papers)
         ).prefetch_related(
             Prefetch(
-                "fixedpage_set", queryset=FixedPage.objects.order_by("page_number")
+                "papersegment_set__fixedpage_set",
+                queryset=FixedPage.objects.select_related("image").order_by(
+                    "page_number"
+                ),
             ),
-            "fixedpage_set__image",
         )
         missing_paper_fixed_pages = []
+        all_pages = set(SpecificationService.get_list_of_pages())
         for paper in some_but_not_all_fixed_present:
-            dat = []
-            for fp in paper.fixedpage_set.all():
-                if not fp.image:
-                    dat.append(fp.page_number)
+            dat = set()
+            for seg in paper.papersegment_set.all():
+                for fp in seg.fixedpage_set.all():
+                    dat.add(fp.page_number)
+            # set subtraction
+            dat = sorted(list(all_pages - dat))
             missing_paper_fixed_pages.append((paper.paper_number, dat))
 
         return missing_paper_fixed_pages

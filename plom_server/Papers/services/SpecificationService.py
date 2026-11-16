@@ -27,7 +27,6 @@ from ..serializers import SpecSerializer
 from plom_server.Preparation.services.preparation_dependency_service import (
     assert_can_modify_spec,
 )
-from plom_server.Papers.models import MobilePage
 
 log = logging.getLogger(__name__)
 
@@ -377,6 +376,31 @@ def get_question_indices() -> list[int]:
         return []
 
 
+def get_page_contents() -> dict[int, list[int | str]]:
+    """Get a dict of what's on each page.
+
+    You can expect lists containing qidx, "ID", or "DNM";
+    the lists are keyed by page number.
+    """
+    idpages = [get_id_page_number()]
+    dnmpages = get_dnm_pages()
+    qpages = get_question_pages()
+
+    page_contents = {pagenum: [] for pagenum in get_list_of_pages()}
+
+    for idpagenum in idpages:
+        page_contents[idpagenum].append("ID")
+
+    for dnmpagenum in dnmpages:
+        page_contents[dnmpagenum].append("DNM")
+
+    for qidx, qpagenums in qpages.items():
+        for qpagenum in qpagenums:
+            page_contents[qpagenum].append(qidx)
+
+    return page_contents
+
+
 @transaction.atomic
 def get_n_pages() -> int:
     """Get the number of pages in the test.
@@ -592,24 +616,29 @@ def _render_html_question_label(qidx: int, qlabel: str) -> str:
         return f'<abbr title="question index {qidx}">{qlabel}</abbr>'
 
 
-def render_html_flat_question_label_list(qindices: list[int] | None) -> str:
+def render_html_flat_question_label_list(content_list: list[int] | None) -> str:
     """Return a string of question labels, given a list of question indices.
 
-    If the list contains positive integers, return their labels.
+    Content is rendered in the order it's provided.
 
-    If the list contains the special value MobilePage.DNM_qidx, then return the
-    string ``"Do Not Mark"``.
-
-    If the list is empty or the special value ``None``, then return the
+    Positive integers are interpreted as question indexes,the special
+    value "DNM", corresponding to content in :method:`get_page_contents()`,
+    is interpreted accordingly, and an empty list or None returns the
     string ``"None"``.
     """
-    if not qindices:
+    if not content_list:
         return "None"
-    if MobilePage.DNM_qidx in qindices:
-        return "Do Not Mark"
     T = get_question_labels_str_and_html_map()
-    # return ", ".join(T[qidx][1] for qidx in sorted(qindices)) # Nicer, but breaks CI
-    return ", ".join(T[qidx][1] for qidx in qindices)
+    label_list = []
+    for c in content_list:
+        # TODO: get_question_labels_str_and_html_map should handle ID and DNM segments
+        if isinstance(c, int):
+            label_list.append(T[c][1])
+        elif c == "DNM":
+            label_list.append("Do Not Mark")
+        else:
+            raise ValueError(f'"{c}" is unexpected and cannot be rendered')
+    return ", ".join(label_list)
 
 
 def get_selection_method_of_all_questions() -> dict[int, list[int] | None]:

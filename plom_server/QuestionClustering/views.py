@@ -2,6 +2,7 @@
 # Copyright (C) 2025 Bryan Tanady
 # Copyright (C) 2025-2026 Colin B. Macdonald
 # Copyright (C) 2026 Deep Shah
+# Copyright (C) 2026 Aidan Murphy
 
 import json
 from typing import Any
@@ -347,7 +348,7 @@ class PreviewSelectedRectsView(ManagerRequiredView):
         # get some scanned papers for previews
         num_previews = 4
         paper_numbers = PaperInfoService.get_paper_numbers_containing_page(
-            page_num, version=version, scanned=True, limit=num_previews
+            page_num, version=version, limit=num_previews
         )
 
         initial: dict[str, int | float | str] = {

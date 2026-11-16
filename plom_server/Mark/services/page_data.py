@@ -2,6 +2,7 @@
 # Copyright (C) 2022-2023 Edith Coates
 # Copyright (C) 2023 Andrew Rechnitzer
 # Copyright (C) 2023-2026 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 from typing import Any
 
@@ -10,7 +11,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
 
 from plom_server.Papers.services import SpecificationService
-from plom_server.Papers.models import FixedPage, Image, MobilePage
+from plom_server.Papers.models import Image, PaperSegment
 
 
 class PageDataService:
@@ -51,7 +52,9 @@ class PageDataService:
             papernum: paper number
 
         Keyword Args:
-            question_index: restrict by question index, if not None.
+            question_index: Throw an error if out of range for this assessment.
+                Eventually will filter on question index, but API and backwards
+                compatibility prevent this.
             include_idpage (bool): whether to include ID pages in this
                 request (default: False)
             include_dnmpages (bool): whether to include any DNM pages in
@@ -89,50 +92,41 @@ class PageDataService:
                     f"question index {question_index} is out of bounds {question_indices}"
                 )
 
-        # get all the fixed pages of the paper that have images - prefetch the related image
-        fixed_pages = (
-            FixedPage.objects.filter(paper__paper_number=papernum, image__isnull=False)
-            .order_by("page_number")
-            .prefetch_related("image", "image__baseimage")
-        )
-
-        # possibly filter out ID and DNM pages
+        # get all the relevant paper segments
+        all_paper_segments = PaperSegment.objects.filter(paper__paper_number=papernum)
         if not include_idpage:
-            fixed_pages = fixed_pages.exclude(page_type=FixedPage.IDPAGE)
+            all_paper_segments.exclude(segment_type=PaperSegment.ID)
         if not include_dnmpages:
-            fixed_pages = fixed_pages.exclude(page_type=FixedPage.DNMPAGE)
+            all_paper_segments.exclude(segment_type=PaperSegment.DNM)
 
-        # mobile-pages in id order (which is their creation order)
-        mobile_pages = (
-            MobilePage.objects.filter(paper__paper_number=papernum)
-            .order_by("pk")  # TODO: or order_by("image__bundle_order")?
-            .prefetch_related("image", "image__baseimage")
+        # TODO: probably some weird/wrong interactions with "include_idpage"
+        # and "include_dnmpage".
+        # We can't filter on the question index yet, uncomment after API
+        # version 119 is deprecated.
+        # if question_index is not None:
+        #     all_paper_segments.filter(question_index=question_index)
+
+        all_paper_segments = all_paper_segments.prefetch_related(
+            "fixedpage_set__image__baseimage", "mobilepage_set__image__baseimage"
         )
 
-        for page in fixed_pages:
-            contents_set = set()
-            if page.page_type == FixedPage.QUESTIONPAGE:
-                contents_set.add(page.question_index)
-                prefix = "t"
-            elif page.page_type == FixedPage.IDPAGE:
-                contents_set.add("ID")
-                prefix = "id"
-            elif page.page_type == FixedPage.DNMPAGE:
-                contents_set.add("DNM")
-                prefix = "dnm"
-            else:
-                raise NotImplementedError(f"Page type {type(page)} not handled")
-            d = {
-                "md5": page.image.baseimage.image_hash,
-                "contents": list(contents_set),
-                "order": page.page_number,
-                "id": page.image.pk,
-                "orientation": page.image.rotation,
-                "server_path": str(page.image.baseimage.image_file.path),
-            }
-            if _include_pagenames:
-                d["pagename"] = f"{prefix}{page.page_number}"
-            pages_metadata.append(d)
+        # use dicts to dedupe
+        fixedpage_dict = {}
+        mobilepage_dict = {}
+        for seg in all_paper_segments:
+            fixed_pages = seg.fixedpage_set.all()
+            for fp in fixed_pages:
+                fixedpage_dict.setdefault(fp, []).append(seg)
+            mobile_pages = seg.mobilepage_set.all()
+            for mp in mobile_pages:
+                mobilepage_dict.setdefault(mp, []).append(seg)
+
+        # sort fixedpage dict on page number
+        fixedpage_dict = dict(
+            sorted(fixedpage_dict.items(), key=lambda t: t[0].page_number)
+        )
+        # sort mobilepage dict on id
+        mobilepage_dict = dict(sorted(mobilepage_dict.items(), key=lambda t: t[0].id))
 
         # TODO: for future consideration:
         # "img_height": image.height, "img_width": image.width,
@@ -142,37 +136,62 @@ class PageDataService:
         # exif or plom rotations. So will need to document precisely what these
         # are for any consumers of this API.
 
-        # make a dict which counts how many mobile pages for each
-        # question as we iterate through the list. We use this so that
-        # we can "name" each mobile page according to both its
-        # question index, and its order within the mobiles pages for
-        # that question. Hence mobile pages for question 2 would be named as
-        # e2.1, e2.2, e2.3, and so on.
-        # but since those pages are not necessarily in order in the system we
-        # need to keep count as we go.
-        question_mobile_page_count: dict[int, int] = {}
+        for fp, seg_list in fixedpage_dict.items():
+            contents = set()
+            for seg in seg_list:
+                if seg.segment_type == PaperSegment.QUESTION:
+                    contents.add(seg.question_index)
+                elif seg.segment_type == PaperSegment.ID:
+                    contents.add("ID")
+                elif seg.segment_type == PaperSegment.DNM:
+                    contents.add("DNM")
+                else:
+                    raise RuntimeError(
+                        f"Encountered unexpected segment type: {seg.segment_type}"
+                    )
+            contents = list(contents)
 
-        for page in mobile_pages:
-            qidx = page.question_index
-            contents = [page.question_index]
             d = {
-                "md5": page.image.baseimage.image_hash,
+                "md5": fp.image.baseimage.image_hash,
                 "contents": contents,
-                # WARNING - HACKERY HERE vvvvvvvv
-                "order": len(pages_metadata) + 1,
-                # WARNING - HACKERY HERE ^^^^^^^^
-                "id": page.image.pk,
-                "orientation": page.image.rotation,
-                "server_path": str(page.image.baseimage.image_file.path),
+                "order": fp.page_number,
+                "id": fp.image.pk,
+                "orientation": fp.image.rotation,
+                "server_path": str(fp.image.baseimage.image_file.path),
             }
             if _include_pagenames:
-                question_mobile_page_count.setdefault(qidx, 0)
-                question_mobile_page_count[qidx] += 1
-                if qidx == MobilePage.DNM_qidx:
-                    pagename = f"ednm.{question_mobile_page_count[qidx]}"
+                d["pagename"] = f"#{papernum} pg {fp.page_number}"
+            pages_metadata.append(d)
+
+        # to give an index to the extra pages
+        counter = 0
+        for fp, seg_list in mobilepage_dict.items():
+            counter += 1
+            contents = set()
+            for seg in seg_list:
+                if seg.segment_type == PaperSegment.QUESTION:
+                    contents.add(seg.question_index)
+                elif seg.segment_type == PaperSegment.ID:
+                    contents.add("ID")
+                elif seg.segment_type == PaperSegment.DNM:
+                    contents.add("DNM")
                 else:
-                    pagename = f"e{qidx}.{question_mobile_page_count[qidx]}"
-                d["pagename"] = pagename
+                    raise RuntimeError(
+                        f"Encountered unexpected segment type: {seg.segment_type}"
+                    )
+            contents = list(contents)
+
+            d = {
+                "md5": fp.image.baseimage.image_hash,
+                "contents": contents,
+                # TODO: need some way to properly order mobile pages
+                "order": len(pages_metadata) + 1,
+                "id": fp.image.pk,
+                "orientation": fp.image.rotation,
+                "server_path": str(fp.image.baseimage.image_file.path),
+            }
+            if _include_pagenames:
+                d["pagename"] = f"#{papernum} e{counter}"
             pages_metadata.append(d)
 
         return pages_metadata

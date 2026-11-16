@@ -28,8 +28,8 @@ import huey.api
 from plom_server.Scan.services import ManageScanService
 from plom_server.Base.models import HueyTaskTracker
 from plom_server.Identify.models import PaperIDTask
-from plom_server.Papers.models import FixedPage, Paper, SolnSpecQuestion
-from plom_server.Papers.services import SpecificationService
+from plom_server.Papers.models import Paper, SolnSpecQuestion
+from plom_server.Papers.services import SpecificationService, PaperInfoService
 from ..models import SolutionSourcePDF, BuildSolutionPDFChore
 from .student_marks_service import StudentMarkService
 from .soln_source import SolnSourceService
@@ -150,11 +150,11 @@ class BuildSolutionService:
             )
         # get the version of each question
         # TODO: careful, not well-defined what happens if shared pages differ in versions
-        qv_map = {}
-        for qp_obj in FixedPage.objects.filter(
-            paper=paper_obj, page_type=FixedPage.QUESTIONPAGE
-        ):
-            qv_map[qp_obj.question_index] = qp_obj.version
+        pqv_map = PaperInfoService.get_pqv_map_dict()
+        qv_map = pqv_map[paper_number]
+        # we only want the question versions
+        qv_map.pop("id")
+
         # get the solution pdfs
         soln_doc = {}
         for spdf_obj in SolutionSourcePDF.objects.all():

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2025 Andrew Rechnitzer
 # Copyright (C) 2023-2026 Colin B. Macdonald
-# Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2025-2026 Aidan Murphy
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
@@ -10,11 +10,13 @@ from django.db import transaction
 from plom_server.Papers.models import (
     Bundle,
     Paper,
+    PaperSegment,
     FixedPage,
     MobilePage,
     DiscardPage,
     Image,
 )
+from plom_server.Papers.services import SpecificationService
 from plom_server.Identify.services import IdentifyTaskService
 from plom_server.Mark.services import MarkingTaskService
 
@@ -25,127 +27,48 @@ class ManageDiscardService:
     """Functions for overseeing discarding pushed images."""
 
     @transaction.atomic
-    def _discard_dnm_page(self, user_obj: User, dnm_obj: FixedPage) -> None:
-        assert dnm_obj.page_type == FixedPage.DNMPAGE
-        DiscardPage.objects.create(
-            image=dnm_obj.image,
-            discard_reason=(
-                f"User {user_obj.username} discarded DNM page: "
-                f"paper {dnm_obj.paper.paper_number} page {dnm_obj.page_number}"
-            ),
-        )
-        # Set the original dnm page to have no image, but **DO NOT** delete the DNM page
-        dnm_obj.image = None
-        dnm_obj.save()
-        # Notice that no tasks need be invalidated since this is a DNM page.
-
-    @transaction.atomic
-    def _discard_id_page(self, user_obj: User, idpage_obj: FixedPage) -> None:
-        assert idpage_obj.page_type == FixedPage.IDPAGE
-        DiscardPage.objects.create(
-            image=idpage_obj.image,
-            discard_reason=(
-                f"User {user_obj.username} discarded ID page: "
-                f"paper {idpage_obj.paper.paper_number} page {idpage_obj.page_number} "
-                f"version {idpage_obj.version}"
-            ),
-        )
-        # Set the original id page to have no image, but **DO NOT** delete the idpage
-        idpage_obj.image = None
-        idpage_obj.save()
-
-        # now set the associated id-task to out of date.
-        IdentifyTaskService().set_paper_idtask_outdated(idpage_obj.paper.paper_number)
-        # notice that since there is only a single ID page we cannot
-        # automatically create a new id-task, we need a new page to be uploaded.
-
-    @transaction.atomic
-    def _discard_question_page(self, user_obj: User, qpage_obj: FixedPage) -> None:
-        assert qpage_obj.page_type == FixedPage.QUESTIONPAGE
-        DiscardPage.objects.create(
-            image=qpage_obj.image,
-            discard_reason=(
-                f"User {user_obj.username} discarded paper "
-                f"{qpage_obj.paper.paper_number} page {qpage_obj.page_number} "
-                f"question index {qpage_obj.question_index} "
-                f"version {qpage_obj.version}"
-            ),
-        )
-        # Set the original question page to have no image, but **DO NOT** delete the question page
-        qpage_obj.image = None
-        qpage_obj.save()
-
-        # set the associated Markinging task to "OUT_OF_DATE"
-        # this also tries to make a new task if possible
-        MarkingTaskService().set_paper_marking_task_outdated(
-            qpage_obj.paper.paper_number, qpage_obj.question_index
-        )
-
-    @transaction.atomic
     def _discard_mobile_page(
-        self, user_obj: User, mpage_obj: MobilePage, *, cascade: bool = False
+        self, user_obj: User, mpage_obj: MobilePage
     ) -> None | DiscardPage:
-        """Delete a MobilePage object.
-
-        This function **must** do all three things (hence the transaction decorator):
-        (1) delete the MobilePage.
-        (2) check if the MobilePage was relevant to any MarkingTask objects.
-        If it was, out of date those MarkingTask objects.
-        (3) Check if the page image in the discarded MobilePage is still
-        referenced by other MobilePages. If not, create a DiscardPage referencing it.
+        """Delete a MobilePage object and make a DiscardPage with the same Image.
 
         Args:
             user_obj: The user to attribute this action to.
             mpage_obj: The mobile page object to discard.
 
-        Keyword Args:
-            cascade: Whether this function should find other MobilePage objects
-                referencing the same img, and also delete those.
-
         Returns:
-            The DiscardPage object, if one was created, or None.
+            A message describing what happened.
         """
-        page_img = mpage_obj.image
-        if cascade:
-            mobile_pages = page_img.mobilepage_set.all().select_related("paper")
-        else:
-            # turns the MobilePage into a queryset, but +1 query
-            mobile_pages = MobilePage.objects.filter(id=mpage_obj.id)
-        paper_qidx_dicts = [
-            {"paper_number": m.paper.paper_number, "question_index": m.question_index}
-            for m in mobile_pages
-        ]
+        segments = list(mpage_obj.paper_segments.select_related("paper").all())
+        used_in = []
 
-        # (1)
-        mobile_pages.delete()
+        image = mpage_obj.image
+        mpage_id = mpage_obj.id
+        # we must delete this before we update the marking tasks
+        mpage_obj.delete()
 
-        # (2)
         mts = MarkingTaskService()
-        for pqdict in paper_qidx_dicts:
-            if pqdict["question_index"] == MobilePage.DNM_qidx:
-                continue
-            mts.set_paper_marking_task_outdated(
-                pqdict["paper_number"], pqdict["question_index"]
-            )
+        for seg in segments:
+            papernum = seg.paper.paper_number
+            if seg.segment_type == PaperSegment.DNM:
+                used_in.append(f"Paper {papernum} DNM")
+            elif seg.segment_type == PaperSegment.QUESTION:
+                mts.set_paper_marking_task_outdated(papernum, seg.question_index)
+                used_in.append(f"Paper {papernum} Q{seg.question_index}")
+            # TODO: ID segment
+            else:
+                raise RuntimeError(f"Unexpected segment type {seg.segment_type}")
 
-        # (3)
-        # short-circuit `or` saves a db query when `cascade` deletes all mobile pages
-        if cascade or page_img.mobilepage_set.count() < 1:
-            outdated_tasks = ", ".join(
-                [f"{d['paper_number']}-{d['question_index']}" for d in paper_qidx_dicts]
-            )
-            return DiscardPage.objects.create(
-                image=page_img,
-                discard_reason=(
-                    f"User {user_obj.username} discarded mobile attached "
-                    "to marking tasks (paper number, question index): " + outdated_tasks
-                ),
-            )
+        reason = (
+            f"Mobile page {mpage_id} discarded by {user_obj.username}."
+            f" It was used in {', '.join(used_in)}."
+        )
+        DiscardPage.objects.create(image=image, discard_reason=reason)
 
-        return None
+        return reason
 
     def discard_pushed_staging_bundle_contents(
-        self, user_obj: User, staging_bundle_id: int, *, dry_run: bool = True
+        self, user_obj: User, staging_bundle_id: int
     ) -> str:
         """Discard all pages pushed in a given StagingBundle.
 
@@ -157,12 +80,8 @@ class ManageDiscardService:
             user_obj: the User who is discarding
             staging_bundle_id: the id of the bundle being discarded
 
-        Keyword Args:
-            dry_run: really do it or just pretend?
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
 
         Raises:
             ValueError: Attempting to discard the contents of an unpushed bundle.
@@ -173,51 +92,36 @@ class ManageDiscardService:
                 f"bundle '{staging_bundle_obj.slug}' hasn't been pushed, please modify it in staging."
             )
         bundle_obj = staging_bundle_obj.bundle_set.get()
-        return self._discard_whole_bundle(user_obj, bundle_obj, dry_run=dry_run)
+        return self._discard_whole_bundle(user_obj, bundle_obj)
 
-    def _discard_whole_bundle(
-        self, user_obj: User, bundle_obj: Bundle, *, dry_run: bool = True
-    ) -> str:
+    def _discard_whole_bundle(self, user_obj: User, bundle_obj: Bundle) -> str:
         """Discard all pages pushed in a given bundle.
 
         Args:
             user_obj: the User who is discarding
             bundle_obj: the bundle being discarded
 
-        Keyword Args:
-            dry_run: really do it or just pretend?
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
         """
         msg = ""
         with transaction.atomic():
             for fp in FixedPage.objects.filter(image__bundle=bundle_obj):
-                if fp.image:
-                    msg += self.discard_pushed_fixed_page(
-                        user_obj, fp.pk, dry_run=dry_run
-                    )
+                msg += self.discard_pushed_fixed_page(user_obj, fp.pk)
             for mp in MobilePage.objects.filter(image__bundle=bundle_obj):
-                msg += self.discard_pushed_mobile_page(user_obj, mp.pk, dry_run=dry_run)
+                msg += self.discard_pushed_mobile_page(user_obj, mp.pk)
         return msg
 
     @transaction.atomic
-    def discard_whole_paper_by_number(
-        self, user_obj: User, paper_number: int, *, dry_run: bool = True
-    ):
+    def discard_whole_paper_by_number(self, user_obj: User, paper_number: int):
         """Discard all pushed pages from the given paper.
 
         Args:
             user_obj (User): the User who is discarding
             paper_number (int): the paper_number of the paper to be discarded
 
-        Keyword Args:
-            dry_run: really do it or just pretend?
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
 
         Raises:
             ValueError: no such page, no image attached to page, unexpectedly
@@ -231,34 +135,26 @@ class ManageDiscardService:
             ) from e
 
         msg = ""
-        for fp in paper_obj.fixedpage_set.all().select_related("image"):
-            # check if that fixedpage has an image
-            if fp.image:
-                msg += self.discard_pushed_fixed_page(user_obj, fp.pk, dry_run=dry_run)
+        for fp in FixedPage.objects.filter(paper_segments__paper=paper_obj).distinct():
+            msg += self.discard_pushed_fixed_page(user_obj, fp.pk)
         # Out of date ID task, even if the paper didn't have an ID page scanned
-        if "IDPage" not in msg:
+        if "ID" not in msg:
             IdentifyTaskService().set_paper_idtask_outdated(paper_number)
 
-        for mp in paper_obj.mobilepage_set.all():
-            msg += self.discard_pushed_mobile_page(user_obj, mp.pk, dry_run=dry_run)
+        for mp in MobilePage.objects.filter(paper_segments__paper=paper_obj).distinct():
+            msg += self.discard_pushed_mobile_page(user_obj, mp.pk)
         return msg
 
-    def discard_pushed_fixed_page(
-        self, user_obj: User, fixedpage_pk: int, *, dry_run: bool = False
-    ) -> str:
+    @transaction.atomic
+    def discard_pushed_fixed_page(self, user_obj: User, fixedpage_pk: int) -> str:
         """Discard a fixed page, such an ID page, DNM page or Question page.
 
         Args:
             user_obj: the User who is discarding
             fixedpage_pk: the id of the fixed page to be discarded
 
-        Keyword Args:
-            dry_run: by default, we just do it.  Pass True if you want
-                to just pretend.
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
 
         Raises:
             ValueError: no such page, no image attached to page, unexpectedly
@@ -271,57 +167,47 @@ class ManageDiscardService:
                 f"A fixed page with pk {fixedpage_pk} does not exist"
             ) from e
 
-        if fp_obj.image is None:
-            raise ValueError(
-                f"There is no image attached to fixed page {fixedpage_pk} "
-                f"(which is paper {fp_obj.paper.paper_number} page {fp_obj.page_number})"
-            )
+        segments = list(fp_obj.paper_segments.select_related("paper").all())
+        used_in = []
 
-        if fp_obj.page_type == FixedPage.DNMPAGE:
-            msg = f"DNMPage paper {fp_obj.paper.paper_number} page {fp_obj.page_number}"
-            if dry_run:
-                return "DRY-RUN: would drop " + msg
-            self._discard_dnm_page(user_obj, fp_obj)
-            return "Have dropped " + msg
-        elif fp_obj.page_type == FixedPage.IDPAGE:
-            msg = f"IDPage paper {fp_obj.paper.paper_number} page {fp_obj.page_number}"
-            if dry_run:
-                return f"DRY-RUN: would drop {msg}"
-            self._discard_id_page(user_obj, fp_obj)
-            return (
-                f"Have dropped {msg} and "
-                "flagged the associated ID-task as 'out of date'"
-            )
-        elif fp_obj.page_type == FixedPage.QUESTIONPAGE:
-            msg = (
-                f"QuestionPage for paper {fp_obj.paper.paper_number} "
-                f"page {fp_obj.page_number} question index {fp_obj.question_index}"
-            )
-            if dry_run:
-                return f"DRY-RUN: would drop {msg}"
-            self._discard_question_page(user_obj, fp_obj)
-            return (
-                f"Have dropped {msg} and "
-                "flagged the associated marking task as 'out of date'"
-            )
-        else:
-            raise ValueError("Cannot determine what sort of fixed-page this is")
+        image = fp_obj.image
+        fp_id = fp_obj.id
+        # we must delete this before we update the marking tasks
+        fp_obj.delete()
 
-    def discard_pushed_mobile_page(
-        self, user_obj: User, mobilepage_pk: int, *, dry_run: bool = True
-    ) -> str:
+        its = IdentifyTaskService()
+        mts = MarkingTaskService()
+        for seg in segments:
+            papernum = seg.paper.paper_number
+            # no action required
+            if seg.segment_type == PaperSegment.DNM:
+                used_in.append(f"Paper {papernum} DNM")
+            elif seg.segment_type == PaperSegment.ID:
+                its.set_paper_idtask_outdated(papernum)
+                used_in.append(f"Paper {papernum} ID")
+            elif seg.segment_type == PaperSegment.QUESTION:
+                mts.set_paper_marking_task_outdated(papernum, seg.question_index)
+                used_in.append(f"Paper {papernum} qidx{seg.question_index}")
+            else:
+                raise RuntimeError(f"Unexpected segment type {seg.segment_type}")
+
+        reason = (
+            f"Fixed page {fp_id} discarded by {user_obj.username}."
+            f" It was used in {', '.join(used_in)}."
+        )
+        DiscardPage.objects.create(image=image, discard_reason=reason)
+
+        return reason
+
+    def discard_pushed_mobile_page(self, user_obj: User, mobilepage_pk: int) -> str:
         """Discard a mobile page.
 
         Args:
             user_obj (User): the User who is discarding
             mobilepage_pk (int): the pk of the mobile page to be discarded
 
-        Keyword Args:
-            dry_run: really do it or just pretend?
-
         Returns:
-            A status message about what happened (or, if ``dry_run`` is True,
-            what would be attempted).
+            A status message about what happened.
 
         Raises:
             ValueError: no such page, no image attached to page, unexpectedly
@@ -334,40 +220,24 @@ class ManageDiscardService:
                 f"A mobile page with pk {mobilepage_pk} does not exist"
             ) from e
 
-        msg = (
-            f"a MobilePage for paper {mp_obj.paper.paper_number} "
-            f"question index {mp_obj.question_index}"
-        )
-        if dry_run:
-            return f"DRY-RUN: would drop {msg}"
-        self._discard_mobile_page(user_obj, mp_obj)
-        return (
-            f"Have dropped {msg} and "
-            "flagged the associated marking task as 'out of date'"
-        )
+        return self._discard_mobile_page(user_obj, mp_obj)
 
     def discard_pushed_image_from_pk(self, user_obj: User, image_pk: int) -> None:
         """Discard all pushed pages referencing the keyed Image.
 
         Args:
             user_obj: the user to attribute this action to.
-            image_pk: the id of the image to discard and cascade.
+            image_pk: the id of the image to discard.
         """
         try:
             image_obj = Image.objects.get(pk=image_pk)
         except ObjectDoesNotExist as e:
             raise ValueError(f"An image with pk {image_pk} does not exist.") from e
         # Assume FixedPage, MobilePage, or DiscardPage
-        if image_obj.fixedpage_set.exists():
-            self.discard_pushed_fixed_page(
-                user_obj, image_obj.fixedpage_set.first().pk, dry_run=False
-            )
-        elif image_obj.mobilepage_set.exists():
-            self._discard_mobile_page(
-                user_obj, image_obj.mobilepage_set.first(), cascade=True
-            )
-        else:
-            pass
+        for fp in image_obj.fixedpage_set.all():
+            self.discard_pushed_fixed_page(user_obj, fp.pk)
+        for mp_obj in image_obj.mobilepage_set.all():
+            self._discard_mobile_page(user_obj, mp_obj)
 
     def discard_pushed_page_cmd(
         self,
@@ -375,7 +245,6 @@ class ManageDiscardService:
         *,
         fixedpage_pk: int | None = None,
         mobilepage_pk: int | None = None,
-        dry_run: bool = True,
     ) -> str:
         """Given the pk of either a fixed-page or a mobile-page discard it.
 
@@ -387,7 +256,6 @@ class ManageDiscardService:
         Keyword Args:
             fixedpage_pk: the pk of the fixed page to discard
             mobilepage_pk: the pk of the mobile page to discard
-            dry_run: when true, simulate the discard without doing it, else actually do the discard.
         """
         try:
             user_obj = User.objects.get(
@@ -401,13 +269,9 @@ class ManageDiscardService:
         if fixedpage_pk and mobilepage_pk:
             raise ValueError("You cannot specify both fixedpage AND mobilepage")
         elif fixedpage_pk:
-            return self.discard_pushed_fixed_page(
-                user_obj, fixedpage_pk, dry_run=dry_run
-            )
+            return self.discard_pushed_fixed_page(user_obj, fixedpage_pk)
         elif mobilepage_pk:
-            return self.discard_pushed_mobile_page(
-                user_obj, mobilepage_pk, dry_run=dry_run
-            )
+            return self.discard_pushed_mobile_page(user_obj, mobilepage_pk)
         else:
             raise ValueError("Command needs a pk for a fixedpage or mobilepage")
 
@@ -421,37 +285,53 @@ class ManageDiscardService:
         except ObjectDoesNotExist as e:
             raise ValueError(f"Cannot find a paper with number = {paper_number}") from e
 
-        with transaction.atomic():
-            fixed_pages = FixedPage.objects.filter(
-                paper=paper_obj, page_number=page_number
+        try:
+            fp = FixedPage.objects.get(
+                paper_segments__paper__paper_number=paper_number,
+                page_number=page_number,
             )
-            if not fixed_pages:
-                raise ValueError(
-                    f"Paper {paper_number} does not have fixed pages with page number {page_number}"
-                )
-            for fpage_obj in fixed_pages:
-                if fpage_obj.image:
-                    # TODO: annoying corner case if 1 hasn't but 2 has?
-                    raise ValueError(
-                        f"Fixed page {page_number} of paper {paper_number} already has an image."
-                    )
-                # assign the image to the fixed page
-                fpage_obj.image = discard_obj.image
-                fpage_obj.save()
-                if fpage_obj.page_type == FixedPage.DNMPAGE:
-                    pass
-                elif fpage_obj.page_type == FixedPage.IDPAGE:
-                    IdentifyTaskService().set_paper_idtask_outdated(paper_number)
-                elif fpage_obj.page_type == FixedPage.QUESTIONPAGE:
-                    MarkingTaskService().set_paper_marking_task_outdated(
-                        paper_number, fpage_obj.question_index
-                    )
+            raise ValueError(
+                f"There's already a FixedPage with paper_number '{paper_number}'"
+                f" and page_number '{page_number}' (id: {fp.id})"
+            )
+        except ObjectDoesNotExist:
+            pass
+
+        with transaction.atomic():
+            fp_obj = FixedPage.objects.create(
+                image=discard_obj.image,
+                page_number=page_number,
+            )
+            paper_segment_list = list(PaperSegment.objects.filter(paper=paper_obj))
+            page_contents = SpecificationService.get_page_contents()[int(page_number)]
+            relevant_paper_segments = []
+            # TODO: inefficient, iterate over page contents instead
+            for seg in paper_segment_list:
+                if seg.segment_type == PaperSegment.DNM:
+                    if "DNM" in page_contents:
+                        relevant_paper_segments.append(seg)
+                elif seg.segment_type == PaperSegment.ID:
+                    if "ID" in page_contents:
+                        relevant_paper_segments.append(seg)
+                elif seg.segment_type == PaperSegment.QUESTION:
+                    if seg.question_index in page_contents:
+                        relevant_paper_segments.append(seg)
                 else:
-                    raise RuntimeError(
-                        "Tertium non datur: all FixedPage must be DNM, ID, or QuestionPage"
-                        f" pk = {fpage_obj.pk} in paper {paper_number} page {page_number}."
+                    raise ValueError(f"Unknown segment type: {seg.segment_type}")
+
+            mts = MarkingTaskService()
+            its = IdentifyTaskService()
+            # this makes one db query per iteration, not efficient for bulk creation.
+            for seg in relevant_paper_segments:
+                # order matters here - must add segment, then check readiness
+                fp_obj.paper_segments.add(seg)
+                if seg.segment_type == PaperSegment.QUESTION:
+                    mts.set_paper_marking_task_outdated(
+                        paper_number, seg.question_index
                     )
-            # finally (and still inside the atomic) delete the discard page
+                elif seg.segment_type == PaperSegment.ID:
+                    its.set_paper_idtask_outdated(paper_number)
+
             discard_obj.delete()
 
     @transaction.atomic
@@ -461,7 +341,7 @@ class ManageDiscardService:
         paper_number: int,
         assign_to_question_indices: list[int],
     ) -> None:
-        """Low-level routine to assign a discard image by attaching it to one or more questions in an ad hoc way.
+        """Low-level routine to assign a discard image by attaching it to one or more questions.
 
         Generally, this will be a page without QR codes such as a self-scanned
         "homework" page or an "oops that wasn't scrap" or a sheet of plain paper.
@@ -472,6 +352,7 @@ class ManageDiscardService:
             paper_number: which paper to assign it o.
             assign_to_question_indices: which questions, by a list of
                 one-based indices, should we assign this discarded page to.
+                Any empty list indicates the page should be DNM.
         """
         try:
             discard_obj = DiscardPage.objects.get(pk=discard_pk)
@@ -483,39 +364,40 @@ class ManageDiscardService:
         except ObjectDoesNotExist as e:
             raise ValueError(f"Cannot find a paper with number = {paper_number}") from e
 
-        for qi in assign_to_question_indices:
-            # TODO: what if there are no question pages?  Maybe this should query the version map instead?
-            # get the version from an associated question-page
-            # (first() is used instead of get() b/c multiple QuestionPages can share a physical
-            # page; in Plom's tooling they would have a common version, although that restriction
-            # should be relaxed in the future, hence the TODO above about using qvmap here.)
-            version = (
-                FixedPage.objects.filter(
-                    paper=paper_obj, question_index=qi, page_type=FixedPage.QUESTIONPAGE
-                )
-                .first()
-                .version
-            )
-            MobilePage.objects.create(
-                paper=paper_obj,
-                question_index=qi,
+        with transaction.atomic():
+            mp_obj = MobilePage.objects.create(
                 image=discard_obj.image,
-                version=version,
             )
-        # otherwise, if question index list empty, make a non-marked MobilePage
-        if not assign_to_question_indices:
-            MobilePage.objects.create(
-                paper=paper_obj,
-                image=discard_obj.image,
-                question_index=MobilePage.DNM_qidx,
-                version=0,
-            )
+            paper_segment_list = list(PaperSegment.objects.filter(paper=paper_obj))
+            relevant_paper_segments = []
+            # TODO: iterate over question_indices instead
+            for seg in paper_segment_list:
+                if seg.segment_type == PaperSegment.DNM:
+                    if assign_to_question_indices == []:
+                        relevant_paper_segments.append(seg)
+                elif seg.segment_type == PaperSegment.ID:
+                    if "ID" in assign_to_question_indices:
+                        relevant_paper_segments.append(seg)
+                elif seg.segment_type == PaperSegment.QUESTION:
+                    if seg.question_index in assign_to_question_indices:
+                        relevant_paper_segments.append(seg)
+                else:
+                    raise ValueError(f"Unknown segment type: {seg.segment_type}")
 
-        # delete the discard page
-        discard_obj.delete()
-        # reset the associated marking tasks
-        for qi in assign_to_question_indices:
-            MarkingTaskService().set_paper_marking_task_outdated(paper_number, qi)
+            mts = MarkingTaskService()
+            its = IdentifyTaskService()
+            # this makes one db query per iteration, not efficient for bulk creation.
+            for seg in relevant_paper_segments:
+                # order matters here - must add segment, then update marking task
+                mp_obj.paper_segments.add(seg)
+                if seg.segment_type == PaperSegment.QUESTION:
+                    mts.set_paper_marking_task_outdated(
+                        paper_number, seg.question_index
+                    )
+                elif seg.segment_type == PaperSegment.ID:
+                    its.set_paper_idtask_outdated(paper_number)
+
+            discard_obj.delete()
 
     @classmethod
     def assign_discard_page_to_fixed_page(

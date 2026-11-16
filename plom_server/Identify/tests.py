@@ -6,6 +6,7 @@
 # Copyright (C) 2024-2026 Colin B. Macdonald
 # Copyright (C) 2024 Bryan Tanady
 # Copyright (C) 2026 Deep Shah
+# Copyright (C) 2026 Aidan Murphy
 
 from datetime import timedelta
 from pathlib import Path
@@ -24,7 +25,9 @@ from django.utils import timezone
 from model_bakery import baker
 
 from plom.common.exceptions import PlomConflict
-from plom_server.Papers.models import FixedPage, Image, Paper
+from plom_server.Papers.models import FixedPage, Image, Paper, PaperSegment
+from plom_server.Papers.services import SpecificationService
+from plom_server.TestingSupport.utils import config_test
 from .services import (
     IDBoxProcessorService,
     IdentifyTaskService,
@@ -37,9 +40,40 @@ from .models import IDPredictionHeatmap, PaperIDTask, PaperIDAction
 class IdentifyTaskTests(TestCase):
     """Tests for ``Identify.services.IdentifyTaskService`` and ``Identify.services.IDProgressService`` functions."""
 
+    @config_test(
+        {
+            "test_spec": "demo",
+            "num_to_produce": 11,
+        }
+    )
     def setUp(self) -> None:
         self.user0: User = baker.make(User, username="user0")
         self.user1: User = baker.make(User, username="user1")
+
+        # push all papers
+        paper_segments_dict = {
+            p.paper_number: PaperSegment.objects.filter(paper=p)
+            for p in Paper.objects.all()
+        }
+        img = baker.make(Image)
+        spec = SpecificationService.get_the_spec()
+        # quick and nasty push all pages from all papers
+        # this is abhorrently inefficient (generates many db queries)
+        for paper_segments in paper_segments_dict.values():
+            for pagenum in SpecificationService.get_list_of_pages():
+                fp = baker.make(FixedPage, page_number=pagenum, image=img)
+                if pagenum == spec["id"]:
+                    seg = paper_segments.get(segment_type=PaperSegment.ID)
+                    fp.paper_segments.add(seg)
+                if pagenum in spec["doNotMarkPages"]:
+                    seg = paper_segments.get(segment_type=PaperSegment.DNM)
+                    fp.paper_segments.add(seg)
+                for qidx_str, q_dict in spec["question"].items():
+                    if pagenum not in q_dict["pages"]:
+                        continue
+                    seg = paper_segments.get(question_index=int(qidx_str))
+                    fp.paper_segments.add(seg)
+
         return super().setUp()
 
     def test_are_there_id_tasks(self) -> None:
@@ -53,7 +87,7 @@ class IdentifyTaskTests(TestCase):
     def test_get_done_tasks(self) -> None:
         self.assertEqual(IdentifyTaskService.get_done_tasks(user=self.user0), [])
 
-        paper = baker.make(Paper, paper_number=1)
+        paper = Paper.objects.get(paper_number=1)
         task = baker.make(
             PaperIDTask,
             paper=paper,
@@ -77,7 +111,7 @@ class IdentifyTaskTests(TestCase):
     def test_get_latest_id_task(self) -> None:
         """Test ``IdentifyTaskService.get_latest_id_results()``."""
         its = IdentifyTaskService()
-        paper = baker.make(Paper, paper_number=1)
+        paper = Paper.objects.get(paper_number=1)
         task1 = baker.make(PaperIDTask, paper=paper, assigned_user=self.user0)
         self.assertIsNone(its.get_latest_id_results(task=task1))
 
@@ -115,10 +149,10 @@ class IdentifyTaskTests(TestCase):
     def test_get_next_task(self) -> None:
         self.assertIsNone(IdentifyTaskService.get_next_task())
 
-        p1 = baker.make(Paper, paper_number=1)
-        p2 = baker.make(Paper, paper_number=2)
-        p3 = baker.make(Paper, paper_number=3)
-        p4 = baker.make(Paper, paper_number=4)
+        p1 = Paper.objects.get(paper_number=1)
+        p2 = Paper.objects.get(paper_number=2)
+        p3 = Paper.objects.get(paper_number=3)
+        p4 = Paper.objects.get(paper_number=4)
 
         baker.make(PaperIDTask, status=PaperIDTask.OUT, paper=p1)
         t2 = baker.make(PaperIDTask, status=PaperIDTask.TO_DO, paper=p2)
@@ -133,7 +167,7 @@ class IdentifyTaskTests(TestCase):
         with self.assertRaises(ObjectDoesNotExist):
             IdentifyTaskService.claim_task(self.user0, 1)
 
-        p1 = baker.make(Paper, paper_number=1)
+        p1 = Paper.objects.get(paper_number=1)
         task = baker.make(PaperIDTask, paper=p1)
 
         IdentifyTaskService.claim_task(self.user0, 1)
@@ -144,7 +178,7 @@ class IdentifyTaskTests(TestCase):
 
     def test_out_claim_task(self) -> None:
         """Test that claiming a task throws an error if the task is currently out."""
-        p1 = baker.make(Paper, paper_number=1)
+        p1 = Paper.objects.get(paper_number=1)
         baker.make(PaperIDTask, paper=p1, status=PaperIDTask.OUT)
 
         with self.assertRaises(PlomConflict):
@@ -154,7 +188,7 @@ class IdentifyTaskTests(TestCase):
         with self.assertRaises(ObjectDoesNotExist):
             IdentifyTaskService.identify_paper(self.user1, 1, "1", "A")
 
-        p1 = baker.make(Paper, paper_number=1)
+        p1 = Paper.objects.get(paper_number=1)
 
         task = baker.make(
             PaperIDTask, paper=p1, status=PaperIDTask.OUT, assigned_user=self.user0
@@ -175,7 +209,7 @@ class IdentifyTaskTests(TestCase):
     def test_clear_id_from_paper(self) -> None:
         """Test ``IDProgressService().clear_id_from_paper()``."""
         ids = IDProgressService()
-        paper = baker.make(Paper, paper_number=1)
+        paper = Paper.objects.get(paper_number=1)
         baker.make(PaperIDTask, paper=paper, status=PaperIDTask.COMPLETE)
         ids.clear_id_from_paper(1)
 
@@ -189,7 +223,7 @@ class IdentifyTaskTests(TestCase):
         """Test ``IDProgressService().set_all_id_task_todo_and_clear_all_id_cmd()``."""
         ids = IDProgressService()
         for paper_number in range(1, 11):
-            paper = baker.make(Paper, paper_number=paper_number)
+            paper = Paper.objects.get(paper_number=paper_number)
             task = baker.make(PaperIDTask, paper=paper, status=PaperIDTask.COMPLETE)
             baker.make(PaperIDAction, task=task)
 
@@ -201,7 +235,7 @@ class IdentifyTaskTests(TestCase):
     def test_id_already_used(self) -> None:
         """Test that using same ID twice raises exception."""
         for k in range(1, 3):
-            paper = baker.make(Paper, paper_number=k)
+            paper = Paper.objects.get(paper_number=k)
             IdentifyTaskService.create_task(paper)
             IdentifyTaskService.claim_task(self.user0, k)
 
@@ -211,7 +245,7 @@ class IdentifyTaskTests(TestCase):
 
     def test_claim_and_surrender(self) -> None:
         for k in range(1, 5):
-            paper = baker.make(Paper, paper_number=k)
+            paper = Paper.objects.get(paper_number=k)
             IdentifyTaskService().create_task(paper)
         for k in range(1, 3):
             IdentifyTaskService.claim_task(self.user0, k)
@@ -221,7 +255,7 @@ class IdentifyTaskTests(TestCase):
         """Test the number of id'd papers."""
         its = IdentifyTaskService()
         for k in range(1, 5):
-            paper = baker.make(Paper, paper_number=k)
+            paper = Paper.objects.get(paper_number=k)
             IdentifyTaskService.create_task(paper)
 
         for k in range(1, 3):
@@ -241,27 +275,31 @@ class IdentifyTaskTests(TestCase):
             IdentifyTaskService.identify_paper(self.user0, k, f"{k + 2}", f"A{k + 2}")
 
         # test task existence
-        paper = baker.make(Paper, paper_number=10)
+        paper = Paper.objects.get(paper_number=10)
         self.assertFalse(its.id_task_exists(paper))
         IdentifyTaskService.create_task(paper)
         self.assertTrue(its.id_task_exists(paper))
-        # make sure when it is out of date that this function shows false.
+
+        # remove IDPage so the "out-of-date" doesn't make another task.
+        # make sure this function shows false when there's only out of date tasks.
+        FixedPage.objects.get(paper_segments__paper=paper, page_number=1).delete()
         its.set_paper_idtask_outdated(10)
         self.assertFalse(its.id_task_exists(paper))
 
     def test_idtask_outdated(self) -> None:
         its = IdentifyTaskService()
-        self.assertRaises(ValueError, its.set_paper_idtask_outdated, 7)
+        # there is no paper 400
+        self.assertRaises(ValueError, its.set_paper_idtask_outdated, 400)
 
-        paper1 = baker.make(Paper, paper_number=1)
+        paper1 = Paper.objects.get(paper_number=1)
         baker.make(PaperIDTask, paper=paper1, status=PaperIDTask.OUT_OF_DATE)
 
-        paper2 = baker.make(Paper, paper_number=2)
+        paper2 = Paper.objects.get(paper_number=2)
         baker.make(PaperIDTask, paper=paper2, status=PaperIDTask.TO_DO)
         baker.make(PaperIDTask, paper=paper2, status=PaperIDTask.TO_DO)
         self.assertRaises(MultipleObjectsReturned, its.set_paper_idtask_outdated, 2)
 
-        paper3 = baker.make(Paper, paper_number=3)
+        paper3 = Paper.objects.get(paper_number=3)
         baker.make(PaperIDTask, paper=paper3, status=PaperIDTask.OUT_OF_DATE)
         baker.make(PaperIDTask, paper=paper3, status=PaperIDTask.TO_DO)
         IdentifyTaskService.claim_task(self.user0, 3)
@@ -272,12 +310,9 @@ class IdentifyTaskTests(TestCase):
     def test_idtask_recreate(self) -> None:
         its = IdentifyTaskService()
         # create a paper with at least one out-of-date tasks
-        paper1 = baker.make(Paper, paper_number=1)
+        paper1 = Paper.objects.get(paper_number=1)
         baker.make(PaperIDTask, paper=paper1, status=PaperIDTask.OUT_OF_DATE)
-        img1 = baker.make(Image)
-        idp1 = baker.make(
-            FixedPage, page_type=FixedPage.IDPAGE, paper=paper1, image=img1
-        )
+        idp1 = FixedPage.objects.get(page_number=1, paper_segments__paper=paper1)
         # make a new task for it, claim it, and id it.
         IdentifyTaskService.create_task(paper1)
         IdentifyTaskService.claim_task(self.user0, 1)
@@ -293,10 +328,10 @@ class IdentifyTaskTests(TestCase):
     def test_get_all_id_task_count(self) -> None:
         ids = IDProgressService()
         for n in range(1, 4):
-            paper = baker.make(Paper, paper_number=n)
+            paper = Paper.objects.get(paper_number=n)
             baker.make(PaperIDTask, paper=paper, status=PaperIDTask.TO_DO)
         for n in range(4, 8):
-            paper = baker.make(Paper, paper_number=n)
+            paper = Paper.objects.get(paper_number=n)
             baker.make(PaperIDTask, paper=paper, status=PaperIDTask.COMPLETE)
         self.assertEqual(7, ids.get_all_id_task_count())
         self.assertEqual(4, ids.get_completed_id_task_count())
@@ -304,8 +339,16 @@ class IdentifyTaskTests(TestCase):
     def test_get_all_id_task_info(self) -> None:
         ids = IDProgressService()
 
+        idpage1 = FixedPage.objects.get(
+            paper_segments__paper__paper_number=1, page_number=1
+        )
+        img1 = idpage1.image
+        idpage2 = FixedPage.objects.get(
+            paper_segments__paper__paper_number=2, page_number=1
+        )
+        img2 = idpage2.image
         for n in range(1, 3):
-            paper = baker.make(Paper, paper_number=n)
+            paper = Paper.objects.get(paper_number=n)
             IdentifyTaskService.create_task(paper)
 
         for n in range(1, 2):
@@ -314,14 +357,14 @@ class IdentifyTaskTests(TestCase):
 
         info_dict = {
             1: {
-                "idpageimage_pk": None,
+                "idpageimage_pk": img1.pk,
                 "status": "Complete",
                 "student_id": "991",
                 "student_name": "AB1",
                 "in_classlist": False,
                 "username": "user0",
             },
-            2: {"idpageimage_pk": None, "status": "To Do", "prediction": None},
+            2: {"idpageimage_pk": img2.pk, "status": "To Do", "prediction": None},
         }
 
         self.assertEqual(info_dict, ids.get_all_id_task_info())
@@ -329,14 +372,22 @@ class IdentifyTaskTests(TestCase):
     def test_id_hw(self) -> None:
         ids = IDProgressService()
 
+        idpage1 = FixedPage.objects.get(
+            paper_segments__paper__paper_number=1, page_number=1
+        )
+        img1 = idpage1.image
+        idpage2 = FixedPage.objects.get(
+            paper_segments__paper__paper_number=2, page_number=1
+        )
+        img2 = idpage2.image
         for n in range(1, 3):
-            paper = baker.make(Paper, paper_number=n)
+            paper = Paper.objects.get(paper_number=n)
             IdentifyTaskService.create_task(paper)
         for n in range(1, 3):
             IDDirectService.identify_direct(self.user0, n, f"99{n}", f"AB{n}")
         info_dict = {
             1: {
-                "idpageimage_pk": None,
+                "idpageimage_pk": img1.pk,
                 "status": "Complete",
                 "student_id": "991",
                 "student_name": "AB1",
@@ -344,7 +395,7 @@ class IdentifyTaskTests(TestCase):
                 "username": "user0",
             },
             2: {
-                "idpageimage_pk": None,
+                "idpageimage_pk": img2.pk,
                 "status": "Complete",
                 "student_id": "992",
                 "student_name": "AB2",

@@ -2,6 +2,7 @@
 # Copyright (C) 2025 Bryan Tanady
 # Copyright (C) 2025-2026 Colin B. Macdonald
 # Copyright (C) 2026 Jax Lim
+# Copyright (C) 2026 Aidan Murphy
 
 
 from io import BytesIO
@@ -14,8 +15,7 @@ from plom_server.Scan.models import StagingBundle, StagingImage
 from plom_server.Scan.services import QRService
 from plom_server.Base.models import BaseImage
 from plom_server.Base.services import Settings
-from plom_server.Papers.services import SpecificationService
-from plom_server.Papers.models import Paper, FixedPage, MobilePage
+from plom_server.TestingSupport.utils import config_test
 
 
 # Helper functions
@@ -46,35 +46,14 @@ def make_staging_img(
 
 
 class QRServiceTest(TestCase):
-    def setUp(self):
-
-        # setup spec
-        spec_dict = {
-            "idPage": 1,
-            "numberOfVersions": 2,
-            "numberOfPages": 6,
-            "totalMarks": 10,
-            "numberOfQuestions": 2,
-            "name": "papers_demo",
-            "longName": "Papers Test",
-            "doNotMarkPages": [2, 5, 6],
-            "question": [
-                {"pages": [3], "mark": 5},
-                {"pages": [4], "mark": 5},
-            ],
+    @config_test(
+        {
+            "test_spec": "spec_many_dnm.toml",
+            "qvmap": "many_dnm_qvmap.csv",
         }
-        SpecificationService.install_spec_from_dict(spec_dict)
+    )
+    def setUp(self):
         Settings.set_public_code("123456")
-
-        # setup paper and pages
-        paper = Paper.objects.create(paper_number=1)
-        FixedPage.objects.create(paper=paper, page_number=3, version=1)
-        FixedPage.objects.create(paper=paper, page_number=4, version=1)
-        FixedPage.objects.create(paper=paper, page_number=5, version=1)
-
-        # Extra page and scrap
-        MobilePage.objects.create(paper=paper, question_index=1)
-        MobilePage.objects.create(paper=paper, question_index=1)
 
         # Create bundle
         self.bundle = StagingBundle.objects.create(has_qr_codes=True)
@@ -190,6 +169,7 @@ class QRServiceTest(TestCase):
         )
 
     def test_classification(self):
+        img = StagingImage.objects.get(pk=self.img_known.pk)
         QRService.classify_staging_images_based_on_QR_codes(self.bundle)
 
         # No-QR -> UNKNOWN

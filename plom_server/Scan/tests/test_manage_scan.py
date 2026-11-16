@@ -3,207 +3,137 @@
 # Copyright (C) 2022 Brennen Chiu
 # Copyright (C) 2023-2024 Andrew Rechnitzer
 # Copyright (C) 2024-2026 Colin B. Macdonald
-# Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2025-2026 Aidan Murphy
 
 from django.test import TestCase
 from model_bakery import baker
 
 from plom_server.TestingSupport.utils import config_test
-from plom_server.Papers.models import Image, FixedPage, MobilePage, Bundle, Paper
+from plom_server.Papers.models import (
+    Image,
+    FixedPage,
+    MobilePage,
+    Bundle,
+    Paper,
+    PaperSegment,
+)
+from plom_server.Papers.services import SpecificationService
 from ..services import ManageScanService
 
 
 class ManageScanServiceTests(TestCase):
     """Tests for Progress.services.ManageScanService."""
 
-    @config_test({"test_spec": "demo"})
+    @config_test(
+        {
+            "test_spec": "demo",
+            "num_to_produce": 18,
+        }
+    )
     def setUp(self):
+        # make a spec and a paper
+        paper_segments_dict = {
+            p.paper_number: PaperSegment.objects.filter(paper=p)
+            for p in Paper.objects.all()
+        }
+
+        img = baker.make(Image)
+
+        spec = SpecificationService.get_the_spec()
+
+        # quick and nasty push all pages from all papers
+        # this is abhorrently inefficient (generates many db queries)
+        for paper_segments in paper_segments_dict.values():
+            for pagenum in SpecificationService.get_list_of_pages():
+                fp = baker.make(FixedPage, page_number=pagenum, image=img)
+                if pagenum == spec["id"]:
+                    seg = paper_segments.get(segment_type=PaperSegment.ID)
+                    fp.paper_segments.add(seg)
+                if pagenum in spec["doNotMarkPages"]:
+                    seg = paper_segments.get(segment_type=PaperSegment.DNM)
+                    fp.paper_segments.add(seg)
+                for qidx_str, q_dict in spec["question"].items():
+                    if pagenum not in q_dict["pages"]:
+                        continue
+                    seg = paper_segments.get(question_index=int(qidx_str))
+                    fp.paper_segments.add(seg)
+
         self.bundle = baker.make(
             Bundle,
             pdf_hash="qwerty",
         )
-        # make some papers
+
+        # push some mobile pages, and remove some fixedpages:
+        paper_dict = {p.paper_number: p for p in Paper.objects.all()}
         # * 1 has all fixed-page images  (6 scanned pages) and 1 mobile page for Q1.
-        # * 1,2,3,4 with fixed-page images  (6*4 scanned pages)
-        # * 6,7 = 2 scanned fixed pages, 4 unscanned = incomplete  (2*2 scanned pages)
-        # * 8,9 = completely unscanned = unused
-        # * 10,11 = 2 scanned fixed pages, 4 unscanned, 2 mobile pages = incomplete  (2*2 scanned, 2*2 mobile)
-        # * 12,13,14,15 = three mobile pages each (questions 1, 2, 3). (3*2 mobile)
-        ord = 0
-        # make the 5 complete papers
-        for paper_number in [1]:
-            paper = baker.make(Paper, paper_number=paper_number)
-            for pg in range(1, 7):
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(
-                    FixedPage,
-                    paper=paper,
-                    image=img,
-                    version=1,
-                    page_number=pg,
-                    page_type=FixedPage.QUESTIONPAGE,
-                )
-            for qn in [1]:
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(MobilePage, paper=paper, question_index=qn, image=img)
-        # now make the other 4 papers, all fixed, but no mobile pages
-        for paper_number in [2, 3, 4, 5]:
-            paper = baker.make(Paper, paper_number=paper_number)
-            for pg in range(1, 7):
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(
-                    FixedPage,
-                    paper=paper,
-                    image=img,
-                    version=1,
-                    page_number=pg,
-                    page_type=FixedPage.QUESTIONPAGE,
-                )
-
-        # make 2 papers with 2 pages with images and 4 without (ie an incomplete paper)
-        for paper_number in [6, 7]:
-            paper = baker.make(Paper, paper_number=paper_number)
-            for pg in range(1, 3):
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(
-                    FixedPage,
-                    paper=paper,
-                    image=img,
-                    version=1,
-                    page_number=pg,
-                    page_type=FixedPage.QUESTIONPAGE,
-                )
-            for pg in range(3, 7):
-                baker.make(
-                    FixedPage,
-                    paper=paper,
-                    image=None,
-                    version=1,
-                    page_number=pg,
-                    page_type=FixedPage.QUESTIONPAGE,
-                )
-
-        # make another 2 unused papers - no images at all
-        for paper_number in [8, 9]:
-            paper = baker.make(Paper, paper_number=paper_number)
-            for pg in range(1, 7):
-                baker.make(
-                    FixedPage,
-                    paper=paper,
-                    image=None,
-                    version=1,
-                    page_number=pg,
-                    page_type=FixedPage.QUESTIONPAGE,
-                )
-
-        # make another 2 papers with 2 pages with images and 4 without (ie an incomplete paper), but 2 mobile pages (for q 1,2)
-        for paper_number in [10, 11]:
-            paper = baker.make(Paper, paper_number=paper_number)
-            for pg in range(1, 3):
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(
-                    FixedPage,
-                    paper=paper,
-                    image=img,
-                    version=1,
-                    page_number=pg,
-                    page_type=FixedPage.QUESTIONPAGE,
-                )
-            for pg in range(3, 7):
-                baker.make(
-                    FixedPage,
-                    paper=paper,
-                    image=None,
-                    version=1,
-                    page_number=pg,
-                    page_type=FixedPage.QUESTIONPAGE,
-                )
-            for qn in range(1, 3):
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(MobilePage, paper=paper, question_index=qn, image=img)
-
-        # make 3 papers with 3 mobile pages and all fixed pages unscanned ("complete")
-        for paper_number in [12, 13, 14]:
-            paper = baker.make(Paper, paper_number=paper_number)
-            for pg in range(1, 7):
-                baker.make(
-                    FixedPage,
-                    paper=paper,
-                    image=None,
-                    version=1,
-                    page_number=pg,
-                    page_type=FixedPage.QUESTIONPAGE,
-                )
-            for qn in range(1, 4):
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(MobilePage, paper=paper, question_index=qn, image=img)
-
-        # make 1 paper with 4 mobile pages and all fixed pages unscanned ("complete")
-        paper_number = 15
-        paper = baker.make(Paper, paper_number=paper_number)
-        for pg in range(1, 7):
-            baker.make(
-                FixedPage,
-                paper=paper,
-                image=None,
-                version=1,
-                page_number=pg,
-                page_type=FixedPage.QUESTIONPAGE,
-            )
-        for qn in range(1, 4):
-            ord += 1
-            img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-            baker.make(MobilePage, paper=paper, question_index=qn, image=img)
-        # The DNM page shouldn't change anything about this paper's 'completeness'
-        img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-        baker.make(
-            MobilePage, paper=paper, question_index=MobilePage.DNM_qidx, image=img
+        mp = baker.make(MobilePage, image=img)
+        mp.paper_segments.add(
+            PaperSegment.objects.get(paper=paper_dict[1], question_index=1)
         )
 
-        # make 2 papers with 2 mobile pages and all fixed pages unscanned ("incomplete")
-        for paper_number in [16, 17]:
-            paper = baker.make(Paper, paper_number=paper_number)
-            for pg in range(1, 7):
-                baker.make(
-                    FixedPage,
-                    paper=paper,
-                    image=None,
-                    version=1,
-                    page_number=pg,
-                    page_type=FixedPage.QUESTIONPAGE,
-                )
-            for qn in range(1, 3):
-                ord += 1
-                img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-                baker.make(MobilePage, paper=paper, question_index=qn, image=img)
+        # * 2,3,4,5 with fixed-page images  (6*4 scanned pages)
 
-        # make 1 paper with 3 mobile pages and all fixed pages unscanned ("incomplete")
-        paper_number = 18
-        paper = baker.make(Paper, paper_number=paper_number)
-        for pg in range(1, 7):
-            baker.make(
-                FixedPage,
-                paper=paper,
-                image=None,
-                version=1,
-                page_number=pg,
-                page_type=FixedPage.QUESTIONPAGE,
+        # no action needed
+
+        # * 6,7 = 2 scanned fixed pages, 4 unscanned = incomplete  (2*2 scanned pages)
+        papers = [paper_dict[6], paper_dict[7]]
+        pagenums = [3, 4, 5, 6]
+        FixedPage.objects.filter(
+            paper_segments__paper__in=papers, page_number__in=pagenums
+        ).distinct().delete()
+
+        # * 8,9 = completely unscanned = unused
+        papers = [paper_dict[8], paper_dict[9]]
+        FixedPage.objects.filter(paper_segments__paper__in=papers).distinct().delete()
+
+        # * 10,11 = 2 scanned fixed pages, 4 unscanned, 2 mobile pages = incomplete  (2*2 scanned, 2*2 mobile)
+        papers = [paper_dict[10], paper_dict[11]]
+        pagenums = [3, 4, 5, 6]
+        FixedPage.objects.filter(
+            paper_segments__paper__in=papers, page_number__in=pagenums
+        ).distinct().delete()
+
+        for p in papers:
+            mp = baker.make(MobilePage, image=img)
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=1))
+            mp = baker.make(MobilePage, image=img)
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=2))
+
+        # * 12,13,14 = three mobile pages each (questions 1, 2, 3). (3*3 mobile)
+        #   15 = four mobile pages (questions 1, 2, 3, and a DNM) - (4*1 mobile)
+        papers = [paper_dict[12], paper_dict[13], paper_dict[14], paper_dict[15]]
+        FixedPage.objects.filter(paper_segments__paper__in=papers).distinct().delete()
+
+        for p in papers:
+            mp = baker.make(MobilePage, image=img)
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=1))
+            mp = baker.make(MobilePage, image=img)
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=2))
+            mp = baker.make(MobilePage, image=img)
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=3))
+
+        mp = baker.make(MobilePage, image=img)
+        mp.paper_segments.add(
+            PaperSegment.objects.get(
+                paper=paper_dict[15], segment_type=PaperSegment.DNM
             )
-        for qn in range(1, 3):
-            ord += 1
-            img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-            baker.make(MobilePage, paper=paper, question_index=qn, image=img)
-        # The DNM page shouldn't change anything about this paper's 'completeness'
-        img = baker.make(Image, bundle=self.bundle, bundle_order=ord)
-        baker.make(
-            MobilePage, paper=paper, question_index=MobilePage.DNM_qidx, image=img
+        )
+
+        # * 16, 17 = two mobile pages, no fixed pages (incomplete)
+        #   18 = three mobile pages (one is a DNM), no fixed pages (incomplete)
+        papers = [paper_dict[16], paper_dict[17], paper_dict[18]]
+        FixedPage.objects.filter(paper_segments__paper__in=papers).distinct().delete()
+
+        for p in papers:
+            mp = baker.make(MobilePage, image=img)
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=1))
+            mp = baker.make(MobilePage, image=img)
+            mp.paper_segments.add(PaperSegment.objects.get(paper=p, question_index=2))
+        mp = baker.make(MobilePage, image=img)
+        mp.paper_segments.add(
+            PaperSegment.objects.get(
+                paper=paper_dict[18], segment_type=PaperSegment.DNM
+            )
         )
 
         return super().setUp()
@@ -219,9 +149,12 @@ class ManageScanServiceTests(TestCase):
         # * 15 = four mobile pages (questions 1, 2, 3, DNM). (1*4 mobile)
         # * 16,17 = two mobile pages each (questions 1, 2). (2*2 mobile)
         # * 18 = two mobile pages each (questions 1, 2, DNM). (1*3 mobile)
+
+        # Check the setup for explanations of these magic nums,
+        # but roughly: papercount*pagecount
         mss = ManageScanService()
         assert ManageScanService.get_total_papers() == 18
-        assert mss.get_total_fixed_pages() == 18 * 6
+        assert mss.get_total_fixed_pages() == 5 * 6 + 2 * 2 + 2 * 2
         assert mss.get_total_mobile_pages() == 1 + 2 * 2 + 3 * 3 + 1 * 4 + 2 * 2 + 3 * 1
         assert (
             mss.get_number_of_scanned_pages()
@@ -245,11 +178,11 @@ class ManageScanServiceTests(TestCase):
         # 'page_pk': 211, 'img_pk': 142}, {'status': 'present',
         # 'page_number': 2, 'page_pk': 212, 'img_pk': 143},
         # {'status': 'missing', 'page_number': 3, 'page_pk': 213,
-        # 'kind': 'QuestionPage'}, {'status': 'missing',
-        # 'page_number': 4, 'page_pk': 214, 'kind': 'QuestionPage'},
+        # 'contents': [1]}, {'status': 'missing',
+        # 'page_number': 4, 'page_pk': 214, 'contents': [2]},
         # {'status': 'missing', 'page_number': 5, 'page_pk': 215,
-        # 'kind': 'QuestionPage'}, {'status': 'missing',
-        # 'page_number': 6, 'page_pk': 216, 'kind': 'QuestionPage'}],
+        # "contents": [3]}, {'status': 'missing',
+        # 'page_number': 6, 'page_pk': 216, 'contents': [3]}],
         # 'mobile': []},
         #
         # papers 16, 17, 18 also incomplete - should return dict of the form
@@ -273,7 +206,8 @@ class ManageScanServiceTests(TestCase):
             for pg in range(3, 7):
                 assert f_pg_data[pg - 1]["status"] == "missing"
                 assert f_pg_data[pg - 1]["page_number"] == pg
-                assert f_pg_data[pg - 1]["kind"] == "QuestionPage"
+                # TODO: check contents
+                # assert f_pg_data[pg - 1]["contents"] == [1,2,id,dnm]
                 # not testing value of page_pk
                 assert "page_pk" in f_pg_data[pg - 1]
                 # the image should be missing
@@ -294,15 +228,16 @@ class ManageScanServiceTests(TestCase):
             for pg in range(3, 7):
                 assert f_pg_data[pg - 1]["status"] == "missing"
                 assert f_pg_data[pg - 1]["page_number"] == pg
-                assert f_pg_data[pg - 1]["kind"] == "QuestionPage"
+                # TODO: check contents
+                # assert f_pg_data[pg - 1]["contents"] == [1,2,id,dnm]
                 # not testing value of page_pk
                 assert "page_pk" in f_pg_data[pg - 1]
                 # the image should be missing
                 assert "img_pk" not in f_pg_data[pg - 1]
             for pg in range(1, 3):
-                assert (
-                    m_pg_data[pg - 1]["question_idx"] == pg
-                )  # 7th, 8th entries are q's 1,2.
+                assert m_pg_data[pg - 1]["question_idx_list"] == [
+                    pg
+                ]  # 7th, 8th entries are q's 1,2.
                 assert (
                     "img_pk" in m_pg_data[pg - 1]
                 )  # not testing the actual value of image_pk
@@ -315,9 +250,9 @@ class ManageScanServiceTests(TestCase):
             assert len(f_pg_data) == 0
             assert len(m_pg_data) == 2
             for pg in range(1, 3):
-                assert (
-                    m_pg_data[pg - 1]["question_idx"] == pg
-                )  # 7th, 8th entries are q's 1,2.
+                assert m_pg_data[pg - 1]["question_idx_list"] == [
+                    pg
+                ]  # 7th, 8th entries are q's 1,2.
                 assert (
                     "img_pk" in m_pg_data[pg - 1]
                 )  # not testing the actual value of image_pk
@@ -329,9 +264,9 @@ class ManageScanServiceTests(TestCase):
             m_pg_data = mss_incomplete[pn]["mobile"]
             assert len(f_pg_data) == 0
             assert len(m_pg_data) == 3
-            assert m_pg_data[0]["question_idx"] == MobilePage.DNM_qidx
-            assert m_pg_data[1]["question_idx"] == 1
-            assert m_pg_data[2]["question_idx"] == 2
+            assert m_pg_data[0]["question_idx_list"] == [1]
+            assert m_pg_data[1]["question_idx_list"] == [2]
+            assert m_pg_data[2]["question_idx_list"] == [None]  # DNM page
             for pg in range(1, 3):
                 assert (
                     "img_pk" in m_pg_data[pg - 1]
@@ -358,7 +293,7 @@ class ManageScanServiceTests(TestCase):
                 )  # not testing the actual value of image_pk
 
             for qn in [1]:  # is the 7th page of the test
-                self.assertEqual(m_page_data[0]["question_idx"], qn)
+                self.assertEqual(m_page_data[0]["question_idx_list"], [qn])
                 assert (
                     "img_pk" in m_page_data[qn - 1]
                 )  # not testing the actual value of image_pk
@@ -376,7 +311,7 @@ class ManageScanServiceTests(TestCase):
             assert pn in mss_complete
             m_page_data = mss_complete[pn]["mobile"]
             for qn in range(1, 4):
-                self.assertEqual(m_page_data[qn - 1]["question_idx"], qn)
+                self.assertEqual(m_page_data[qn - 1]["question_idx_list"], [qn])
                 assert (
                     "img_pk" in m_page_data[qn - 1]
                 )  # not testing the actual value of image_pk
@@ -384,10 +319,10 @@ class ManageScanServiceTests(TestCase):
         for pn in [15]:
             assert pn in mss_complete
             m_page_data = mss_complete[pn]["mobile"]
-            self.assertEqual(m_page_data[0]["question_idx"], MobilePage.DNM_qidx)
-            self.assertEqual(m_page_data[1]["question_idx"], 1)
-            self.assertEqual(m_page_data[2]["question_idx"], 2)
-            self.assertEqual(m_page_data[3]["question_idx"], 3)
+            self.assertEqual(m_page_data[0]["question_idx_list"], [1])
+            self.assertEqual(m_page_data[1]["question_idx_list"], [2])
+            self.assertEqual(m_page_data[2]["question_idx_list"], [3])
+            self.assertEqual(m_page_data[3]["question_idx_list"], [None])  # DNM page
             for qn in range(1, 5):
                 assert (
                     "img_pk" in m_page_data[qn - 1]

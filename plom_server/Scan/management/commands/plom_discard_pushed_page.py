@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2024 Andrew Rechnitzer
 # Copyright (C) 2023-2024 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 from typing import Union
 
@@ -22,7 +23,6 @@ class Command(BaseCommand):
         *,
         fixedpage_pk: Union[int, None] = None,
         mobilepage_pk: Union[int, None] = None,
-        really_do_it: bool = False,
     ):
         mds = ManageDiscardService()
 
@@ -31,7 +31,6 @@ class Command(BaseCommand):
                 username,
                 fixedpage_pk=fixedpage_pk,
                 mobilepage_pk=mobilepage_pk,
-                dry_run=not really_do_it,
             )
         except ValueError as e:
             raise CommandError(e)
@@ -54,17 +53,10 @@ class Command(BaseCommand):
             type=int,
             help="The pk of the mobilepage to be discarded",
         )
-        parser.add_argument(
-            "-y",
-            "--yes",
-            action="store_true",
-            help="By default this command does a dry-run of the discard. Add this flag to actually do the discard.",
-        )
 
     def handle(self, *args, **options):
         self.discard_pushed_page(
             options["username"],
             fixedpage_pk=options["fixed"],
             mobilepage_pk=options["mobile"],
-            really_do_it=options["yes"],
         )

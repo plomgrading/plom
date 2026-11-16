@@ -25,7 +25,9 @@ class Command(BaseCommand):
     def forgive_all_missing_dnm_pages(
         self, username: str, *, do_it: bool = False
     ) -> None:
-        list_of_missing_dnm = ForgiveMissingService.get_list_of_all_missing_dnm_pages()
+        list_of_missing_dnm = (
+            ForgiveMissingService.get_list_of_all_missing_purely_dnm_pages()
+        )
         self.stdout.write(f"These are the missing DNM pages: {list_of_missing_dnm}")
         if do_it:
             self.stdout.write("Are you sure? Please enter 'Forgiveness' to proceed.")
