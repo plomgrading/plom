@@ -52,7 +52,9 @@ class PageDataService:
             papernum: paper number
 
         Keyword Args:
-            question_index: restrict by question index, if not None.
+            question_index: Throw an error if out of range for this assessment.
+                Eventually will filter on question index, but API and backwards
+                compatibility prevent this.
             include_idpage (bool): whether to include ID pages in this
                 request (default: False)
             include_dnmpages (bool): whether to include any DNM pages in
@@ -98,7 +100,9 @@ class PageDataService:
             all_paper_segments.exclude(segment_type=PaperSegment.DNM)
 
         # TODO: probably some weird/wrong interactions with "include_idpage"
-        # and "include_dnmpage"
+        # and "include_dnmpage".
+        # We can't filter on the question index yet, uncomment after API
+        # version 119 is deprecated.
         # if question_index is not None:
         #     all_paper_segments.filter(question_index=question_index)
 
