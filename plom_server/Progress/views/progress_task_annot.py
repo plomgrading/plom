@@ -338,12 +338,12 @@ class MarkingTaskReassignView(LeadMarkerOrManagerView):
         if "newUser" not in request.POST:
             return HttpResponse('<b>Error:</b> missing "newUser" variable', status=400)
 
-        new_username = request.POST.get("newUser")
+        new_user_id = request.POST.get("new_user_id")
 
         try:
             MarkingTaskService.reassign_task_to_user(
                 task_pk,
-                new_username=new_username,
+                new_userid=new_user_id,
                 calling_user=request.user,
                 unassign_others=True,
             )
