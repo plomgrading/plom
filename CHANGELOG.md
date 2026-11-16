@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * The `plomgrading/server` container now contains the "static" javascript and css dependencies baked in.
 
 ### Removed
+* The `plom-finish` command line tool, mostly legacy deprecated stuff.
 
 ### Changed
 * Background chores automatically timeout after a certain time (currently 60 minutes by default).

@@ -34,10 +34,7 @@ from .views import (
     FinishReport,
     FinishSolution,
     FinishUnmarked,
-    REPspreadsheet,
-    REPidentified,
-    REPcompletionStatus,
-    REPcoverPageInfo,
+    FinishMarkData,
     SourceOverview,
     SourceDetail,
     SpecificationAPIView,
@@ -141,24 +138,9 @@ urlpatterns = [
         name="api_user_manage",
     ),
     path(
-        "REP/spreadsheet",
-        REPspreadsheet.as_view(),
+        "api/beta/finish/markdata",
+        FinishMarkData.as_view(),
         name="api_REP_spreadsheet",
-    ),
-    path(
-        "REP/identified",
-        REPidentified.as_view(),
-        name="api_REP_identified",
-    ),
-    path(
-        "REP/completionStatus",
-        REPcompletionStatus.as_view(),
-        name="api_REP_completion_status",
-    ),
-    path(
-        "REP/coverPageInfo/<int:papernum>",
-        REPcoverPageInfo.as_view(),
-        name="api_REP_cover_page_info",
     ),
     path(
         "api/v0/spec",
