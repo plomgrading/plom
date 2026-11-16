@@ -176,16 +176,27 @@ def toggle_group_membership(
     else:
         groups.append(group)
 
-    change_user_groups(username, groups, whoami=whoami)
+    change_username_groups(username, groups, whoami=whoami)
+
+
+def change_username_groups(
+    username: str, groups: list[str], *, whoami: str | None = None
+) -> list[str]:
+    """Change to which groups a username belongs, respecting implications."""
+    try:
+        user_obj = User.objects.get_by_natural_key(username)
+    except User.DoesNotExist:
+        raise ValueError(f"Cannot find user with name {username}.")
+    return change_user_groups(user_obj.id, groups, whoami=whoami)
 
 
 def change_user_groups(
-    username: str, groups: list[str], *, whoami: str | None = None
+    user_id: int, groups: list[str], *, whoami: str | None = None
 ) -> list[str]:
     """Change to which groups a user belongs, respecting implications.
 
     Args:
-        username: which user to change.
+        user_id: which user to change.
         groups: which groups we would like them in.
 
     Keywords Args:
@@ -215,9 +226,9 @@ def change_user_groups(
         try:
             # TODO: select for update?  But we never user_obj.save...?
             # TODO: this is something about many-to-many
-            user_obj = User.objects.get_by_natural_key(username)
+            user_obj = User.objects.get(id=user_id)
         except User.DoesNotExist:
-            raise ValueError(f"Cannot find user with name {username}.")
+            raise ValueError(f"Cannot find user id {user_id}.")
 
         # If removing manager access, ensure there will still *be* managers...
         # we're inside an atomic block to prevent races around this.
@@ -226,8 +237,8 @@ def change_user_groups(
             num_managers = User.objects.filter(groups__name="manager").count()
             if num_managers < 2:
                 raise RuntimeError(
-                    f'Removing manager access from "{username}" would'
-                    " leave no manager accounts"
+                    f"Removing manager access from user id {user_id}"
+                    " would leave no manager accounts"
                 )
 
         for g in AuthService.plom_user_groups_list:
@@ -238,9 +249,9 @@ def change_user_groups(
                 _add_user_to_group(user_obj, g)
             else:
                 if whoami is not None:
-                    if whoami == username and g == "manager":
+                    if whoami == user_obj.username and g == "manager":
                         msg = (
-                            f'Cowardly preventing "{username}" from locking'
+                            f'Cowardly preventing "{whoami}" from locking'
                             " themselves out of their own manager account"
                         )
                         log.warning(msg)

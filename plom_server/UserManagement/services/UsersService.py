@@ -94,11 +94,6 @@ def get_user_obj_as_dict_manual(user: User) -> dict[str, Any]:
     }
 
 
-def get_user_as_dict(username: str) -> dict[str, Any]:
-    """Get a User object as a dict."""
-    return model_to_dict(User.objects.get_by_natural_key(username))
-
-
 def delete_user(username: str, requester_id: int | None = None) -> str:
     """Delete a user.
 

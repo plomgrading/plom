@@ -14,6 +14,6 @@ urlpatterns = [
         PasswordChangeRedirectView.as_view(),
         name="self-password-reset",
     ),
-    path("profile/<str:username>", ProfileView.as_view(), name="profile"),
+    path("profile/<int:user_id>", ProfileView.as_view(), name="profile"),
     path("profile/", PrivateProfileView.as_view(), name="private_profile"),
 ]

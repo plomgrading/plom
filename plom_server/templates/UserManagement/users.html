@@ -41,7 +41,7 @@
                     {% for user_dict in user_info_list %}
                         <tr>
                             <td>
-                                <a href="{% url 'profile' user_dict.user.username %}">{{ user_dict.user.username }}</a>
+                                <a href="{% url 'profile' user_dict.user.id %}">{{ user_dict.user.username }}</a>
                                 {% if "admin" in user_dict.groups %}
                                     <br />
                                     <small class="text-muted">change password</small>
