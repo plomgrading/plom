@@ -17,7 +17,7 @@ Overview:
     - tqdm
     - canvasapi
     - exif
-    - plom   (TODO: maybe it even works with `pip install --no-deps plom`)
+    - plom-common
     - tabulate
     - python-dotenv (optional)
   4. Run this script and follow the interactive menus:

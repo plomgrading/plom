@@ -91,8 +91,12 @@
                     <small>Plom v{{ plom_version }}</small>
                 </p>
             </div>
-            <!-- flex-fill here will go off the screen for very wide pages -->
-            <div class="w-100">
+            {% comment %}
+	    flex-fill here will go off the screen for very wide pages.
+	    Use flex-grow instead, and specify min-width 0 so tables are allowed
+	    to shrink.
+            {% endcomment %}
+            <div class="flex-grow-1" style="min-width: 0">
                 <div class="px-2 py-0 d-md-none shadow bg-branded-plom-subtle navbar">
                     <a class="navbar-brand nav-link" href="{% url 'home' %}">
                         {% include "base/plom_logo.html" with height="unset" width="unset" max_width="8rem" %}

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Aidan Murphy
+# Copyright (C) 2026 Colin B. Macdonald
 
 from typing import Any
 
@@ -15,7 +16,7 @@ def check_digit_service_readiness() -> None | str:
     """Check the digit service for readiness.
 
     Returns:
-        Nothing if the service is ready, otherwise a message from the
+        None if the service is ready, otherwise a message from the
         service (hopefully describing the issue).
     """
     try:
@@ -26,13 +27,14 @@ def check_digit_service_readiness() -> None | str:
         ).check_ready()
     except PlomDigitServiceError as e:
         return str(e)
+    return None
 
 
 def check_mcq_service_readiness() -> None | str:
     """Check the mcq service for readiness.
 
     Returns:
-        Nothing if the service is ready, otherwise a message from the
+        None if the service is ready, otherwise a message from the
         service (hopefully describing the issue).
     """
     try:
@@ -43,6 +45,7 @@ def check_mcq_service_readiness() -> None | str:
         ).check_ready()
     except MCQCheckboxMLServiceError as e:
         return str(e)
+    return None
 
 
 def get_external_service_map() -> dict[str, dict[str, Any]]:
