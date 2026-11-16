@@ -39,7 +39,7 @@ urlpatterns = [
         name="enableMarkers",
     ),
     path(
-        "toggleGroup/<str:username>/<str:group>",
+        "toggleGroup/<int:user_id>/<str:group>",
         views.UserToggleGroup.as_view(),
         name="toggleGroup",
     ),

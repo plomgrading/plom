@@ -122,11 +122,11 @@ class BulkDisableScannersView(ManagerRequiredView):
 class UserToggleGroup(ManagerRequiredView):
     """Class to toggle group membership."""
 
-    def post(self, request: HttpRequest, *, username: str, group: str) -> HttpResponse:
-        """Post a username and group to toggle membership."""
+    def post(self, request: HttpRequest, *, user_id: int, group: str) -> HttpResponse:
+        """Post a user_id and group to toggle membership."""
         try:
             PermissionChanger.toggle_group_membership(
-                username, group, whoami=request.user.username
+                user_id, group, whoami=request.user.username
             )
         except (ValueError, RuntimeError) as e:
             return HttpResponse(f"<b>Error:</b> {e}", status=400)

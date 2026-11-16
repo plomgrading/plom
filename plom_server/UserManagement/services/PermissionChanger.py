@@ -26,6 +26,15 @@ def get_users_groups(username: str) -> list[str]:
     return _get_users_groups(user_obj)
 
 
+def get_user_id_groups(user_id: int) -> list[str]:
+    """Get a list of groups (as strings) from a user id."""
+    try:
+        user_obj = User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        raise ValueError(f"No such user id {user_id}")
+    return _get_users_groups(user_obj)
+
+
 def _get_users_groups(user_obj: User) -> list[str]:
     return list(user_obj.groups.values_list("name", flat=True))
 
@@ -151,14 +160,14 @@ def toggle_lead_marker_group_membership(username: str) -> None:
 
 
 def toggle_group_membership(
-    username: str, group: str, *, whoami: str | None = None
+    user_id: int, group: str, *, whoami: str | None = None
 ) -> None:
     """Toggle a user's membership in a specified group.
 
     Essentially a wrapper for :func:`change_user_groups`.
 
     Args:
-        username: the user to change.
+        user_id: the user to change.
         group: the group to attempt to add/remove the user to.
 
     Keyword Args:
@@ -169,25 +178,12 @@ def toggle_group_membership(
     Returns:
         Nothing.
     """
-    groups = get_users_groups(username)
-
+    groups = get_user_id_groups(user_id)
     if group in groups:
         groups.remove(group)
     else:
         groups.append(group)
-
-    change_username_groups(username, groups, whoami=whoami)
-
-
-def change_username_groups(
-    username: str, groups: list[str], *, whoami: str | None = None
-) -> list[str]:
-    """Change to which groups a username belongs, respecting implications."""
-    try:
-        user_obj = User.objects.get_by_natural_key(username)
-    except User.DoesNotExist:
-        raise ValueError(f"Cannot find user with name {username}.")
-    return change_user_groups(user_obj.id, groups, whoami=whoami)
+    change_user_groups(user_id, groups, whoami=whoami)
 
 
 def change_user_groups(

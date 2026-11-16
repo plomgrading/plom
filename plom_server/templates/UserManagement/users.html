@@ -77,7 +77,7 @@
                                                value="{{ group_name }}-{{ user_dict.user.id }}"
                                                hx-trigger="change"
                                                hx-target-error="closest div"
-                                               hx-post="{% url 'toggleGroup' user_dict.user.username group_name %}"
+                                               hx-post="{% url 'toggleGroup' user_dict.user.id group_name %}"
                                                aria-label="{{ user_dict.user.username }} is {{ group_name }}"
                                                autocomplete="off"
                                                {% if group_name in user_dict.groups %}checked{% endif %}>
