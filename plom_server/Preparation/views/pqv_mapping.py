@@ -118,9 +118,8 @@ class PQVMappingDeleteView(ManagerRequiredView):
 
 
 class PQVMappingView(ManagerRequiredView):
-    def build_context(self) -> dict[str, Any]:
+    def _build_context(self) -> dict[str, Any]:
         """Retrieve various information related to papers in DB."""
-        context = super().build_context()
         if not SpecificationService.is_there_a_spec():
             raise PlomDependencyConflict(
                 "DB papers cannot be created before the assessment specification."
@@ -154,7 +153,7 @@ class PQVMappingView(ManagerRequiredView):
             writer.writerows([row1, row2])
             custom_pqv_csv_template = iostream.getvalue()
 
-        _context = {
+        context = {
             "question_indices": question_indices,
             "question_labels_html": question_triples,
             "question_labels_selection_html": selection_dict,
@@ -170,7 +169,6 @@ class PQVMappingView(ManagerRequiredView):
             "evacuate_in_progress": PaperCreatorService.is_evacuate_in_progress(),
             "custom_pqv_csv_template": custom_pqv_csv_template,
         }
-        context.update(_context)
 
         prenamed_papers_list = list(StagingStudentService.get_prenamed_papers().keys())
 
@@ -210,7 +208,7 @@ class PQVMappingView(ManagerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
         """Render page for paper DB and qvmap management."""
         try:
-            context = self.build_context()
+            context = self._build_context()
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")
             return redirect(reverse("prep_conflict"))

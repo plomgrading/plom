@@ -12,19 +12,16 @@ from ..services import SolnSourceService, BuildSolutionService
 
 class SolnHomeView(ManagerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         if not SpecificationService.is_there_a_spec():
-            return render(request, "Finish/finish_no_spec.html", context=context)
+            return render(request, "Finish/finish_no_spec.html")
         all_soln_pdf_present = SolnSourceService().are_all_solution_pdf_present()
-        context.update(
-            {
-                "is_there_a_spec": SpecificationService.is_there_a_spec(),
-                "is_there_a_soln_spec": SolnSpecService.is_there_a_soln_spec(),
-                "num_versions": SpecificationService.get_n_versions(),
-                "number_of_soln_source_pdfs": SolnSourceService().get_number_of_solution_pdf(),
-                "all_soln_pdf_present": all_soln_pdf_present,
-            }
-        )
+        context = {
+            "is_there_a_spec": SpecificationService.is_there_a_spec(),
+            "is_there_a_soln_spec": SolnSpecService.is_there_a_soln_spec(),
+            "num_versions": SpecificationService.get_n_versions(),
+            "number_of_soln_source_pdfs": SolnSourceService().get_number_of_solution_pdf(),
+            "all_soln_pdf_present": all_soln_pdf_present,
+        }
         if all_soln_pdf_present:
             bss = BuildSolutionService()
             all_paper_status = bss.get_all_paper_status_for_solution_build()

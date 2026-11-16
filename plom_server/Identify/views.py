@@ -30,11 +30,8 @@ from .services import IDReaderService, IDProgressService
 
 class IDPredictionView(IdentifierOrManagerView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         id_reader_task_status = IDReaderService.get_id_reader_background_chore_status()
-        context.update({"id_reader_task_status": id_reader_task_status})
 
-        # get all predictions.
         all_predictions = IDReaderService.get_ID_predictions()
         id_task_info = IDProgressService().get_all_id_task_info()
         # massage it into a table
@@ -57,14 +54,12 @@ class IDPredictionView(IdentifierOrManagerView):
                         {"identified": id_task_info[pn]["student_id"]}
                     )
 
-        context.update(
-            {
-                "predictions": prediction_table,
-                "list_of_ML_predictors": IDReaderService.all_ML_ID_predictor_names(),
-                "student_list_present": StagingStudentService.are_there_students(),
-            }
-        )
-
+        context = {
+            "id_reader_task_status": id_reader_task_status,
+            "predictions": prediction_table,
+            "list_of_ML_predictors": IDReaderService.all_ML_ID_predictor_names(),
+            "student_list_present": StagingStudentService.are_there_students(),
+        }
         return render(request, "Identify/id_prediction_home.html", context)
 
 

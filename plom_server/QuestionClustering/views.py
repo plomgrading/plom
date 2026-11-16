@@ -176,27 +176,22 @@ class Debug(ManagerRequiredView):
         return render(request, "QuestionClustering/clustering_jobs.html")
 
 
-# ====== Clustering Home Page (choose q, v, page) =======
 class QuestionClusteringHomeView(ManagerRequiredView):
-    """Render clustering home page for choosing question-version pair for clustering."""
+    """View of the clustering landing page for choosing question-version pair for clustering."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Render clustering home page for choosing question-version pair for clustering."""
-        context = self.build_context()
         if not SpecificationService.is_there_a_spec():
-            return render(request, "Finish/finish_no_spec.html", context=context)
+            return render(request, "Finish/finish_no_spec.html")
 
-        context.update(
-            {
-                "version_list": SpecificationService.get_list_of_versions(),
-                "q_idx_label_pairs": SpecificationService.get_question_index_label_pairs(),
-                "q_idx_to_pages": SpecificationService.get_question_pages(),
-            }
-        )
+        context = {
+            "version_list": SpecificationService.get_list_of_versions(),
+            "q_idx_label_pairs": SpecificationService.get_question_index_label_pairs(),
+            "q_idx_to_pages": SpecificationService.get_question_pages(),
+        }
         return render(request, "QuestionClustering/home.html", context)
 
 
-# ========== Rectangle selector for clustering ===============
 class SelectRectangleForClusteringView(ManagerRequiredView):
     """Render rectangle selection used for clustering.
 
@@ -211,7 +206,6 @@ class SelectRectangleForClusteringView(ManagerRequiredView):
         self, request: HttpRequest, version: int, qidx: int, page: int
     ) -> HttpResponse:
         """Display rectangle extractor page for selecting region for clustering."""
-        context = self.build_context()
         try:
             qr_info = get_reference_qr_coords_for_page(page, version=version)
         except ValueError as err:
@@ -236,18 +230,16 @@ class SelectRectangleForClusteringView(ManagerRequiredView):
         else:
             init = []
 
-        context.update(
-            {
-                "version": version,
-                "page_num": page,
-                "qr_info": qr_info,
-                "top_left": rect_top_left,
-                "bottom_right": rect_bottom_right,
-                "q_label": SpecificationService.get_question_label(qidx),
-                "regions_data": regions,
-                "initial_rectangle_01": init,
-            }
-        )
+        context = {
+            "version": version,
+            "page_num": page,
+            "qr_info": qr_info,
+            "top_left": rect_top_left,
+            "bottom_right": rect_bottom_right,
+            "q_label": SpecificationService.get_question_label(qidx),
+            "regions_data": regions,
+            "initial_rectangle_01": init,
+        }
         return render(request, "QuestionClustering/select.html", context)
 
     def post(
@@ -323,7 +315,6 @@ class DetectMCQBoxesView(ManagerRequiredView):
         )
 
 
-# ======== Page to preview selected regions ===============
 class PreviewSelectedRectsView(ManagerRequiredView):
     """Render page to show previews of selected regions.
 
@@ -339,8 +330,6 @@ class PreviewSelectedRectsView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Display the page with previews of selected regions for clustering."""
-        context = self.build_context()
-
         params = request.GET
         page_num = int(params["page_num"])
         version = int(params["version"])
@@ -351,6 +340,7 @@ class PreviewSelectedRectsView(ManagerRequiredView):
             page_num, version=version, limit=num_previews
         )
 
+        context = {}
         initial: dict[str, int | float | str] = {
             "question": int(params["question_index"]),
             "version": version,
@@ -432,27 +422,20 @@ class PreviewSelectedRectsView(ManagerRequiredView):
             return render(request, "QuestionClustering/show_rectangles.html")
 
 
-# ============== List of clustering jobs page (table of jobs) =====================
 class QuestionClusteringJobsHome(ManagerRequiredView):
-    """Render the page with all clustering jobs."""
+    """View for making a list of all clustering jobs."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """Render the page with all clustering jobs."""
-        context = self.build_context()
+        """Render a page with a list of all clustering jobs."""
         if not SpecificationService.is_there_a_spec():
-            return render(request, "Finish/finish_no_spec.html", context=context)
-
-        qcs = QuestionClusteringService()
-        tasks = qcs.get_question_clustering_tasks()
-
-        context.update(
-            {
-                "version_list": SpecificationService.get_list_of_versions(),
-                "q_idx_label_pairs": SpecificationService.get_question_index_label_pairs(),
-                "q_idx_to_pages": SpecificationService.get_question_pages(),
-                "tasks": tasks,
-            }
-        )
+            return render(request, "Finish/finish_no_spec.html")
+        tasks = QuestionClusteringService().get_question_clustering_tasks()
+        context = {
+            "version_list": SpecificationService.get_list_of_versions(),
+            "q_idx_label_pairs": SpecificationService.get_question_index_label_pairs(),
+            "q_idx_to_pages": SpecificationService.get_question_pages(),
+            "tasks": tasks,
+        }
         return render(request, "QuestionClustering/clustering_jobs.html", context)
 
 

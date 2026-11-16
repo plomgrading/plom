@@ -17,7 +17,6 @@ class BuildSolutionsView(ManagerRequiredView):
     def get(self, request):
         # Note: uses the symbolic constants defined in HueyTaskTracker
         bss = BuildSolutionService()
-        context = self.build_context()
         all_paper_status = bss.get_all_paper_status_for_solution_build()
 
         # Compute some counts required for the page
@@ -44,17 +43,15 @@ class BuildSolutionsView(ManagerRequiredView):
             [1 for x in all_paper_status if x["build_soln_status"] == "Complete"]
         )
 
-        context.update(
-            {
-                "papers": all_paper_status,
-                "n_papers": n_papers,
-                "n_ready": n_ready,
-                "n_outdated": n_outdated,
-                "n_errors": n_errors,
-                "n_complete": n_complete,
-                "n_queued": n_queued,
-            }
-        )
+        context = {
+            "papers": all_paper_status,
+            "n_papers": n_papers,
+            "n_ready": n_ready,
+            "n_outdated": n_outdated,
+            "n_errors": n_errors,
+            "n_complete": n_complete,
+            "n_queued": n_queued,
+        }
         return render(request, "Finish/build_soln.html", context=context)
 
 

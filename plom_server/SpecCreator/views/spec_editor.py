@@ -29,9 +29,10 @@ class SpecEditorView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Serves the TOML editor template."""
-        context = self.build_context()
-        context.update({"editable_toml": ""})
-        context.update({"is_there_a_spec": SpecificationService.is_there_a_spec()})
+        context = {
+            "editable_toml": "",
+            "is_there_a_spec": SpecificationService.is_there_a_spec(),
+        }
         if SpecificationService.is_there_a_spec():
             toml = SpecificationService.get_the_spec_as_toml()
             context.update({"editable_toml": toml})
@@ -44,14 +45,11 @@ class SpecEditorView(ManagerRequiredView):
         little blob of validation output, and (on success) to push the
         spec.
         """
-        context = self.build_context()
-        context.update(
-            {
-                "success": False,
-                "msg": "Not able to accept that specification",
-                "error_list": [],
-            }
-        )
+        context = {
+            "success": False,
+            "msg": "Not able to accept that specification",
+            "error_list": [],
+        }
         data = request.POST
 
         gave_toml_file = data.get("which_action") == "upload_file"

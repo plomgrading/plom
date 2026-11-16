@@ -54,7 +54,7 @@ def _task_context_and_status() -> tuple[dict[str, Any], int]:
     n_running = BuildPapersService.get_n_tasks_started_but_not_complete()
     poll = n_running > 0
 
-    d = {
+    context = {
         "tasks": task_context,
         "pdf_errors": BuildPapersService.are_there_errors(),
         "message": msg,
@@ -63,7 +63,7 @@ def _task_context_and_status() -> tuple[dict[str, Any], int]:
         "db_initialised": db_initialised,
         "papers_built": n_complete > 0,
     }
-    return d, status
+    return context, status
 
 
 class BuildPaperPDFs(ManagerRequiredView):
@@ -74,8 +74,7 @@ class BuildPaperPDFs(ManagerRequiredView):
 
         The main content will be filled-in / updated via htmx calls.
         """
-        context = self.build_context()
-        return render(request, "BuildPaperPDF/build_paper_pdfs.html", context)
+        return render(request, "BuildPaperPDF/build_paper_pdfs.html")
 
 
 class UpdatePDFTable(ManagerRequiredView):
@@ -83,9 +82,7 @@ class UpdatePDFTable(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Render a table of the built PDF files."""
-        context = self.build_context()
-        d, status = _task_context_and_status()
-        context.update(d)
+        context, status = _task_context_and_status()
         return render(
             request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
         )
@@ -133,9 +130,7 @@ class StartAllPDFs(ManagerRequiredView):
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))
 
-        context = self.build_context()
-        d, status = _task_context_and_status()
-        context.update(d)
+        context, status = _task_context_and_status()
         return render(
             request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
         )
@@ -152,9 +147,7 @@ class StartOnePDF(ManagerRequiredView):
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))
 
-        context = self.build_context()
-        d, status = _task_context_and_status()
-        context.update(d)
+        context, status = _task_context_and_status()
         return render(
             request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
         )
@@ -167,9 +160,7 @@ class CancelAllPDFs(ManagerRequiredView):
         """Posting here tries to cancel any queued PDF file builds."""
         BuildPapersService.try_to_cancel_all_queued_tasks()
 
-        context = self.build_context()
-        d, status = _task_context_and_status()
-        context.update(d)
+        context, status = _task_context_and_status()
         return render(
             request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
         )
@@ -183,9 +174,7 @@ class RetryAllPDF(ManagerRequiredView):
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))
 
-        context = self.build_context()
-        d, status = _task_context_and_status()
-        context.update(d)
+        context, status = _task_context_and_status()
         return render(
             request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
         )

@@ -32,8 +32,6 @@ class ProgressMarkingTaskFilterView(LeadMarkerOrManagerView):
     def get(self, request: HttpRequest) -> HttpResponse:
         mss = MarkingStatsService()
 
-        context = self.build_context()
-
         paper = request.GET.get("paper", "*")
         question = request.GET.get("question", "*")
         if question == "*":
@@ -74,26 +72,24 @@ class ProgressMarkingTaskFilterView(LeadMarkerOrManagerView):
         if (4, "Out Of Date") in status_list:
             status_list.remove((4, "Out Of Date"))
 
-        context.update(
-            {
-                "paper": paper,
-                "question": question,
-                "question_index_label_pairs": question_index_label_pairs,
-                "question_label": html.escape(question_label),
-                "version": version,
-                "username": username,
-                "score": score,
-                "status": status,
-                "the_tag": the_tag,
-                "paper_list": paper_list,
-                "version_list": version_list,
-                "mark_list": mark_list,
-                "username_list": mss.get_list_of_users_who_marked_anything(),
-                "tag_list": tag_list,
-                "status_list": status_list,
-                "status_label": status_label,
-            }
-        )
+        context = {
+            "paper": paper,
+            "question": question,
+            "question_index_label_pairs": question_index_label_pairs,
+            "question_label": html.escape(question_label),
+            "version": version,
+            "username": username,
+            "score": score,
+            "status": status,
+            "the_tag": the_tag,
+            "paper_list": paper_list,
+            "version_list": version_list,
+            "mark_list": mark_list,
+            "username_list": mss.get_list_of_users_who_marked_anything(),
+            "tag_list": tag_list,
+            "status_list": status_list,
+            "status_label": status_label,
+        }
 
         # if all filters set to * then ask user to set at least one
         # don't actually filter **all** tasks
@@ -180,18 +176,15 @@ class ProgressMarkingTaskDetailsView(LeadMarkerOrManagerView):
         _, question_label_html = SpecificationService.get_question_label_str_and_html(
             task_obj.question_index
         )
-        context = self.build_context()
-        context.update(
-            {
-                "task_pk": task_pk,
-                "paper_number": task_obj.paper.paper_number,
-                "question_idx": task_obj.question_index,
-                "question_label_html": question_label_html,
-                "version": task_obj.question_version,
-                "status": task_obj.get_status_display(),
-                "lead_markers": User.objects.filter(groups__name="lead_marker"),
-            }
-        )
+        context = {
+            "task_pk": task_pk,
+            "paper_number": task_obj.paper.paper_number,
+            "question_idx": task_obj.question_index,
+            "question_label_html": question_label_html,
+            "version": task_obj.question_version,
+            "status": task_obj.get_status_display(),
+            "lead_markers": User.objects.filter(groups__name="lead_marker"),
+        }
         if task_obj.status == MarkingTask.COMPLETE:
             context.update(
                 {

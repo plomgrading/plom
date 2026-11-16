@@ -18,19 +18,16 @@ from ..services import TemplateSolnSpecService, BuildSolutionService, SolnSource
 class SolnSpecView(ManagerRequiredView):
     def get(self, request):
         """Display solution specification page."""
-        context = self.build_context()
         if SolnSpecService.is_there_a_soln_spec():
             soln_toml = SolnSpecService.get_the_soln_spec_as_toml()
-            context.update(
-                {
-                    "is_there_a_soln_spec": True,
-                    "soln_toml": soln_toml,
-                    "toml_line_by_line": soln_toml.split("\n"),
-                    "unused_pages": SolnSpecService.get_unused_pages(),
-                }
-            )
+            context = {
+                "is_there_a_soln_spec": True,
+                "soln_toml": soln_toml,
+                "toml_line_by_line": soln_toml.split("\n"),
+                "unused_pages": SolnSpecService.get_unused_pages(),
+            }
         else:
-            context.update({"is_there_a_soln_spec": False})
+            context = {"is_there_a_soln_spec": False}
 
         return render(request, "Finish/soln_spec.html", context=context)
 
@@ -121,12 +118,9 @@ class SolnSpecView(ManagerRequiredView):
 class TemplateSolnSpecView(ManagerRequiredView):
     def get(self, request):
         """Generate and display a template soln spec."""
-        context = self.build_context()
         soln_toml = TemplateSolnSpecService().build_template_soln_toml()
-        context.update(
-            {
-                "soln_toml": soln_toml,
-                "toml_line_by_line": soln_toml.split("\n"),
-            }
-        )
+        context = {
+            "soln_toml": soln_toml,
+            "toml_line_by_line": soln_toml.split("\n"),
+        }
         return render(request, "Finish/template_soln_spec.html", context=context)

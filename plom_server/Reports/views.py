@@ -23,22 +23,17 @@ class ReportLandingPageView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Get a page for downloading different reports."""
-        context = self.build_context()
-
         if not SpecificationService.is_there_a_spec():
-            return render(request, "Finish/finish_no_spec.html", context=context)
+            return render(request, "Finish/finish_no_spec.html")
 
         total_tasks = MarkingTaskService.get_n_valid_tasks()
         all_marked = StudentMarkService.are_all_papers_marked() and total_tasks > 0
-        context.update(
-            {
-                "all_marked": all_marked,
-                "graph_list": [
-                    {"name": key, **value} for key, value in GRAPH_DETAILS.items()
-                ],
-            }
-        )
-
+        context = {
+            "all_marked": all_marked,
+            "graph_list": [
+                {"name": key, **value} for key, value in GRAPH_DETAILS.items()
+            ],
+        }
         return render(request, "Reports/reports_landing.html", context=context)
 
 
