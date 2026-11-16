@@ -277,7 +277,7 @@ class HueyTaskTracker(models.Model):
         )
         if created:
             log.info(
-                "huey task ({huey_task.id}) {huey_task.name} had no task tracker, "
+                f"huey task ({huey_task.id}) {huey_task.name} had no task tracker, "
                 "a generic one was created"
             )
         return tracker
