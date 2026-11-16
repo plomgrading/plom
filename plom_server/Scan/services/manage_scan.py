@@ -155,14 +155,6 @@ class ManageScanService:
         complete_papers_queryset, __ = cls._get_complete_incomplete_paper_querysets()
         return complete_papers_queryset.count()
 
-    # do not call this in a loop - write a function:
-    # def are_papers_completely_scanned(self, paper_nums: list[int]) -> dict[int: bool]
-    @classmethod
-    def is_paper_completely_scanned(cls, paper_num: int) -> bool:
-        """Check whether the given paper has been completely scanned."""
-        complete_papers_queryset, __ = cls._get_complete_incomplete_paper_querysets()
-        return complete_papers_queryset.filter(paper_number=paper_num).exists()
-
     @classmethod
     @transaction.atomic
     def get_all_complete_papers(cls) -> dict[int, dict[str, list[dict[str, Any]]]]:
