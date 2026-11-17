@@ -21,7 +21,6 @@ from plom.common.exceptions import (
     PlomQuotaLimitExceeded,
 )
 
-from plom_server.Progress.services import UserInfoService
 from ..models import MarkingTask
 from . import mark_task
 from . import create_new_annotation_in_database
@@ -258,6 +257,8 @@ class QuestionMarkingService:
         tag_marked_during_quota = "during_quota"
 
         # Check if the user has quota limits
+        from plom_server.Progress.services import UserInfoService
+
         progress = UserInfoService.get_user_progress(username=user.username)
         if progress["user_has_quota_limit"]:
             if progress["user_tasks_marked"] < progress["user_quota_limit"] or (
