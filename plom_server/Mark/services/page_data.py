@@ -137,23 +137,22 @@ class PageDataService:
         # are for any consumers of this API.
 
         for fp, seg_list in fixedpage_dict.items():
-            contents = set()
+            contents_set = set()
             for seg in seg_list:
                 if seg.segment_type == PaperSegment.QUESTION:
-                    contents.add(seg.question_index)
+                    contents_set.add(seg.question_index)
                 elif seg.segment_type == PaperSegment.ID:
-                    contents.add("ID")
+                    contents_set.add("ID")
                 elif seg.segment_type == PaperSegment.DNM:
-                    contents.add("DNM")
+                    contents_set.add("DNM")
                 else:
                     raise RuntimeError(
                         f"Encountered unexpected segment type: {seg.segment_type}"
                     )
-            contents = list(contents)
 
             d = {
                 "md5": fp.image.baseimage.image_hash,
-                "contents": contents,
+                "contents": list(contents_set),
                 "order": fp.page_number,
                 "id": fp.image.pk,
                 "orientation": fp.image.rotation,
@@ -167,23 +166,22 @@ class PageDataService:
         counter = 0
         for fp, seg_list in mobilepage_dict.items():
             counter += 1
-            contents = set()
+            contents_set = set()
             for seg in seg_list:
                 if seg.segment_type == PaperSegment.QUESTION:
-                    contents.add(seg.question_index)
+                    contents_set.add(seg.question_index)
                 elif seg.segment_type == PaperSegment.ID:
-                    contents.add("ID")
+                    contents_set.add("ID")
                 elif seg.segment_type == PaperSegment.DNM:
-                    contents.add("DNM")
+                    contents_set.add("DNM")
                 else:
                     raise RuntimeError(
                         f"Encountered unexpected segment type: {seg.segment_type}"
                     )
-            contents = list(contents)
 
             d = {
                 "md5": fp.image.baseimage.image_hash,
-                "contents": contents,
+                "contents": list(contents_set),
                 # TODO: need some way to properly order mobile pages
                 "order": len(pages_metadata) + 1,
                 "id": fp.image.pk,
