@@ -158,7 +158,7 @@ class ImageBundleService:
 
         # build a dict with paper/page as the key (i.e., FixedPage),
         # and the list of paper segments it should point to as the values
-        paper_segment_dict = {}
+        paper_segment_dict: dict[tuple[int, int], list[PaperSegment]] = {}
         # questions
         for segment in fixed_relevant_paper_segments.filter(
             segment_type=PaperSegment.QUESTION

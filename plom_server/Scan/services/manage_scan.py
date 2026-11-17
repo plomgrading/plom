@@ -189,8 +189,8 @@ class ManageScanService:
 
         complete: dict[int, Any] = {}  # more precise typing in defn
         for paper in complete_papers_queryset:
-            fixed_by_pk = {}
-            mobile_by_pk = {}
+            fixed_by_pk: dict[FixedPage, list[PaperSegment]] = {}
+            mobile_by_pk: dict[MobilePage, list[PaperSegment]] = {}
             for seg in paper.papersegment_set.all():
                 for fp in seg.fixedpage_set.all():
                     # a fixed page can be linked to several segments, dedupe here
@@ -259,8 +259,8 @@ class ManageScanService:
 
         incomplete: dict[int, Any] = {}  # more precise typing in defn
         for paper in incomplete_papers_queryset:
-            fixed_by_pk = {}
-            mobile_by_pk = {}
+            fixed_by_pk: dict[FixedPage, list[PaperSegment]] = {}
+            mobile_by_pk: dict[MobilePage, list[PaperSegment]] = {}
             # .all() on prefetched relations uses the cache: no extra queries here
             for seg in paper.papersegment_set.all():
                 for fp in seg.fixedpage_set.all():
@@ -588,12 +588,12 @@ class ManageScanService:
         missing_paper_fixed_pages = []
         all_pages = set(SpecificationService.get_list_of_pages())
         for paper in some_but_not_all_fixed_present:
-            dat = set()
+            present_pages = set()
             for seg in paper.papersegment_set.all():
                 for fp in seg.fixedpage_set.all():
-                    dat.add(fp.page_number)
+                    present_pages.add(fp.page_number)
             # set subtraction
-            dat = sorted(list(all_pages - dat))
-            missing_paper_fixed_pages.append((paper.paper_number, dat))
+            missing_pages = sorted(list(all_pages - present_pages))
+            missing_paper_fixed_pages.append((paper.paper_number, missing_pages))
 
         return missing_paper_fixed_pages
