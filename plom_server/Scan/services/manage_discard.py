@@ -27,9 +27,7 @@ class ManageDiscardService:
     """Functions for overseeing discarding pushed images."""
 
     @transaction.atomic
-    def _discard_mobile_page(
-        self, user_obj: User, mpage_obj: MobilePage
-    ) -> None | DiscardPage:
+    def _discard_mobile_page(self, user_obj: User, mpage_obj: MobilePage) -> str:
         """Delete a MobilePage object and make a DiscardPage with the same Image.
 
         Args:

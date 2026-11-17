@@ -11,7 +11,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
 
 from plom_server.Papers.services import SpecificationService
-from plom_server.Papers.models import Image, PaperSegment
+from plom_server.Papers.models import Image, PaperSegment, FixedPage, MobilePage
 
 
 class PageDataService:
@@ -111,8 +111,8 @@ class PageDataService:
         )
 
         # use dicts to dedupe
-        fixedpage_dict = {}
-        mobilepage_dict = {}
+        fixedpage_dict: dict[FixedPage, list[PaperSegment]] = {}
+        mobilepage_dict: dict[MobilePage, list[PaperSegment]] = {}
         for seg in all_paper_segments:
             fixed_pages = seg.fixedpage_set.all()
             for fp in fixed_pages:

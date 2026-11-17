@@ -386,7 +386,9 @@ def get_page_contents() -> dict[int, list[int | str]]:
     dnmpages = get_dnm_pages()
     qpages = get_question_pages()
 
-    page_contents = {pagenum: [] for pagenum in get_list_of_pages()}
+    page_contents: dict[int, list[int | str]] = {
+        pagenum: [] for pagenum in get_list_of_pages()
+    }
 
     for idpagenum in idpages:
         page_contents[idpagenum].append("ID")

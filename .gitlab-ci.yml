@@ -376,8 +376,6 @@ pylint:
 
 # needs full dependencies, cannot easily run with other early static analysis
 # If exceptions are needed, see "tool.mypy" sections in pyproject.toml
-# Note: currently allowed to fail because of partial adoption of type hints and safety in this project.
-#       Will make not allowed to fail in the future, once types are more widely adopted in the project.
 mypy-type-checking:
   stage: test
   needs: ["container-image"]
@@ -390,7 +388,6 @@ mypy-type-checking:
     - mypy plom plom_server --python-ver 3.12
     - mypy plom_ml --python-ver 3.12 --install-types --non-interactive || true
     - mypy plom_ml --python-ver 3.12
-  allow_failure: true
 
 
 pyright:
