@@ -16,8 +16,10 @@ import sys
 ALLOW_LIST = [
     # expect a 200 even if not logged in
     "/admin/logout/",
+    # admins need a place to login
+    "/admin/login/",
     # users need a place to login
-    "admin/login",
+    "/login/",
     # password reset needs to be exposed to set password for the first time
     "/reset/<slug:uidb64>/<slug:token>/",
     # Generic information for Plom API clients
@@ -25,7 +27,7 @@ ALLOW_LIST = [
     # Generic information for Plom API clients
     "/info/server/",
     # the equivalent of "login" for Plom API clients
-    "get_token",
+    "/get_token/",
 ]
 
 # replace Django url matching stuff with these
