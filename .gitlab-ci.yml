@@ -369,7 +369,7 @@ endpoint-security:
   script:
     - echo "start the Plom server"
     # TODO: just do `plom-server` instead?
-    - PYTHONPATH=. python3 manage.py runserver &
+    - PYTHONPATH=. python3 manage.py runserver 8000 &
     - echo "Server is booting up, wait 30 secs..."
     - sleep 30
     - echo "Now we try to access endpoints without authentication."
