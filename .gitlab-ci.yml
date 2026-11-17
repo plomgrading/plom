@@ -357,6 +357,25 @@ migrations-uptodate:
     - bash -c "[[ $DIFF_LENGTH -le 5 ]]"
 
 
+# test security of all exposed endpoints
+endpoint-security:
+  stage: test
+  needs: ["container-image"]
+  image: $IM
+  before_script:
+    - URL_PATHS=$(TRANSFORMERS_VERBOSITY=error DJANGO_SETTINGS_MODULE=plom_server.settings python3 maint/echo-url-paths.py plom_server)
+    - echo "Consider $(echo $URL_PATHS | wc -w) endpoints:"
+    - echo $URL_PATHS
+  script:
+    - echo "start the Plom server"
+    # TODO: just do `plom-server` instead?
+    - PYTHONPATH=. python3 manage.py runserver &
+    - echo "Server is booting up, wait 30 secs..."
+    - sleep 30
+    - echo "Now we try to access endpoints without authentication."
+    - ./maint/attack-url.py http://localhost:8000 $URL_PATHS
+
+
 # needs full dependencies, cannot easily run with other early static analysis
 pylint:
   stage: test
