@@ -14,7 +14,7 @@ urlpatterns = [
     path("users", view=views.UserPage.as_view(), name="users"),
     path("users/<int:user_id>", views.UserPage.as_view(), name="modify_user"),
     path(
-        "user_reset/<str:username>",
+        "user_reset/<int:user_id>",
         views.PasswordResetPage.as_view(),
         name="reset_user_password",
     ),

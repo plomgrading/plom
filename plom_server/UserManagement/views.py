@@ -150,13 +150,13 @@ class UserToggleLeadMarker(ManagerRequiredView):
 class PasswordResetPage(ManagerRequiredView):
     """View for displaying the password reset page."""
 
-    def get(self, request: HttpRequest, *, username: str) -> HttpResponse:
+    def get(self, request: HttpRequest, *, user_id: int) -> HttpResponse:
         """Get the password reset page for a particular user."""
-        user_obj = User.objects.get(username=username)
+        user_obj = User.objects.get(id=user_id)
         request_domain = get_current_site(request).domain
         link = AuthService.generate_link(user_obj, request_domain)
         context = {
-            "username": username,
+            "username": user_obj.username,
             "link": link,
             "link_expiry_period": humanize_seconds(settings.PASSWORD_RESET_TIMEOUT),
         }
