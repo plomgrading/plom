@@ -82,23 +82,7 @@ def clean_url(url_path: str) -> str:
     url_path = sub_django_url(url_path)
 
     # remove characters not caught by the substitution
-    for char in [
-        "<",
-        ">",
-        "(",
-        ")",
-        "[",
-        "]",
-        "{",
-        "}",
-        ":",
-        "?",
-        ",",
-        "*",
-        "|",
-        "$",
-        "^",
-    ]:
+    for char in "<>()[]{}:?,*|$^":
         url_path = url_path.replace(char, "-")
 
     return url_path
@@ -165,7 +149,6 @@ def main():
         print(f'testing "{valid_url}"')
         try:
             test_url(valid_url)
-            print("    PASSED :D")
             passed_count += 1
         except Exception as e:
             print(f"    FAILED: {e}")
