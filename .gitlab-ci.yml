@@ -357,8 +357,8 @@ migrations-uptodate:
     - bash -c "[[ $DIFF_LENGTH -le 5 ]]"
 
 
-# test security of all exposed endpoints
-endpoint-security:
+# ensure there is no accidental unauth access to endpoints
+endpoint-auth-check:
   services:
     - postgres
   variables:

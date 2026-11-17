@@ -2,10 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Aidan Murphy
 
-"""Attempt to access a url without authentication.
-
-This is to be updated whenever an exploit is found.
-"""
+"""Attempt to access all url without authentication, for debugging."""
 
 import argparse
 import re
