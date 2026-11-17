@@ -230,6 +230,9 @@ class QuestionMarkingService:
                 Or client is trying submit out-of-date rubrics when
                 ``require_latest_rubrics`` is True.
         """
+        # some circular import or similar if this is at the top
+        from plom_server.Progress.services import UserInfoService
+
         papernum, question_idx = unpack_task_code(code)
 
         # Lock the latest task for this paper/question and validate everything
@@ -257,8 +260,6 @@ class QuestionMarkingService:
         tag_marked_during_quota = "during_quota"
 
         # Check if the user has quota limits
-        from plom_server.Progress.services import UserInfoService
-
         progress = UserInfoService.get_user_progress(username=user.username)
         if progress["user_has_quota_limit"]:
             if progress["user_tasks_marked"] < progress["user_quota_limit"] or (
