@@ -62,6 +62,8 @@ class MarkURLPatterns:
                 name="api_MK_get_rubric",
             ),
             re_path(
+                # TODO: this pattern is excessive, replace with
+                # "rubrics/<int:question>"
                 r"rubrics/(?P<question>[0-9]{,5})$",
                 MgetRubricsByQuestion.as_view(),
                 name="api_MK_get_rubric",
