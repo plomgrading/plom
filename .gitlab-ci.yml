@@ -359,6 +359,14 @@ migrations-uptodate:
 
 # test security of all exposed endpoints
 endpoint-security:
+  services:
+    - postgres
+  variables:
+    POSTGRES_DB: "plom_db"
+    POSTGRES_USER: "postgres"
+    POSTGRES_PASSWORD: "postgres"
+    POSTGRES_HOST_AUTH_METHOD: trust
+    PLOM_DATABASE_HOSTNAME: "postgres"
   stage: test
   needs: ["container-image"]
   image: $IM
@@ -366,15 +374,9 @@ endpoint-security:
     - URL_PATHS=$(TRANSFORMERS_VERBOSITY=error DJANGO_SETTINGS_MODULE=plom_server.settings python3 maint/echo-url-paths.py plom_server)
     - echo "Consider $(echo $URL_PATHS | wc -w) endpoints:"
     - echo $URL_PATHS
-    # put in a database so the server starts
-    # we aren't concerned about precise behaviour here
-    # so sqlite is ok.
-    - export PLOM_DATABASE_BACKEND=sqlite
-    - export PYTHONPATH=$PWD
-    - python3 manage.py migrate
   script:
     - echo "start the Plom server"
-    - python3 manage.py runserver 8000 &
+    - plom-server &
     - echo "Server is booting up, wait 30 secs..."
     - sleep 30
     - echo "Now we try to access endpoints without authentication."
