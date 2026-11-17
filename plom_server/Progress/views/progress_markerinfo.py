@@ -5,6 +5,8 @@
 # Copyright (C) 2025-2026 Aidan Murphy
 # Copyright (C) 2025 Bryan Tanady
 
+from typing import Any
+
 from django.contrib.auth.models import User
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
@@ -28,7 +30,7 @@ class ProgressMarkerInfoHome(ManagerRequiredView):
         latest_annotation_human_time = uis.get_time_of_latest_updated_annotation()
         request_time_filter_seconds = request.GET.get("time_filter_seconds")
 
-        context = {}
+        context: dict[str, Any] = {}
         if filter_form.is_valid():
             time_filter_seconds = filter_form.cleaned_data["time_filter_seconds"]
             if not time_filter_seconds:

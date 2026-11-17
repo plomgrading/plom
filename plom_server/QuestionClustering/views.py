@@ -340,7 +340,8 @@ class PreviewSelectedRectsView(ManagerRequiredView):
             page_num, version=version, limit=num_previews
         )
 
-        context = {}
+        context: dict[str, Any] = {}
+
         initial: dict[str, int | float | str] = {
             "question": int(params["question_index"]),
             "version": version,
