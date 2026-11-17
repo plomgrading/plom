@@ -93,7 +93,7 @@
                                            role="switch"
                                            {% if user_dict.user.is_active %}checked{% endif %}
                                            autocomplete="off"
-                                           hx-post="{% url 'modify_user' user_dict.user.username %}" />
+                                           hx-post="{% url 'modify_user' user_dict.user.id %}" />
                                 </div>
                                 {% comment %}
                                 {% if not user_dict.user.has_usable_password %}(no password set){% endif %}
@@ -101,7 +101,7 @@
                             </td>
                             <td>
                                 <button type="button"
-                                        hx-delete="{% url 'modify_user' user_dict.user.username %}"
+                                        hx-delete="{% url 'modify_user' user_dict.user.id %}"
                                         {% if user_dict.user.last_login %}disabled{% endif %}
                                         class="btn btn-danger btn-sm">delete user</button>
                             </td>

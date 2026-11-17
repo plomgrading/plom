@@ -68,16 +68,15 @@ class UserPage(ManagerRequiredView):
         }
         return render(request, "UserManagement/users.html", context)
 
-    def post(self, request: HttpRequest, *, username: str) -> HttpResponse:
+    def post(self, request: HttpRequest, *, user_id: int) -> HttpResponse:
         """Set user to active or inactive."""
-        PermissionChanger.toggle_user_active(username)
-
+        PermissionChanger.toggle_user_active(user_id)
         return HttpResponseClientRefresh()
 
-    def delete(self, request: HttpRequest, *, username: str) -> HttpResponse:
+    def delete(self, request: HttpRequest, *, user_id: int) -> HttpResponse:
         """Delete user."""
         try:
-            delete_user(username, request.user.id)
+            delete_user(user_id, request.user.id)
         except (ValueError, ObjectDoesNotExist) as e:
             messages.error(request, e, extra_tags="danger")
         return HttpResponseClientRefresh()

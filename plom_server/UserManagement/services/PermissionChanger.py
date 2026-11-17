@@ -40,7 +40,7 @@ def _get_users_groups(user_obj: User) -> list[str]:
 
 
 @transaction.atomic
-def toggle_user_active(username: str) -> None:
+def toggle_user_active(user_id: int) -> None:
     """Toggle whether as user is "active", and if now inactive, force logout.
 
     An inactive user can be thought of as a "soft delete" [1].
@@ -49,11 +49,11 @@ def toggle_user_active(username: str) -> None:
 
     [1] https://docs.djangoproject.com/en/5.1/ref/contrib/auth/#django.contrib.auth.models.User.is_active
     """
-    group_memberships = get_users_groups(username)
+    group_memberships = get_user_id_groups(user_id)
     if "admin" in group_memberships:
         return
 
-    user = User.objects.get_by_natural_key(username)
+    user = User.objects.get(id=user_id)
     user.is_active = not user.is_active
     user.save()
     # if user is now inactive and a marker then make sure that they are logged
