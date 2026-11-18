@@ -376,6 +376,7 @@ endpoint-auth-check:
     - echo $URL_PATHS
   script:
     - echo "start the Plom server"
+    - plom-server --init --wipe
     - plom-server &
     - echo "Server is booting up, wait 30 secs..."
     - sleep 30
