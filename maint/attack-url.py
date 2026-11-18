@@ -28,8 +28,6 @@ ALLOW_LIST = [
     "/info/server/",
     # the equivalent of "login" for Plom API clients
     "/get_token/",
-    # This regex is annoying to deal with, see comments in API/views/rubrics.py
-    "/MK/rubrics/(?P<question>[0-9]{,5})$",
 ]
 
 # replace Django url matching stuff with these
