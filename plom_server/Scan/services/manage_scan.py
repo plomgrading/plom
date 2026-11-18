@@ -347,6 +347,12 @@ class ManageScanService:
         __, incomplete_papers_queryset = cls._get_complete_incomplete_paper_querysets()
         return incomplete_papers_queryset.count()
 
+    @classmethod
+    def get_incomplete_papernumbers(cls) -> list[int]:
+        """Return a list of papernumbers with some, but not all pages scanned."""
+        __, incomplete_papers_queryset = cls._get_complete_incomplete_paper_querysets()
+        return list(incomplete_papers_queryset.values_list("paper_number", flat=True))
+
     @transaction.atomic
     def get_number_unused_papers(self) -> int:
         """Return the number of papers that are unused."""
