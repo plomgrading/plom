@@ -110,7 +110,7 @@ class GetTasks(APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 
-# PATCH: /api/v0/tasks/{papernum}/{qidx}/reassign/{new_username}
+# PATCH: /api/v0/tasks/{papernum}/{qidx}/reassign/{new_userid}
 class ReassignTask(APIView):
     """Reassign a task to another user.
 
@@ -122,7 +122,7 @@ class ReassignTask(APIView):
     """
 
     def patch(
-        self, request: Request, *, papernum: int, qidx: int, new_username: str
+        self, request: Request, *, papernum: int, qidx: int, new_userid: int
     ) -> Response:
         """Reassign a task to another user."""
         calling_user = request.user
@@ -142,7 +142,7 @@ class ReassignTask(APIView):
         try:
             MarkingTaskService.reassign_task_to_user(
                 latest_task.pk,
-                new_username=new_username,
+                new_userid=new_userid,
                 calling_user=calling_user,
                 unassign_others=True,
             )

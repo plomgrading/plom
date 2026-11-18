@@ -50,7 +50,7 @@
                                         <!-- we add the vars here to get this hx-post to look like a form post -->
                                         <button class="dropdown-item"
                                                 hx-post="{% url 'reassign_marking_task' task_pk %}"
-                                                hx-vars="newUser: '{{ user.username }}'"
+                                                hx-vars="new_user_id: '{{ user.id }}'"
                                                 hx-target-error="#my-errors"
                                                 type="button">{{ user.username }}</button>
                                     </li>
@@ -72,7 +72,7 @@
                                         <!-- we add the vars here to get this hx-post to look like a form post -->
                                         <button class="dropdown-item"
                                                 hx-post="{% url 'reassign_marking_task' task_pk %}"
-                                                hx-vars="newUser: '{{ user.username }}'"
+                                                hx-vars="new_user_id: '{{ user.id }}'"
                                                 hx-target-error="#my-errors"
                                                 type="button">{{ user.username }}</button>
                                     </li>

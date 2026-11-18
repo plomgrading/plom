@@ -870,7 +870,7 @@ class MarkingTaskService:
         cls,
         task_id: int,
         *,
-        new_username: str,
+        new_userid: int,
         calling_user: User,
         unassign_others: bool = False,
     ) -> None:
@@ -889,7 +889,7 @@ class MarkingTaskService:
             task_id: the primary key of a task.
 
         Keyword Args:
-            new_username: a string of a username to reassign to.
+            new_userid: the userid to reassign to.
             calling_user: the user who is doing the reassigning.
             unassign_others: untag any other users assigned to this task,
                 defaults to False.
@@ -904,9 +904,9 @@ class MarkingTaskService:
         """
         # make sure the given username corresponds to a marker
         try:
-            new_user = User.objects.get(username=new_username, groups__name="marker")
+            new_user = User.objects.get(id=new_userid, groups__name="marker")
         except ObjectDoesNotExist:
-            raise ValueError(f"Cannot find a marker-user {new_username}")
+            raise ValueError(f"Cannot find a marker-user id {new_userid}")
 
         with transaction.atomic():
             # first reassign the task - this checks if the username

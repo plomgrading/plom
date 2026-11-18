@@ -195,9 +195,9 @@ urlpatterns += [
     # TODO: consider changing to api/v0/tasks/<int:papernum>/<int:qidx>
     path("MK/tasks/<str:code>", MarkTask.as_view(), name="api_mark_task"),
     path(
-        "api/v0/tasks/<int:papernum>/<int:qidx>/reassign/<str:new_username>",
+        "api/v0/tasks/<int:papernum>/<int:qidx>/reassign/<int:new_userid>",
         ReassignTask.as_view(),
-        name="api_task_reassign_new_username",
+        name="api_task_reassign_new_user_id",
     ),
     path(
         "api/v0/tasks/<int:papernum>/<int:qidx>/reset",
