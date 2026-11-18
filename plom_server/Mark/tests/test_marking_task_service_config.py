@@ -39,6 +39,30 @@ class MarkingTaskTestsWithConfig(TestCase):
         self.assertEqual(task2.question_version, question_version2)
         self.assertEqual(task2.code, "0002g1")
 
+    @config_test({"test_spec": "demo", "num_to_produce": 1})
+    def test_create_task_inherits_priority_from_newest_on_time_tie(self) -> None:
+        """A time tie must still inherit from the newest previous task.
+
+        ``time`` has no uniqueness constraint, so two generations of the same
+        task can share a timestamp.  The tie-break on ``-pk`` makes "newest"
+        well defined; without it the inherited priority is arbitrary.
+        """
+        paper = Paper.objects.get(paper_number=1)
+        mts = MarkingTaskService()
+        older = mts.create_task(paper, 1)
+        newer = mts.create_task(paper, 1)
+
+        # Force a tie and give the generations distinct priorities.
+        MarkingTask.objects.filter(pk__in=[older.pk, newer.pk]).update(
+            time=older.time, status=MarkingTask.OUT_OF_DATE
+        )
+        MarkingTask.objects.filter(pk=older.pk).update(marking_priority=1.0)
+        MarkingTask.objects.filter(pk=newer.pk).update(marking_priority=99.0)
+        assert older.pk < newer.pk
+
+        task = mts.create_task(paper, 1)
+        self.assertEqual(task.marking_priority, 99.0)
+
     @config_test({"test_spec": "demo"})
     def test_marking_task_before_pqvmap(self) -> None:
         """Test that .create_task() fails if there is no QV map."""

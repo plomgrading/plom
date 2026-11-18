@@ -44,7 +44,10 @@ def create_new_annotation_in_database(
         task: the relevant MarkingTask. Assumes that task.assigned_user is
             the user who submitted this annotation.
             *Caution*: this task is also modified; you should probably
-            have called `select_for_update` on it.
+            have called ``select_for_update`` on it.
+            Specifically, its ``status`` is set to ``COMPLETE`` and
+            its ``latest_annotation`` is set to the newly created
+            ``Annotation``.
         score: the points awarded in the annotation.
         time: the amount of time it took to mark the question.
         annot_img_md5sum: the annotation image's hash.
@@ -129,6 +132,7 @@ def _create_new_annotation_in_database(
 
     # caution: we are writing to an object given as an input
     task.latest_annotation = new_annotation
+    task.status = MarkingTask.COMPLETE
     task.save()
 
     return new_annotation
