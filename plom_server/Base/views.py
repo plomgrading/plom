@@ -3,6 +3,7 @@
 # Copyright (C) 2024 Aden Chan
 # Copyright (C) 2024 Andrew Rechnitzer
 # Copyright (C) 2025 Philip D. Loewen
+# Copyright (C) 2026 Aidan Murphy
 
 from datetime import datetime, timezone
 import importlib.metadata
@@ -13,7 +14,6 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
-from django.views.generic import View
 from django_htmx.http import HttpResponseClientRedirect
 from django_huey import get_queue
 
@@ -33,32 +33,6 @@ class Home(RoleRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         return render(request, "base/home.html")
-
-
-class TroublesAfootGenericErrorView(View):
-    """View class for some kludgey error handling, hopefully not used much."""
-
-    def get(self, request: HttpRequest, *, hint: str) -> HttpResponse:
-        """Render an unexpected or semi-expected "error page" using kludges.
-
-        We'd probably like to show a real error page, like 404 or 500.
-        But for technical reasons we might not know how (yet!).
-        Code calling this should be improved if possible.
-
-        Args:
-            request: the incoming request.
-
-        Keyword Args:
-            hint: a short hint about why this is happening.  Its going
-                to be recovered from inside the URL so its probably
-                something easy to encode like
-                ``"oh-snap-x-can-be-negative"``.
-
-        Returns:
-            A rendered HTML page.
-        """
-        context = {"hint": hint}
-        return render(request, "base/troubles_afoot.html", context)
 
 
 class ExternalServiceStatusView(ManagerRequiredView):
