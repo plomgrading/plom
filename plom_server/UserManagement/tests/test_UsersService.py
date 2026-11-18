@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2026 Colin B. Macdonald
 
 from django.contrib.auth.models import User
 from django.test import TestCase, Client
 from model_bakery import baker
+
 from ..services.UsersService import delete_user
 
 
@@ -22,18 +24,18 @@ class UsersService_delete_user(TestCase):
 
     def test_delete_unused_user(self) -> None:
         """Check users can be deleted as intended."""
-        baker.make(
+        u = baker.make(
             User,
             username="dummyMarker1",
             email="dummyMarker1@example.com",
             password="password123",
         )
-        delete_user("dummyMarker1")
+        delete_user(u.id)
         self.assertFalse(User.objects.filter(username="dummyMarker1").exists())
 
     def test_delete_admin_fails(self) -> None:
         """Check deleting admin (super) users fails."""
-        baker.make(
+        u = baker.make(
             User,
             username="dummyAdmin1",
             email="dummyAdmin1@example.com",
@@ -41,7 +43,7 @@ class UsersService_delete_user(TestCase):
             is_superuser=True,
         )
         with self.assertRaisesRegex(ValueError, "admin"):
-            delete_user("dummyAdmin1")
+            delete_user(u.id)
 
     def test_delete_self_user_fails(self) -> None:
         """Check a user can't delete themselves."""
@@ -52,7 +54,7 @@ class UsersService_delete_user(TestCase):
             password="password123",
         )  # type: User
         with self.assertRaisesRegex(ValueError, "themselves"):
-            delete_user(requesting_user.username, requesting_user.id)
+            delete_user(requesting_user.id, requesting_user.id)
 
     def test_delete_user_post_login_fails(self) -> None:
         """Check users can't be deleted after they've logged in."""
@@ -71,4 +73,4 @@ class UsersService_delete_user(TestCase):
 
         self.assertIsNotNone(user_in_use.last_login)
         with self.assertRaisesRegex(ValueError, "login"):
-            delete_user("dummyMarker1")
+            delete_user(user_in_use.id)

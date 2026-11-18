@@ -45,7 +45,7 @@
                 <div class="card">
                     <h6 class="card-header">User groups:</h6>
                     <div class="card-body">
-                        <form method="post" action="{% url 'profile' user.username %}">
+                        <form method="post" action="{% url 'profile' user.id %}">
                             {% csrf_token %}
                             <fieldset>
                                 {% for g in all_groups %}

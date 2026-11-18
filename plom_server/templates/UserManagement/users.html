@@ -41,7 +41,7 @@
                     {% for user_dict in user_info_list %}
                         <tr>
                             <td>
-                                <a href="{% url 'profile' user_dict.user.username %}">{{ user_dict.user.username }}</a>
+                                <a href="{% url 'profile' user_dict.user.id %}">{{ user_dict.user.username }}</a>
                                 {% if "admin" in user_dict.groups %}
                                     <br />
                                     <small class="text-muted">change password</small>
@@ -50,7 +50,7 @@
                                        use htmx to prevent page refresh from provisioning another password reset link.
                                     {% endcomment %}
                                     <a href="#"
-                                       hx-get="{% url 'reset_user_password' user_dict.user.username %}"
+                                       hx-get="{% url 'reset_user_password' user_dict.user.id %}"
                                        hx-target="body"
                                        hx-swap="outerHTML"
                                        class="link-underline link-underline-opacity-25">
@@ -77,7 +77,7 @@
                                                value="{{ group_name }}-{{ user_dict.user.id }}"
                                                hx-trigger="change"
                                                hx-target-error="closest div"
-                                               hx-post="{% url 'toggleGroup' user_dict.user.username group_name %}"
+                                               hx-post="{% url 'toggleGroup' user_dict.user.id group_name %}"
                                                aria-label="{{ user_dict.user.username }} is {{ group_name }}"
                                                autocomplete="off"
                                                {% if group_name in user_dict.groups %}checked{% endif %}>
@@ -93,7 +93,7 @@
                                            role="switch"
                                            {% if user_dict.user.is_active %}checked{% endif %}
                                            autocomplete="off"
-                                           hx-post="{% url 'modify_user' user_dict.user.username %}" />
+                                           hx-post="{% url 'modify_user' user_dict.user.id %}" />
                                 </div>
                                 {% comment %}
                                 {% if not user_dict.user.has_usable_password %}(no password set){% endif %}
@@ -101,7 +101,7 @@
                             </td>
                             <td>
                                 <button type="button"
-                                        hx-delete="{% url 'modify_user' user_dict.user.username %}"
+                                        hx-delete="{% url 'modify_user' user_dict.user.id %}"
                                         {% if user_dict.user.last_login %}disabled{% endif %}
                                         class="btn btn-danger btn-sm">delete user</button>
                             </td>
