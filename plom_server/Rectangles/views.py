@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2024 Andrew Rechnitzer
-# Copyright (C) 2024-2025 Colin B. Macdonald
+# Copyright (C) 2024-2026 Colin B. Macdonald
 # Copyright (C) 2026 Aidan Murphy
 
 from pathlib import Path
@@ -22,24 +22,20 @@ from .services import get_reference_qr_coords_for_page, RectangleExtractor
 
 class RectangleHomeView(ManagerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         if not SpecificationService.is_there_a_spec():
-            return render(request, "Finish/finish_no_spec.html", context=context)
-        context.update(
-            {
-                "num_versions": SpecificationService.get_n_versions(),
-                "number_of_pages": SpecificationService.get_n_pages(),
-                # "sources": SourceService.get_list_of_sources(),
-                "version_list": SpecificationService.get_list_of_versions(),
-                "page_list": SpecificationService.get_list_of_pages,
-            }
-        )
+            return render(request, "Finish/finish_no_spec.html")
+        context = {
+            "num_versions": SpecificationService.get_n_versions(),
+            "number_of_pages": SpecificationService.get_n_pages(),
+            # "sources": SourceService.get_list_of_sources(),
+            "version_list": SpecificationService.get_list_of_versions(),
+            "page_list": SpecificationService.get_list_of_pages,
+        }
         return render(request, "Rectangles/home.html", context)
 
 
 class SelectRectangleView(ManagerRequiredView):
     def get(self, request: HttpRequest, version: int, page: int) -> HttpResponse:
-        context = self.build_context()
         try:
             qr_info = get_reference_qr_coords_for_page(page, version=version)
         except ValueError as err:
@@ -48,20 +44,16 @@ class SelectRectangleView(ManagerRequiredView):
         y_coords = [X[1] for X in qr_info.values()]
         rect_top_left = [min(x_coords), min(y_coords)]
         rect_bottom_right = [max(x_coords), max(y_coords)]
-        context.update(
-            {
-                "version": version,
-                "page_number": page,
-                "qr_info": qr_info,
-                "top_left": rect_top_left,
-                "bottom_right": rect_bottom_right,
-            }
-        )
-
+        context = {
+            "version": version,
+            "page_number": page,
+            "qr_info": qr_info,
+            "top_left": rect_top_left,
+            "bottom_right": rect_bottom_right,
+        }
         return render(request, "Rectangles/select.html", context)
 
     def post(self, request: HttpRequest, version: int, page: int) -> HttpResponse:
-        context = self.build_context()
         left = round(float(request.POST.get("plom_left")), 6)
         top = round(float(request.POST.get("plom_top")), 6)
         right = round(float(request.POST.get("plom_right")), 6)
@@ -71,17 +63,15 @@ class SelectRectangleView(ManagerRequiredView):
         paper_numbers = set(
             PaperInfoService.get_paper_numbers_containing_page(page, version=version)
         )
-        context.update(
-            {
-                "version": version,
-                "page_number": page,
-                "left": left,
-                "top": top,
-                "right": right,
-                "bottom": bottom,
-                "papers": paper_numbers,
-            }
-        )
+        context = {
+            "version": version,
+            "page_number": page,
+            "left": left,
+            "top": top,
+            "right": right,
+            "bottom": bottom,
+            "papers": paper_numbers,
+        }
         return render(request, "Rectangles/show_rectangles.html", context)
 
 

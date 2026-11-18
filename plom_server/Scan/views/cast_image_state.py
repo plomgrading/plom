@@ -109,7 +109,6 @@ class KnowifyImageView(ScannerRequiredView):
     """Knowify a particular StagingImage type."""
 
     def get(self, request: HttpRequest, *, bundle_id: int, index: int) -> HttpResponse:
-        context = self.build_context()
         scanner = ScanService()
         paper_info = PaperInfoService()
         bundle = scanner.get_bundle_from_pk(bundle_id)
@@ -128,15 +127,13 @@ class KnowifyImageView(ScannerRequiredView):
         if index < 0 or index > n_pages:
             raise Http404("Bundle page does not exist.")
 
-        context.update(
-            {
-                "is_pushed": bundle.pushed,
-                "bundle_id": bundle_id,
-                "index": index,
-                "total_pages": n_pages,
-                "timestamp": datetime.now().timestamp(),
-            }
-        )
+        context = {
+            "is_pushed": bundle.pushed,
+            "bundle_id": bundle_id,
+            "index": index,
+            "total_pages": n_pages,
+            "timestamp": datetime.now().timestamp(),
+        }
 
         page_labels = [
             f"page {n + 1}" for n in range(SpecificationService.get_n_pages())

@@ -118,7 +118,7 @@ class PQVMappingDeleteView(ManagerRequiredView):
 
 
 class PQVMappingView(ManagerRequiredView):
-    def build_context(self) -> dict[str, Any]:
+    def _build_context(self) -> dict[str, Any]:
         """Retrieve various information related to papers in DB."""
         if not SpecificationService.is_there_a_spec():
             raise PlomDependencyConflict(
@@ -208,7 +208,7 @@ class PQVMappingView(ManagerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
         """Render page for paper DB and qvmap management."""
         try:
-            context = self.build_context()
+            context = self._build_context()
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")
             return redirect(reverse("prep_conflict"))

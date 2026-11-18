@@ -5,6 +5,8 @@
 # Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2026 Aidan Murphy
 
+from typing import Any
+
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import (
     HttpRequest,
@@ -24,7 +26,7 @@ from ..services import SourceService
 
 
 class SourceManageView(ManagerRequiredView):
-    def build_context(self):
+    def _build_context(self) -> dict[str, Any]:
         server_paper_size_name = Settings.get_paper_size()
         sources = SourceService.get_list_of_sources()
         paper_warnings = []
@@ -52,7 +54,7 @@ class SourceManageView(ManagerRequiredView):
             has_spec = False
             allowSharedPages = None
 
-        return {
+        context = {
             "has_spec": has_spec,
             "number_of_pages": number_of_pages,
             "allowSharedPages": allowSharedPages,
@@ -62,6 +64,7 @@ class SourceManageView(ManagerRequiredView):
             "server_paper_size_name": server_paper_size_name,
             "paper_warnings": paper_warnings,
         }
+        return context
 
     def get(self, request: HttpRequest, *, version: int | None = None) -> HttpResponse:
         """Get to render the sources management page or specify a version to download a PDF."""
@@ -78,7 +81,7 @@ class SourceManageView(ManagerRequiredView):
             except ObjectDoesNotExist as e:
                 raise Http404(e)
 
-        context = self.build_context()
+        context = self._build_context()
         return render(request, "Preparation/source_manage.html", context)
 
     def post(self, request: HttpRequest, *, version: int | None = None) -> HttpResponse:
@@ -93,7 +96,7 @@ class SourceManageView(ManagerRequiredView):
         if not request.htmx:
             return HttpResponseBadRequest("Only HTMX POST requests are allowed")
 
-        context = self.build_context()
+        context = self._build_context()
         try:
             pdf = request.FILES["source_pdf"]
         except KeyError as err:
@@ -122,7 +125,7 @@ class SourceManageView(ManagerRequiredView):
         if not request.htmx:
             return HttpResponseBadRequest("Only HTMX DELETE requests are allowed")
 
-        context = self.build_context()
+        context = self._build_context()
         try:
             SourceService.delete_source_pdf(version)
         except ValueError as err:

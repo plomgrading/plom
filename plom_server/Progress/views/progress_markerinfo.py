@@ -5,6 +5,8 @@
 # Copyright (C) 2025-2026 Aidan Murphy
 # Copyright (C) 2025 Bryan Tanady
 
+from typing import Any
+
 from django.contrib.auth.models import User
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
@@ -19,7 +21,6 @@ from ..services import UserInfoService
 
 class ProgressMarkerInfoHome(ManagerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         filter_form = AnnotationFilterForm(request.GET)
 
         uis = UserInfoService()
@@ -29,6 +30,7 @@ class ProgressMarkerInfoHome(ManagerRequiredView):
         latest_annotation_human_time = uis.get_time_of_latest_updated_annotation()
         request_time_filter_seconds = request.GET.get("time_filter_seconds")
 
+        context: dict[str, Any] = {}
         if filter_form.is_valid():
             time_filter_seconds = filter_form.cleaned_data["time_filter_seconds"]
             if not time_filter_seconds:
@@ -37,6 +39,7 @@ class ProgressMarkerInfoHome(ManagerRequiredView):
                 time_delta_seconds=int(time_filter_seconds)
             )
         else:
+            # TODO: is it weird we continue with an invalid form?
             if request_time_filter_seconds.isnumeric():
                 filtered_annotations = uis.filter_annotations_by_time_delta_seconds(
                     time_delta_seconds=int(request_time_filter_seconds)

@@ -39,19 +39,15 @@ class ClasslistDownloadView(ManagerRequiredView):
 
 class ClasslistView(ManagerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
-        context.update(
-            {
-                "student_list_present": StagingStudentService.are_there_students(),
-                "student_list": StagingStudentService.get_students(),
-                "have_papers_been_printed": PapersPrinted.have_papers_been_printed(),
-            }
-        )
+        context = {
+            "student_list_present": StagingStudentService.are_there_students(),
+            "student_list": StagingStudentService.get_students(),
+            "have_papers_been_printed": PapersPrinted.have_papers_been_printed(),
+        }
         return render(request, "Preparation/classlist_manage.html", context)
 
     def post(self, request: HttpRequest) -> HttpResponse:
         # NOTE - regular http post, not htmx
-        context = self.build_context()
         ignore_warnings = request.POST.get("ignoreWarnings", False)
 
         if not request.FILES["classlist_csv"]:
@@ -69,7 +65,7 @@ class ClasslistView(ManagerRequiredView):
             )
             if (not success) or (warn_err and not ignore_warnings):
                 # errors or non-ignorable warnings
-                context.update({"success": success, "warn_err": warn_err})
+                context = {"success": success, "warn_err": warn_err}
                 return render(request, "Preparation/classlist_attempt.html", context)
             else:
                 # success!

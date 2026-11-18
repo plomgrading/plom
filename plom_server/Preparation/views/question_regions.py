@@ -16,8 +16,6 @@ class QuestionRegionsView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Render a page showing the current regions and various tools to change them."""
-        context = self.build_context()
-
         try:
             allowSharedPages = SpecificationService.is_enabled_allowSharedPages()
         except ObjectDoesNotExist as e:
@@ -26,13 +24,11 @@ class QuestionRegionsView(ManagerRequiredView):
         regions = QuestionRegionsService.get_question_regions()
         region_info_per_page = QuestionRegionsService.get_region_info_per_page()
 
-        context.update(
-            {
-                "allowSharedPages": allowSharedPages,
-                "regions": regions,
-                "region_info_per_page": region_info_per_page,
-            }
-        )
+        context = {
+            "allowSharedPages": allowSharedPages,
+            "regions": regions,
+            "region_info_per_page": region_info_per_page,
+        }
         return render(request, "Preparation/question_regions.html", context)
 
     def delete(self, request: HttpRequest) -> HttpResponse:

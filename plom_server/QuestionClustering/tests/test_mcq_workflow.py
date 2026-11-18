@@ -35,7 +35,6 @@ class PreviewSelectedRectsViewTests(SimpleTestCase):
         view = PreviewSelectedRectsView()
 
         with (
-            patch.object(view, "build_context", return_value={}),
             patch(
                 "plom_server.QuestionClustering.views."
                 "PaperInfoService.get_paper_numbers_containing_page",

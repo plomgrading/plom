@@ -103,7 +103,6 @@ class ServerStatusView(ManagerRequiredView):
         from django import __version__ as django_version
         from pymupdf import __version__ as pymupdf_version
 
-        context = self.build_context()
         # TODO: need a service?
         queues = []
         for queue_name in ("chores",):
@@ -139,20 +138,18 @@ class ServerStatusView(ManagerRequiredView):
 
         external_services_map = externalStatusService.get_external_service_map()
 
-        context.update(
-            {
-                "server_url": server_url,
-                "django_version": django_version,
-                "huey_version": importlib.metadata.version("huey"),
-                "pymupdf_version": pymupdf_version,
-                "zxingcpp_version": importlib.metadata.version("zxing-cpp"),
-                "queues": queues,
-                "papersize": Settings.get_paper_size(),
-                "papersize_pts": Settings.get_paper_size_in_pts(),
-                "database_metadata": database_service.get_database_metadata(),
-                "external_services_map": external_services_map,
-            }
-        )
+        context = {
+            "server_url": server_url,
+            "django_version": django_version,
+            "huey_version": importlib.metadata.version("huey"),
+            "pymupdf_version": pymupdf_version,
+            "zxingcpp_version": importlib.metadata.version("zxing-cpp"),
+            "queues": queues,
+            "papersize": Settings.get_paper_size(),
+            "papersize_pts": Settings.get_paper_size_in_pts(),
+            "database_metadata": database_service.get_database_metadata(),
+            "external_services_map": external_services_map,
+        }
         return render(request, "base/server_status.html", context)
 
 
@@ -161,7 +158,6 @@ class ResetView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Handles the GET request for the reset confirmation view."""
-        context = self.build_context()
         try:
             reset_phrase = SpecificationService.get_shortname()
             have_spec = True
@@ -169,13 +165,11 @@ class ResetView(ManagerRequiredView):
             reset_phrase = "yes"
             have_spec = False
         have_bundles_staged = ScanService().staging_bundles_exist()
-        context.update(
-            {
-                "have_spec": have_spec,
-                "bundles_staged": have_bundles_staged,
-                "reset_phrase": reset_phrase,
-            }
-        )
+        context = {
+            "have_spec": have_spec,
+            "bundles_staged": have_bundles_staged,
+            "reset_phrase": reset_phrase,
+        }
         return render(request, "base/reset.html", context=context)
 
     def post(self, request: HttpRequest) -> HttpResponse:
