@@ -26,10 +26,8 @@
                 </ul>
                 <button class="btn btn-primary" type="submit">Update task order</button>
             </form>
-            <form method="post" action="{% url 'download_priorities' %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-outline-success mt-1">Download priorities</button>
-            </form>
+            <a class="btn btn-outline-success mt-1"
+               href="{% url 'download_priorities' %}">Download priorities</a>
         </div>
         <div class="col">
             <h4>Instructions:</h4>

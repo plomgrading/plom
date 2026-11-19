@@ -4,23 +4,17 @@
 # Copyright (C) 2026 Aidan Murphy
 
 from django.urls import path
-from .views import TroublesAfootGenericErrorView
 from .views import (
     ExternalServiceStatusView,
     Home,
     HueyTaskView,
     HueyPendingTaskBulkView,
-    ServerStatusView,
     ResetView,
+    ServerStatusView,
 )
 
 urlpatterns = [
     path("", Home.as_view(), name="home"),
-    path(
-        "troubles_afoot/<str:hint>",
-        TroublesAfootGenericErrorView.as_view(),
-        name="troubles_afoot",
-    ),
     path("reset/", ResetView.as_view(), name="reset"),
     path("server_status", ServerStatusView.as_view(), name="server_status"),
     path(

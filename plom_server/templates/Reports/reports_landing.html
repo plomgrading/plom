@@ -164,8 +164,7 @@
                     <li>By default, brief report will only include Histogram of total marks</li>
                 </ul>
             </div>
-            <form method="post" action="{% url 'report_download' %}">
-                {% csrf_token %}
+            <form method="get" action="{% url 'report_download' %}">
                 <div class="row">
                     <div class="col-auto">
                         <button type="submit"

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2023-2025 Colin B. Macdonald
+# Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2023 Edith Coates
 
 from pathlib import Path
@@ -68,44 +68,39 @@ class Command(BaseCommand):
         )
 
     def start_all_tasks(self) -> None:
-        bp_service = BuildPapersService()
-        if bp_service.get_n_papers() == 0:
+        if BuildPapersService.get_n_papers() == 0:
             self.stdout.write(
                 "There are no papers to start. Check that DB is populated?"
             )
             return
 
         try:
-            N = bp_service.send_all_tasks()
+            N = BuildPapersService.send_all_tasks()
         except ValueError as e:
             raise CommandError(e) from e
         self.stdout.write(f"Started building {N} papers.")
 
     def start_specific_task(self, paper_number: int) -> None:
-        bp_service = BuildPapersService()
-
         try:
-            bp_service.send_single_task(paper_number)
+            BuildPapersService.send_single_task(paper_number)
         except (ValueError, ObjectDoesNotExist) as e:
             raise CommandError(e) from e
         self.stdout.write(f"Started building paper number {paper_number}.")
 
     def show_done_count(self) -> None:
-        bp_service = BuildPapersService()
-        if bp_service.are_all_papers_built():
+        if BuildPapersService.are_all_papers_built():
             self.stdout.write("All complete")
         else:
-            n = bp_service.get_n_complete_tasks()
-            N = bp_service.get_n_tasks()
+            n = BuildPapersService.get_n_complete_tasks()
+            N = BuildPapersService.get_n_tasks()
             self.stdout.write(f"Completed {n} / {N}")
 
     def show_task_status(self) -> None:
-        bp_service = BuildPapersService()
-        if bp_service.are_all_papers_built():
+        if BuildPapersService.are_all_papers_built():
             self.stdout.write("All papers are now built")
         else:
             self.stdout.write("Not all papers are built")
-        stats = bp_service.get_all_task_status()
+        stats = BuildPapersService.get_all_task_status()
         if not stats:
             self.stdout.write("No current chores.")
         else:
@@ -116,24 +111,21 @@ class Command(BaseCommand):
             for state, papers in rev_stat.items():
                 lst = format_int_list_with_runs(papers, zero_padding=4)
                 self.stdout.write(f' * "{state}": {lst}')
-        N = bp_service.get_n_obsolete_tasks()
+        N = BuildPapersService.get_n_obsolete_tasks()
         print(f"There are also {N} obsolete PDF building chores")
         print("(left-over from previous runs, etc; don't worry about these)")
 
     def list_tasks(self) -> None:
-        bp_service = BuildPapersService()
-        tab = bp_service.get_task_context(include_obsolete=True)
+        tab = BuildPapersService.get_task_context(include_obsolete=True)
         self.stdout.write(tabulate(tab, headers="keys", tablefmt="simple_outline"))
 
     def delete_all_tasks(self) -> None:
         self.stdout.write("Deleting all PDF building chores and associated PDFs...")
-        bp_service = BuildPapersService()
-        bp_service.reset_all_tasks()
+        BuildPapersService.reset_all_tasks()
         self.stdout.write("Deletion complete")
 
     def cancel_all_tasks(self) -> None:
-        bp_service = BuildPapersService()
-        N = bp_service.try_to_cancel_all_queued_tasks()
+        N = BuildPapersService.try_to_cancel_all_queued_tasks()
         self.stdout.write(f"Revoked {N} build paper PDF chores")
 
     def download_specific_paper(self, paper_number: int) -> None:

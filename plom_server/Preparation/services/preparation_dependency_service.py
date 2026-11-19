@@ -48,7 +48,7 @@ def assert_can_modify_sources(*, deleting: bool = False) -> None:
     if PapersPrinted.have_papers_been_printed():
         raise PlomDependencyConflict("Papers have been printed.")
     # cannot modify sources if any papers have been produced
-    if BuildPapersService().are_any_papers_built():
+    if BuildPapersService.are_any_papers_built():
         raise PlomDependencyConflict(
             "Paper PDFs have been built - these depend on the source PDFs."
         )
@@ -97,7 +97,7 @@ def assert_can_modify_prenaming_config():
         raise PlomDependencyConflict("Papers have been printed.")
 
     # cannot configure prenaming if papers built
-    if BuildPapersService().are_any_papers_built():
+    if BuildPapersService.are_any_papers_built():
         raise PlomDependencyConflict("Paper PDFs have been built.")
 
     # cannot configure prenaming without version 1 source PDF
@@ -128,7 +128,7 @@ def assert_can_modify_qv_mapping_database(*, deleting: bool = False) -> None:
             raise PlomDependencyConflict("There is no assessment spec.")
 
     # cannot modify qv-mapping if papers have been produced
-    if BuildPapersService().are_any_papers_built():
+    if BuildPapersService.are_any_papers_built():
         raise PlomDependencyConflict("Paper PDFs have been built.")
 
 
@@ -214,7 +214,7 @@ def assert_can_set_papers_printed():
     # can set papers_printed once all PDFs are built.
     from plom_server.BuildPaperPDF.services import BuildPapersService
 
-    if not BuildPapersService().are_all_papers_built():
+    if not BuildPapersService.are_all_papers_built():
         raise PlomDependencyConflict(
             "Cannot set papers-printed since not all paper-pdfs have been built."
         )

@@ -2,7 +2,7 @@
 # Copyright (C) 2022 Chris Jin
 # Copyright (C) 2023 Brennen Chiu
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2023-2025 Colin B. Macdonald
+# Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2024 Elisa Pan
 # Copyright (C) 2025-2026 Aidan Murphy
 
@@ -12,19 +12,34 @@ from . import views
 
 urlpatterns = [
     path("users", view=views.UserPage.as_view(), name="users"),
-    path("users/<str:username>", views.UserPage.as_view(), name="modify_user"),
+    path("users/<int:user_id>", views.UserPage.as_view(), name="modify_user"),
     path(
-        "user_reset/<str:username>",
+        "user_reset/<int:user_id>",
         views.PasswordResetPage.as_view(),
         name="reset_user_password",
     ),
-    # path("users/refresh/", views.UserPage.retryConnection, name="retry_user_page"),
-    path("disableScanners/", views.UserPage.disableScanners, name="disableScanners"),
-    path("enableScanners/", views.UserPage.enableScanners, name="enableScanners"),
-    path("disableMarkers/", views.UserPage.disableMarkers, name="disableMarkers"),
-    path("enableMarkers/", views.UserPage.enableMarkers, name="enableMarkers"),
     path(
-        "toggleGroup/<str:username>/<str:group>",
+        "disableScanners/",
+        views.BulkDisableScannersView.as_view(),
+        name="disableScanners",
+    ),
+    path(
+        "enableScanners/",
+        views.BulkEnableScannersView.as_view(),
+        name="enableScanners",
+    ),
+    path(
+        "disableMarkers/",
+        views.BulkDisableMarkersView.as_view(),
+        name="disableMarkers",
+    ),
+    path(
+        "enableMarkers/",
+        views.BulkEnableMarkersView.as_view(),
+        name="enableMarkers",
+    ),
+    path(
+        "toggleGroup/<int:user_id>/<str:group>",
         views.UserToggleGroup.as_view(),
         name="toggleGroup",
     ),

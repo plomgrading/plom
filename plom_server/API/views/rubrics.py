@@ -91,11 +91,18 @@ class McreateRubric(APIView):
                 request.data["rubric"], creating_user=request.user
             )
             return Response(rubric_as_dict, status=status.HTTP_200_OK)
+        except PlomConflict as e:
+            # TODO: quick fix for Issue #4326
+            short_err = str(e).split(":")[0]
+            # we're discarding a lot of detailed info here, leaving that for
+            # a better fix.
+            return _error_response(
+                f"Invalid rubric: {short_err}", status.HTTP_406_NOT_ACCEPTABLE
+            )
         except (
             serializers.ValidationError,
             NotImplementedError,
             ValueError,
-            PlomConflict,
         ) as e:
             return _error_response(
                 f"Invalid rubric: {e}", status.HTTP_406_NOT_ACCEPTABLE

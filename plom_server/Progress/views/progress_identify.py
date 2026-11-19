@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023 Brennen Chiu
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2025 Colin B. Macdonald
+# Copyright (C) 2025-2026 Colin B. Macdonald
 # Copyright (C) 2026 Aidan Murphy
 
 from django.shortcuts import render
@@ -16,16 +16,11 @@ from ..services import ProgressOverviewService
 
 class ProgressAllIdentifyTasks(IdentifierOrManagerView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
-
         id_task_status_counts = ProgressOverviewService.get_id_task_status_counts()
-        context.update(
-            {
-                "id_task_info": IDProgressService.get_all_id_task_info(),
-                "id_task_status_counts": id_task_status_counts,
-            }
-        )
-
+        context = {
+            "id_task_info": IDProgressService.get_all_id_task_info(),
+            "id_task_status_counts": id_task_status_counts,
+        }
         return render(request, "Progress/Identify/all_identify_tasks.html", context)
 
 

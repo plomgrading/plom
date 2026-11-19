@@ -13,6 +13,7 @@ from .image_bundle import (
 
 from .paper_structure import (
     Paper,
+    PaperSegment,
     FixedPage,
     MobilePage,
 )

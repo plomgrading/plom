@@ -2,7 +2,7 @@
 # Copyright (C) 2022-2023 Edith Coates
 # Copyright (C) 2022 Brennen Chiu
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2023-2025 Colin B. Macdonald
+# Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2024 Aden Chan
 # Copyright (C) 2024 Aidan Murphy
 
@@ -10,7 +10,6 @@ from typing import Any
 from io import BytesIO
 
 from django.shortcuts import render
-from django.template.loader import render_to_string
 
 from django.http import HttpRequest, HttpResponse
 from django.http import FileResponse, StreamingHttpResponse, Http404
@@ -28,18 +27,19 @@ from plom.common.exceptions import PlomDependencyConflict
 
 def _task_context_and_status() -> tuple[dict[str, Any], int]:
     db_initialised = PaperInfoService.is_paper_database_populated()
-    bps = BuildPapersService()
-    n_complete = bps.get_n_complete_tasks()
-    n_papers = bps.get_n_papers()
+    n_complete = BuildPapersService.get_n_complete_tasks()
+    n_papers = BuildPapersService.get_n_papers()
     # Note: task_context could be longer if we include obsoletes
-    task_context = bps.get_task_context()
-    # task_context = bps.get_task_context(include_obsolete=True)
+    task_context = BuildPapersService.get_task_context()
+    # task_context = BuildPapersService.get_task_context(include_obsolete=True)
 
     if not db_initialised:
         msg = "Nothing to build; have you initialised the database?"
     elif n_papers == 0:
         msg = f"There are {n_papers} papers to be built (none triggered)."
     else:
+        # TODO: this message is shown even when nothing has been started,
+        # which is a bit misleading.
         _percent = n_complete / n_papers * 100
         msg = f"Progress: {n_complete} papers of {n_papers} built ({_percent:.0f}%)"
 
@@ -51,62 +51,41 @@ def _task_context_and_status() -> tuple[dict[str, Any], int]:
     if n_complete == n_papers:
         status = 286
 
-    n_running = bps.get_n_tasks_started_but_not_complete()
+    n_running = BuildPapersService.get_n_tasks_started_but_not_complete()
     poll = n_running > 0
 
-    d = {
+    context = {
         "tasks": task_context,
-        "pdf_errors": bps.are_there_errors(),
+        "pdf_errors": BuildPapersService.are_there_errors(),
         "message": msg,
         "zip_enabled": zip_enabled,
         "poll": poll,
         "db_initialised": db_initialised,
         "papers_built": n_complete > 0,
     }
-    return d, status
+    return context, status
 
 
 class BuildPaperPDFs(ManagerRequiredView):
-    template_name = "BuildPaperPDF/build_paper_pdfs.html"
-
-    def _table_fragment(self, request: HttpRequest) -> str:
-        """Get the current state of the tasks, render it as an HTML table, and return."""
-        context, _ = _task_context_and_status()
-        table_fragment = render_to_string(
-            "BuildPaperPDF/fragments/pdf_table.html",
-            context,
-            request=request,
-        )
-        return table_fragment
+    """View of the main landing page for building PDF files of the papers."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        # Here we build an initial version of the table, which is likely to be updated
-        # later via various HTMX or other refresh calls.
-        table_fragment = self._table_fragment(request)
-        context = self.build_context()
-        context.update(
-            {
-                "pdf_table": table_fragment,
-            }
-        )
-        return render(request, self.template_name, context)
+        """Render the main landing page for building PDF files of the papers.
+
+        The main content will be filled-in / updated via htmx calls.
+        """
+        return render(request, "BuildPaperPDF/build_paper_pdfs.html")
 
 
-class PDFTableView(ManagerRequiredView):
-    def render_pdf_table(self, request: HttpRequest) -> HttpResponse:
-        d, status = _task_context_and_status()
-        context = self.build_context()
-        context.update(d)
+class UpdatePDFTable(ManagerRequiredView):
+    """View to get an updated pdf-building-progress table."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Render a table of the built PDF files."""
+        context, status = _task_context_and_status()
         return render(
             request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
         )
-
-
-class UpdatePDFTable(PDFTableView):
-    """Get an updated pdf-building-progress table."""
-
-    def get(self, request: HttpRequest) -> HttpResponse:
-        return self.render_pdf_table(request)
 
 
 class GetPDFFile(ManagerRequiredView):
@@ -140,53 +119,76 @@ class GetStreamingZipOfPDFs(ManagerRequiredView):
         return response
 
 
-class StartAllPDFs(PDFTableView):
+class StartAllPDFs(ManagerRequiredView):
+    """View to start building all PDF files."""
+
     def post(self, request: HttpRequest) -> HttpResponse:
-        bps = BuildPapersService()
+        """Posting here starts building all PDF files."""
         try:
-            bps.send_all_tasks()
-            return self.render_pdf_table(request)
+            BuildPapersService.send_all_tasks()
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))
 
+        context, status = _task_context_and_status()
+        return render(
+            request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
+        )
 
-class StartOnePDF(PDFTableView):
+
+class StartOnePDF(ManagerRequiredView):
+    """View to start building one PDF file."""
+
     def post(self, request: HttpRequest, paper_number: int) -> HttpResponse:
-        bps = BuildPapersService()
+        """Posting here starts building one PDF file."""
         try:
-            bps.send_single_task(paper_number)
-            return self.render_pdf_table(request)
+            BuildPapersService.send_single_task(paper_number)
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))
 
+        context, status = _task_context_and_status()
+        return render(
+            request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
+        )
 
-class CancelAllPDFs(PDFTableView):
+
+class CancelAllPDFs(ManagerRequiredView):
+    """View to (try) to cancel building all the PDF files."""
+
     def post(self, request: HttpRequest) -> HttpResponse:
-        bps = BuildPapersService()
-        bps.try_to_cancel_all_queued_tasks()
-        return self.render_pdf_table(request)
+        """Posting here tries to cancel any queued PDF file builds."""
+        BuildPapersService.try_to_cancel_all_queued_tasks()
+
+        context, status = _task_context_and_status()
+        return render(
+            request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
+        )
 
 
-class RetryAllPDF(PDFTableView):
+class RetryAllPDF(ManagerRequiredView):
     def post(self, request: HttpRequest) -> HttpResponse:
-        bps = BuildPapersService()
         try:
-            bps.retry_all_task()
-            return self.render_pdf_table(request)
+            BuildPapersService.retry_all_tasks()
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))
+
+        context, status = _task_context_and_status()
+        return render(
+            request, "BuildPaperPDF/fragments/pdf_table.html", context, status=status
+        )
 
 
 class DeleteAllPDFs(ManagerRequiredView):
+    """View to delete all the built PDF files."""
 
     def post(self, request: HttpRequest) -> HttpResponse:
+        """Posting here deletes all built PDF files."""
         try:
-            BuildPapersService().reset_all_tasks()
+            BuildPapersService.reset_all_tasks()
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))
 
-        return HttpResponseClientRedirect(reverse("create_paperPDFs"))
+        return HttpResponseClientRedirect(reverse("paperPDFs_landing"))

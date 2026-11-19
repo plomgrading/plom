@@ -40,7 +40,7 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("time", models.DateField(default=django.utils.timezone.now)),
+                ("time", models.DateTimeField(default=django.utils.timezone.now)),
                 ("text", models.TextField()),
                 ("tag_name", models.TextField(unique=True)),
                 ("description", models.TextField(blank=True, default="", null=True)),

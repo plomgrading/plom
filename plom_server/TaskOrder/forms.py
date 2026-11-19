@@ -2,7 +2,7 @@
 # Copyright (C) 2023 Julian Lapenna
 # Copyright (C) 2023 Edith Coates
 # Copyright (C) 2024 Aidan Murphy
-# Copyright (C) 2025 Colin B. Macdonald
+# Copyright (C) 2025-2026 Colin B. Macdonald
 # Copyright (C) 2025 Bryan Tanady
 
 import csv
@@ -47,19 +47,38 @@ class UploadFileForm(forms.Form):
         required=False,
     )
 
-    def clean_file(self):
+    def clean_file(self) -> list[dict[str, str]] | None:
+        uploaded = self.cleaned_data.get("file")
+        if uploaded is None:
+            return None
+
         try:
-            file = self.cleaned_data["file"].read().decode("utf-8")
+            content = uploaded.read().decode("utf-8")
+        except UnicodeDecodeError as e:
+            raise ValidationError(f"Invalid csv file, must be UTF-8: {e}")
+
+        try:
             # Attempt to parse the file as csv
-            data = csv.DictReader(StringIO(file))
+            data = csv.DictReader(StringIO(content))
             header = data.fieldnames
-            expected_header = ["Paper Number", "Question Index", "Priority Value"]
-            # check that the header contains all required cols
-            if not header or not set(expected_header).issubset(set(header)):
-                raise ValidationError(
-                    "Invalid csv header. Please use the following headers: "
-                    f"Expecting {expected_header} but got {header}"
-                )
         except csv.Error as e:
             raise ValidationError(f"Invalid csv file: {e}")
-        return data
+
+        expected_header = ["Paper Number", "Question Index", "Priority Value"]
+        # check that the header contains all required cols
+        if not header or not set(expected_header).issubset(set(header)):
+            raise ValidationError(
+                "Invalid csv header. Please use the following headers: "
+                f"Expecting {expected_header} but got {header}"
+            )
+        rows = list(data)
+
+        for idx, row in enumerate(rows):
+            for col in expected_header:
+                try:
+                    int(row[col]) if col != "Priority Value" else float(row[col])
+                except (TypeError, ValueError):
+                    raise ValidationError(
+                        f'Invalid value in row {idx + 1} for "{col}": {row.get(col)!r}'
+                    )
+        return rows

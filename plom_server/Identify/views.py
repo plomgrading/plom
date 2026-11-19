@@ -10,7 +10,8 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django_htmx.http import HttpResponseClientRedirect, HttpResponseClientRefresh
 
-from plom_server.Papers.services import SpecificationService, fixedpage_version_count
+from plom_server.Papers.services import SpecificationService, papersegment_version_count
+from plom_server.Papers.models import PaperSegment
 from plom_server.Base.base_group_views import (
     IdentifierOrManagerView,
     ManagerRequiredView,
@@ -29,11 +30,8 @@ from .services import IDReaderService, IDProgressService
 
 class IDPredictionView(IdentifierOrManagerView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         id_reader_task_status = IDReaderService.get_id_reader_background_chore_status()
-        context.update({"id_reader_task_status": id_reader_task_status})
 
-        # get all predictions.
         all_predictions = IDReaderService.get_ID_predictions()
         id_task_info = IDProgressService().get_all_id_task_info()
         # massage it into a table
@@ -56,14 +54,12 @@ class IDPredictionView(IdentifierOrManagerView):
                         {"identified": id_task_info[pn]["student_id"]}
                     )
 
-        context.update(
-            {
-                "predictions": prediction_table,
-                "list_of_ML_predictors": IDReaderService.all_ML_ID_predictor_names(),
-                "student_list_present": StagingStudentService.are_there_students(),
-            }
-        )
-
+        context = {
+            "id_reader_task_status": id_reader_task_status,
+            "predictions": prediction_table,
+            "list_of_ML_predictors": IDReaderService.all_ML_ID_predictor_names(),
+            "student_list_present": StagingStudentService.are_there_students(),
+        }
         return render(request, "Identify/id_prediction_home.html", context)
 
 
@@ -87,8 +83,7 @@ class IDPredictionHXDeleteView(ManagerRequiredView):
 class IDPredictionLaunchHXPutView(ManagerRequiredView):
     def put(self, request: HttpRequest) -> HttpResponse:
         # make sure all required rectangles set
-        id_page_number = SpecificationService.get_id_page_number()
-        id_version_counts = fixedpage_version_count(id_page_number)
+        id_version_counts = papersegment_version_count(PaperSegment.ID)
         id_version_rectangles: dict[int, dict[str, float] | None] = {
             v: get_idbox_rectangle(v) for v in id_version_counts.keys()
         }
@@ -193,7 +188,7 @@ class GetIDBoxesRectangleView(ManagerRequiredView):
 class IDBoxParentView(ManagerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
         id_page_number = SpecificationService.get_id_page_number()
-        id_version_counts = fixedpage_version_count(id_page_number)
+        id_version_counts = papersegment_version_count(PaperSegment.ID)
         unused_id_versions = []
         the_idpages = []
         for v in SpecificationService.get_list_of_versions():

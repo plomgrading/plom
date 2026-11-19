@@ -5,8 +5,6 @@
 # Copyright (C) 2023, 2025-2026 Colin B. Macdonald
 # Copyright (C) 2026 Aidan Murphy
 
-from typing import Any
-
 from braces.views import LoginRequiredMixin, GroupRequiredMixin
 from django.contrib.auth.views import redirect_to_login
 from django.views.generic import View
@@ -21,9 +19,6 @@ class RoleRequiredView(LoginRequiredMixin, GroupRequiredMixin, View):
     group_required: tuple[str, ...] = AuthService.plom_user_groups_list
     raise_exception = True
     redirect_unauthenticated_users = True
-
-    def build_context(self) -> dict[str, Any]:
-        return {}
 
     # TODO: this is doing weird things when we prefix the server
     # this is adapted from the django braces source code for access-required-mixin

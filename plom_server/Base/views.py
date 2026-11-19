@@ -15,7 +15,6 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
-from django.views.generic import View
 from django_htmx.http import HttpResponseClientRedirect
 from huey.contrib.djhuey import HUEY as huey
 
@@ -37,32 +36,6 @@ class Home(RoleRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         return render(request, "base/home.html")
-
-
-class TroublesAfootGenericErrorView(View):
-    """View class for some kludgey error handling, hopefully not used much."""
-
-    def get(self, request: HttpRequest, *, hint: str) -> HttpResponse:
-        """Render an unexpected or semi-expected "error page" using kludges.
-
-        We'd probably like to show a real error page, like 404 or 500.
-        But for technical reasons we might not know how (yet!).
-        Code calling this should be improved if possible.
-
-        Args:
-            request: the incoming request.
-
-        Keyword Args:
-            hint: a short hint about why this is happening.  Its going
-                to be recovered from inside the URL so its probably
-                something easy to encode like
-                ``"oh-snap-x-can-be-negative"``.
-
-        Returns:
-            A rendered HTML page.
-        """
-        context = {"hint": hint}
-        return render(request, "base/troubles_afoot.html", context)
 
 
 class ExternalServiceStatusView(ManagerRequiredView):
@@ -142,20 +115,18 @@ class ServerStatusView(ManagerRequiredView):
 
         external_services_map = externalStatusService.get_external_service_map()
 
-        context.update(
-            {
-                "server_url": server_url,
-                "django_version": django_version,
-                "huey_version": importlib.metadata.version("huey"),
-                "pymupdf_version": pymupdf_version,
-                "zxingcpp_version": importlib.metadata.version("zxing-cpp"),
-                "huey_info": huey_info,
-                "papersize": Settings.get_paper_size(),
-                "papersize_pts": Settings.get_paper_size_in_pts(),
-                "database_metadata": database_service.get_database_metadata(),
-                "external_services_map": external_services_map,
-            }
-        )
+        context = {
+            "server_url": server_url,
+            "django_version": django_version,
+            "huey_version": importlib.metadata.version("huey"),
+            "pymupdf_version": pymupdf_version,
+            "zxingcpp_version": importlib.metadata.version("zxing-cpp"),
+            "huey_info": huey_info,
+            "papersize": Settings.get_paper_size(),
+            "papersize_pts": Settings.get_paper_size_in_pts(),
+            "database_metadata": database_service.get_database_metadata(),
+            "external_services_map": external_services_map,
+        }
         return render(request, "base/server_status.html", context)
 
 
@@ -193,7 +164,6 @@ class ResetView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Handles the GET request for the reset confirmation view."""
-        context = self.build_context()
         try:
             reset_phrase = SpecificationService.get_shortname()
             have_spec = True
@@ -201,13 +171,11 @@ class ResetView(ManagerRequiredView):
             reset_phrase = "yes"
             have_spec = False
         have_bundles_staged = ScanService().staging_bundles_exist()
-        context.update(
-            {
-                "have_spec": have_spec,
-                "bundles_staged": have_bundles_staged,
-                "reset_phrase": reset_phrase,
-            }
-        )
+        context = {
+            "have_spec": have_spec,
+            "bundles_staged": have_bundles_staged,
+            "reset_phrase": reset_phrase,
+        }
         return render(request, "base/reset.html", context=context)
 
     def post(self, request: HttpRequest) -> HttpResponse:

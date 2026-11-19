@@ -44,7 +44,7 @@ requires-python = '>=3.11'
 dependencies = [
     "arrow>=1.1.1",
     "canvasapi>=3.0.0",
-    "django>=5.1.1",
+    "django>=5.2.1",
     "django-braces>=1.15.0",
     "django-filter>=23.2",
     "django-htmx>=1.14.0",
@@ -62,7 +62,7 @@ dependencies = [
     "packaging>=23.0",
     "pandas>=2.1.4",
     "Pillow>=10.2",
-    "plom-common>=0.23.0.dev0",
+    "plom-common>=0.23.0",
     "pyyaml>=6.0.3",
     "pymupdf>=1.25.3",
     "PyMySQL>=1.0.2",
@@ -82,7 +82,7 @@ dependencies = [
     "tabulate>=0.9.0",
     "tomlkit>=0.11.7",
     "tqdm>=4.63.2",
-    "weasyprint>=57.0",
+    "weasyprint>=63.0",
     "whitenoise>=6.4.0",
     "zipfly>=6.0.1",
     "zxing-cpp>=3.0.0",
@@ -221,7 +221,6 @@ version = {attr = 'plom_server.__init__.__version__'}
 
 [project.scripts]
 plom-create = "plom.create.__main__:main"
-plom-finish = "plom.finish.__main__:main"
 plom-server = "plom_server.scripts.launch_plom_server:main"
 plom-new-server = "plom_server.scripts.launch_plom_server:main"
 plom-new-demo = "plom_server.scripts.launch_plom_demo_server:main"

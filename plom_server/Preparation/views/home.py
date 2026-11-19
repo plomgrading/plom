@@ -3,6 +3,8 @@
 # Copyright (C) 2022-2023 Edith Coates
 # Copyright (C) 2024-2026 Colin B. Macdonald
 
+from typing import Any
+
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpResponse, HttpRequest
 from django.shortcuts import render
@@ -29,9 +31,7 @@ from ..services import (
 
 
 class PreparationLandingView(ManagerRequiredView):
-    def build_context(self):
-        bps = BuildPapersService()
-
+    def _build_context(self) -> dict[str, Any]:
         context = {
             "num_uploaded_source_versions": SourceService.how_many_source_versions_uploaded(),
             "all_sources_uploaded": SourceService.are_all_sources_uploaded(),
@@ -39,8 +39,8 @@ class PreparationLandingView(ManagerRequiredView):
             "is_db_chore_running": PaperInfoService.is_paper_database_being_updated_in_background(),
             "db_population_chore_status": PaperCreatorService.get_chore_status(),
             "is_db_populated": PaperInfoService.is_paper_database_populated(),
-            "all_papers_built": bps.are_all_papers_built(),
-            "any_papers_built": bps.are_any_papers_built(),
+            "all_papers_built": BuildPapersService.are_all_papers_built(),
+            "any_papers_built": BuildPapersService.are_any_papers_built(),
             "have_papers_been_printed": PapersPrinted.have_papers_been_printed(),
         }
         try:
@@ -67,7 +67,7 @@ class PreparationLandingView(ManagerRequiredView):
         return context
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
+        context = self._build_context()
         return render(request, "Preparation/home.html", context)
 
 
@@ -75,12 +75,10 @@ class PreparationDependencyConflictView(ManagerRequiredView):
     """This view is used to display a preparation dependency conflict error message to users."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         reasons = []
         for msg in messages.get_messages(request):
             reasons.append(f"{msg}")
-
-        context.update({"reasons": reasons})
+        context = {"reasons": reasons}
         return render(request, "Preparation/dependency_conflict.html", context)
 
 

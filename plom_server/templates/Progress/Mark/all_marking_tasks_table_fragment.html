@@ -58,7 +58,7 @@
                                     {% with dat=all_q_dat|get_item:qi %}
                                         {% if dat.status == "Complete" %}
                                             <td class="table-success">
-                                                <a class="btn btn-sm py-0 btn-success-subtle w-100"
+                                                <a class="btn btn-sm py-0 border-0 w-100 text-black"
                                                    href="{% url 'progress_marking_task_details' dat.task_pk %}"
                                                    data-bs-toggle="tooltip"
                                                    data-bs-placement="bottom"
@@ -66,12 +66,12 @@
                                             </td>
                                         {% elif dat.status == "To Do" %}
                                             <td class="table-warning">
-                                                <a class="btn btn-sm py-0 btn-warning-subtle w-100"
+                                                <a class="btn btn-sm py-0 border-0 w-100 text-black"
                                                    href="{% url 'progress_marking_task_details' dat.task_pk %}">to do</a>
                                             </td>
                                         {% elif dat.status == "Out" %}
                                             <td class="table-info">
-                                                <a class="btn btn-sm py-0 btn-info-subtle w-100"
+                                                <a class="btn btn-sm py-0 border-0 w-100 text-black"
                                                    data-bs-toggle="tooltip"
                                                    data-bs-placement="bottom"
                                                    data-bs-title="with {{ dat.user }}"

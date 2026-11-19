@@ -4,8 +4,9 @@
 # Copyright (C) 2022-2025 Colin B. Macdonald
 # Copyright (C) 2024 Bryan Tanady
 # Copyright (C) 2024 Aden Chan
+# Copyright (C) 2026 Aidan Murphy
 
-from django.urls import path, re_path
+from django.urls import path
 
 from ..views import (
     MarkingProgress,
@@ -61,8 +62,8 @@ class MarkURLPatterns:
                 MgetAllRubrics.as_view(),
                 name="api_MK_get_rubric",
             ),
-            re_path(
-                r"rubrics/(?P<question>[0-9]{,5})$",
+            path(
+                "rubrics/<int:question>",
                 MgetRubricsByQuestion.as_view(),
                 name="api_MK_get_rubric",
             ),

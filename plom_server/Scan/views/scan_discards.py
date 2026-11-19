@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2022-2024 Andrew Rechnitzer
-# Copyright (C) 2024-2025 Colin B. Macdonald
+# Copyright (C) 2024-2026 Colin B. Macdonald
 
 from django.http import HttpRequest, HttpResponse, Http404
 from django.shortcuts import render
@@ -17,16 +17,12 @@ class ScannerDiscardView(ScannerRequiredView):
     """View the table of discarded images."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        mss = ManageScanService()
-        context = self.build_context()
-        discards = mss.get_discarded_page_info()
-        context.update(
-            {
-                "current_page": "discard",
-                "number_of_discards": len(discards),
-                "discards": discards,
-            }
-        )
+        discards = ManageScanService().get_discarded_page_info()
+        context = {
+            "current_page": "discard",
+            "number_of_discards": len(discards),
+            "discards": discards,
+        }
         return render(request, "Scan/scan_discard.html", context)
 
 
@@ -41,20 +37,16 @@ class ScannerReassignView(ManagerRequiredView):
         if tmp is None:
             return Http404(f"Unexpected could not find pushed image with pk {img_pk}")
         img_angle = -tmp.rotation
-        context = self.build_context()
-        context.update(
-            {
-                "page_pk": page_pk,
-                "current_page": "reassign",
-                "image_pk": img_pk,
-                "angle": img_angle,
-            }
-        )
+        context = {
+            "page_pk": page_pk,
+            "current_page": "reassign",
+            "image_pk": img_pk,
+            "angle": img_angle,
+        }
 
         papers_missing_fixed_pages = mss.get_papers_missing_fixed_pages()
         used_papers = ManageScanService.get_all_used_papers()
         question_labels_html = SpecificationService.get_question_html_label_triples()
-
         context.update(
             {
                 "papers_missing_fixed_pages": papers_missing_fixed_pages,

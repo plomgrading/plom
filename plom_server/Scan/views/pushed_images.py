@@ -56,7 +56,7 @@ class WholePaperView(ScannerLeadMarkerOrManagerView):
     def delete(self, request: HttpRequest, *, paper_number: int) -> HttpResponse:
         """Discard a whole paper by its paper number."""
         mds = ManageDiscardService()
-        mds.discard_whole_paper_by_number(request.user, paper_number, dry_run=False)
+        mds.discard_whole_paper_by_number(request.user, paper_number)
         return HttpResponseClientRefresh()
 
 
@@ -118,7 +118,7 @@ class SubstituteImageWrapView(ScannerLeadMarkerOrManagerView):
             "paper_number": pg_info["paper_number"],
             "page_number": pg_info["page_number"],
             "version": pg_info["version"],
-            "kind": pg_info["kind"],
+            "kinds": pg_info["kinds"],
             "substitute_image_pk": pg_info["substitute_image_pk"],
         }
 
@@ -156,7 +156,7 @@ class PushedBundleView(ManagerRequiredView):
         """Discard all images pushed in a given bundle."""
         try:
             ManageDiscardService().discard_pushed_staging_bundle_contents(
-                request.user, bundle_id, dry_run=False
+                request.user, bundle_id
             )
         except ValueError as e:
             return HttpResponse(f"Error: {e}", status=404)
