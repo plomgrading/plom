@@ -206,12 +206,9 @@ class ManageScanServiceTests(TestCase):
             for pg in range(3, 7):
                 assert f_pg_data[pg - 1]["status"] == "missing"
                 assert f_pg_data[pg - 1]["page_number"] == pg
-                # TODO: check contents
-                # assert f_pg_data[pg - 1]["contents"] == [1,2,id,dnm]
-                # not testing value of page_pk
-                assert "page_pk" in f_pg_data[pg - 1]
-                # the image should be missing
-                assert "img_pk" not in f_pg_data[pg - 1]
+                # no page or image
+                assert f_pg_data[pg - 1]["page_pk"] is None
+                assert f_pg_data[pg - 1]["img_pk"] is None
         for pn in [10, 11]:
             assert pn in mss_incomplete
             # it is missing pages 3,4,5,6, but has fixed pages 1,2 and mobile for q1,2- the img_pk of those we can ignore.
@@ -228,12 +225,9 @@ class ManageScanServiceTests(TestCase):
             for pg in range(3, 7):
                 assert f_pg_data[pg - 1]["status"] == "missing"
                 assert f_pg_data[pg - 1]["page_number"] == pg
-                # TODO: check contents
-                # assert f_pg_data[pg - 1]["contents"] == [1,2,id,dnm]
-                # not testing value of page_pk
-                assert "page_pk" in f_pg_data[pg - 1]
-                # the image should be missing
-                assert "img_pk" not in f_pg_data[pg - 1]
+                # no page or image
+                assert f_pg_data[pg - 1]["page_pk"] is None
+                assert f_pg_data[pg - 1]["img_pk"] is None
             for pg in range(1, 3):
                 assert m_pg_data[pg - 1]["question_idx_list"] == [
                     pg

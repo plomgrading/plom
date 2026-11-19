@@ -394,8 +394,8 @@ def get_substitute_page_info(paper_number: int, page_number: int) -> dict[str, A
     that does not have a substitute.
 
     Returns a dict with keys "paper_number", "page_number", "version" and then
-        "substitute_image_pk" and "kind". "Kind" is one of "IDPage", "QuestionPage",
-        or "DNMPage"
+        "substitute_image_pk" and "kinds". "kinds" is a list containing "ID",
+        "QUESTION", or "DNM"
 
     Raises:
         ValueError: When no fixed page at the given paper/page exists.
@@ -431,11 +431,13 @@ def get_list_of_all_missing_purely_dnm_pages() -> list[dict[str, int]]:
     Returns: A list of dicts with keys ``paper_number`` and ``page_number``.
     """
     incomplete_papers = ManageScanService.get_all_incomplete_papers()
+    expected_page_content = SpecificationService.get_page_contents()
     missing_dnm = []
     for paper_number, dat in incomplete_papers.items():
         for fp in dat["fixed"]:
-            if fp["status"] == "missing" and fp["contents"] == ["DNM"]:
+            pagenum = fp["page_number"]
+            if fp["status"] == "missing" and expected_page_content[pagenum] == ["DNM"]:
                 missing_dnm.append(
-                    {"paper_number": paper_number, "page_number": fp["page_number"]}
+                    {"paper_number": paper_number, "page_number": pagenum}
                 )
     return missing_dnm

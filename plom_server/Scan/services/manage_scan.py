@@ -303,7 +303,6 @@ class ManageScanService:
 
             fixed = []
             present_fp_dict = {p.page_number: p for p in fixed_by_pk.keys()}
-            expected_page_contents = SpecificationService.get_page_contents()
             # Iterate over what we expect to be there
             for pagenum in SpecificationService.get_list_of_pages():
                 try:
@@ -322,11 +321,8 @@ class ManageScanService:
                         {
                             "status": "missing",
                             "page_number": pagenum,
-                            # FIXME: this used to be defined - what is it used for?
-                            # forgiveness? Substitute page display?
                             "page_pk": None,
-                            # TODO: get the html labels for the questions
-                            "contents": expected_page_contents[pagenum],
+                            "img_pk": None,
                         }
                     )
 
@@ -346,6 +342,12 @@ class ManageScanService:
         """Return the number of papers partially but not completely scanned."""
         __, incomplete_papers_queryset = cls._get_complete_incomplete_paper_querysets()
         return incomplete_papers_queryset.count()
+
+    @classmethod
+    def get_incomplete_papernumbers(cls) -> list[int]:
+        """Return a list of papernumbers with some, but not all pages scanned."""
+        __, incomplete_papers_queryset = cls._get_complete_incomplete_paper_querysets()
+        return list(incomplete_papers_queryset.values_list("paper_number", flat=True))
 
     @transaction.atomic
     def get_number_unused_papers(self) -> int:

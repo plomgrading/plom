@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2025 Andrew Rechnitzer
 # Copyright (C) 2023-2026 Colin B. Macdonald
-# Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2025-2026 Aidan Murphy
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.shortcuts import render
@@ -68,9 +68,7 @@ class ReassemblePapersView(ManagerRequiredView):
             [X["paper_num"] for X in all_paper_status if X["used"]],
             default=None,
         )
-        partially_scanned_papers = list(
-            ManageScanService.get_all_incomplete_papers().keys()
-        )
+        partially_scanned_papers = ManageScanService.get_incomplete_papernumbers()
         partially_scanned_papers_abbrev_list = format_int_list_with_runs(
             partially_scanned_papers
         )
