@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [Unreleased]
+## [0.23.0] 2026-11-19
 
 ### Added
 * The `plomgrading/server` container now contains the "static" javascript and css dependencies baked in.
@@ -19,11 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Decreased total number of Huey jobs by default (by removal of parent workers), leads to lower server resource usage.
 * Background chores for splitting PDF files are simplified, removing the parent-child structure.
 
-### Fixed
 
 
-
-## [0.22.5]
+## [0.22.5] 2026-11-13
 
 ### Changed
 * Refactoring of some Views to be more homogeneous with the rest of the code.
@@ -1785,6 +1783,7 @@ in most cases.
 This is the first release of Plom, Paperless Open Marking.
 
 
+[0.23.0]: https://gitlab.com/plom/plom/-/compare/v0.22.5...v0.23.0
 [0.22.5]: https://gitlab.com/plom/plom/-/compare/v0.22.4...v0.22.5
 [0.22.4]: https://gitlab.com/plom/plom/-/compare/v0.22.3...v0.22.4
 [0.22.3]: https://gitlab.com/plom/plom/-/compare/v0.22.2...v0.22.3
