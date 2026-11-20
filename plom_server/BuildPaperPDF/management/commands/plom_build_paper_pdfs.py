@@ -9,7 +9,7 @@ from tabulate import tabulate
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.management.base import BaseCommand, CommandError
 
-from plom_server.Papers.services import SpecificationService
+from plom_server.Papers.services import SpecificationService, PaperInfoService
 from plom.common.misc_utils import format_int_list_with_runs
 from ...services import BuildPapersService
 
@@ -68,7 +68,7 @@ class Command(BaseCommand):
         )
 
     def start_all_tasks(self) -> None:
-        if BuildPapersService.get_n_papers() == 0:
+        if PaperInfoService.how_many_papers_in_database() == 0:
             self.stdout.write(
                 "There are no papers to start. Check that DB is populated?"
             )

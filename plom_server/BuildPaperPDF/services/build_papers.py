@@ -33,7 +33,7 @@ from plom_server.Preparation.services import (
     PrenameSettingService,
 )
 from plom_server.Base.services import Settings
-from plom_server.Papers.services import SpecificationService
+from plom_server.Papers.services import SpecificationService, PaperInfoService
 from plom_server.Papers.models import Paper
 from plom_server.Preparation.services import SourceService
 from plom_server.Preparation.services.preparation_dependency_service import (
@@ -137,11 +137,6 @@ class BuildPapersService:
     """Generate and stamp test-paper PDFs."""
 
     @staticmethod
-    def get_n_papers() -> int:
-        """Get the number of Papers."""
-        return Paper.objects.count()
-
-    @staticmethod
     def get_n_complete_tasks() -> int:
         """Get the number of chores that have completed."""
         return BuildPaperPDFChore.objects.filter(
@@ -191,7 +186,7 @@ class BuildPapersService:
         If there are no Papers, we still return False (despite this being technically
         trivially true).
         """
-        num_papers = cls.get_n_papers()
+        num_papers = PaperInfoService.how_many_papers_in_database()
         if not num_papers:
             # special case for no papers exist
             return False

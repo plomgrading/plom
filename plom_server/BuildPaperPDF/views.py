@@ -28,7 +28,7 @@ from plom.common.exceptions import PlomDependencyConflict
 def _task_context_and_status() -> tuple[dict[str, Any], int]:
     db_initialised = PaperInfoService.is_paper_database_populated()
     n_complete = BuildPapersService.get_n_complete_tasks()
-    n_papers = BuildPapersService.get_n_papers()
+    n_papers = PaperInfoService.how_many_papers_in_database()
     # Note: task_context could be longer if we include obsoletes
     task_context = BuildPapersService.get_task_context()
     # task_context = BuildPapersService.get_task_context(include_obsolete=True)
