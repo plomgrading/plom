@@ -61,53 +61,54 @@
             <th scope="col">Action</th>
         </tr>
     </thead>
-    {% for task in tasks %}
-        <tr style="{% if task.obsolete %} text-decoration: line-through;
+    {% for pdf in pdfs %}
+        <tr style="{% if pdf.obsolete %} text-decoration: line-through;
                    {% endif %}">
             <!-- Note: uses the symbolic constants defined in HueyTaskTracker -->
-            <td>{{ task.paper_number }}</td>
+            <td>{{ pdf.paper_number }}</td>
             <td>
-                {% if task.status == "Complete" and not task.obsolete %}
-                    <a target="_blank" href="{% url 'get_paperPDFs' task.paper_number %}">{{ task.pdf_filename }}</a>
+                {% if pdf.status == "Complete" and not pdf.obsolete %}
+                    <a target="_blank" href="{% url 'get_paperPDFs' pdf.paper_number %}">{{ pdf.pdf_filename }}</a>
                 {% else %}
-                    {{ task.pdf_filename }}
+                    {{ pdf.pdf_filename }}
                 {% endif %}
             </td>
-            {% if task.status == "Complete" %}
+            {% if pdf.status == "Complete" %}
                 <td>
-                    {% if task.obsolete %}Obsolete:&nbsp;{% endif %}
-                    {{ task.status }}
+                    {% if pdf.obsolete %}Obsolete:&nbsp;{% endif %}
+                    {{ pdf.status }}
                 </td>
                 <td></td>
-            {% elif task.status == "Error" %}
+            {% elif pdf.status == "Error" %}
                 <td>
-                    <p class="text-danger">{{ task.message }}</p>
+                    <p class="text-danger">{{ pdf.message }}</p>
                 </td>
                 <td>
-                    {% if not task.obsolete %}
+                    {% if not pdf.obsolete %}
                         <button type="button"
                                 class="btn btn-warning"
-                                hx-post="{% url 'start_one_PDF' task.paper_number %}"
+                                hx-post="{% url 'start_one_PDF' pdf.paper_number %}"
                                 hx-target="#pdf_table">Retry</button>
                     {% endif %}
                 </td>
-            {% elif task.status == "Queued" or ask.status == "Starting" %}
+            {% elif pdf.status == "Queued" or pdf.status == "Starting" %}
                 <td>
-                    {{ task.status }}
+                    {{ pdf.status }}
                     <div class="spinner-grow spinner-grow-sm text-secondary"></div>
                 </td>
-            {% elif task.status == "Running" %}
+            {% elif pdf.status == "Running" %}
                 <td>
-                    {{ task.status }}
+                    {{ pdf.status }}
                     <div class="spinner-grow spinner-grow-sm text-secondary"></div>
                 </td>
                 <td></td>
             {% else %}
-                <td>{{ task.status }}</td>
+                <!-- TODO: what is this for? -->
+                <td>{{ pdf.status }}</td>
                 <td>
                     <button type="button"
                             class="btn btn-primary"
-                            hx-post="{% url 'start_one_PDF' task.paper_number %}"
+                            hx-post="{% url 'start_one_PDF' pdf.paper_number %}"
                             hx-target="#pdf_table">Start</button>
                 </td>
             {% endif %}

@@ -24,24 +24,6 @@ class BuildPaperPDFTests(TestCase):
             baker.make(BuildPaperPDFChore, status=BuildPaperPDFChore.ERROR)
             baker.make(BuildPaperPDFChore, status=BuildPaperPDFChore.COMPLETE)
 
-    def test_get_n_complete_tasks(self) -> None:
-        n_complete = BuildPapersService.get_n_complete_tasks()
-        self.assertEqual(n_complete, 0)
-
-        self.make_tasks()
-
-        n_complete = BuildPapersService.get_n_complete_tasks()
-        self.assertEqual(n_complete, 2)
-
-    def test_get_n_tasks(self) -> None:
-        n_total = BuildPapersService.get_n_tasks()
-        self.assertEqual(n_total, 0)
-
-        self.make_tasks()
-
-        n_total = BuildPapersService.get_n_tasks()
-        self.assertEqual(n_total, 6)
-
     def test_get_n_tasks_started_but_not_complete(self) -> None:
         """Test BuildPapersService checking how many in progress."""
         n_running = BuildPapersService.get_n_tasks_started_but_not_complete()

@@ -123,11 +123,12 @@ def huey_build_single_paper(
 
         with transaction.atomic(durable=True):
             _chore = BuildPaperPDFChore.objects.select_for_update().get(pk=tracker_pk)
+            paperpdf = PaperPDF.objects.get(paper__paper_number=papernum)
             if not _chore.obsolete:
                 with save_path.open("rb") as f:
-                    _chore.pdf_file = File(f, name=save_path.name)
-                    _chore.display_filename = save_path.name
-                    _chore.save()
+                    paperpdf.pdf_file = File(f, name=save_path.name)
+                    paperpdf.display_filename = save_path.name
+                    paperpdf.save()
 
     return True
 
@@ -136,17 +137,7 @@ class BuildPapersService:
     """Generate and stamp test-paper PDFs."""
 
     @staticmethod
-    def get_n_complete_tasks() -> int:
-        """Get the number of chores that have completed.
-
-        Unused as of Nov 20th, but still tested.
-        """
-        return BuildPaperPDFChore.objects.filter(
-            status=BuildPaperPDFChore.COMPLETE, obsolete=False
-        ).count()
-
-    @staticmethod
-    def get_n_built_pdf() -> int:
+    def get_n_built_PDF() -> int:
         """Get the number of built PDF files."""
         return PaperPDF.objects.all().count()
 
@@ -175,17 +166,10 @@ class BuildPapersService:
             .count()
         )
 
-    @staticmethod
-    def get_n_tasks() -> int:
-        """Get the total number of non-obsolete chores."""
-        return BuildPaperPDFChore.objects.filter(obsolete=False).count()
-
-    @staticmethod
-    def are_any_papers_built() -> bool:
+    @classmethod
+    def are_any_papers_built(cls) -> bool:
         """Return true if any papers have had their PDFs built successfully."""
-        return BuildPaperPDFChore.objects.filter(
-            status=BuildPaperPDFChore.COMPLETE, obsolete=False
-        ).exists()
+        return cls.get_n_built_PDF() > 0
 
     @classmethod
     @transaction.atomic
@@ -213,38 +197,30 @@ class BuildPapersService:
     @staticmethod
     def get_completed_pdf_files_and_names() -> list[tuple[File, str]]:
         """Get list of Files and recommended names of pdf-files of completed (built) tests papers."""
-        return [
-            (pdf.pdf_file, pdf.display_filename)
-            for pdf in BuildPaperPDFChore.objects.filter(
-                obsolete=False, status=BuildPaperPDFChore.COMPLETE
-            )
-        ]
+        return [(pdf.pdf_file, pdf.display_filename) for pdf in PaperPDF.objects.all()]
 
     @classmethod
     def send_all_tasks(cls) -> int:
-        """For each Paper without an QUEUED or COMPLETE chore, start building PDFs.
+        """For each Paper without a PaperPDF, start building them asynchronously.
 
         Raises:
             PlomDependencyConflict: if dependencies not met.
 
         Returns:
-            How many tasks did we launch?
+            How many papers did we start building?
         """
         assert_can_rebuild_test_pdfs()
         Settings.get_or_create_new_public_code()
         # first we set all tasks with status=error as obsolete.
         BuildPaperPDFChore.set_every_task_with_status_error_obsolete()
-        # now iterate over papers that have zero non-obsolete chores.
-        papers_to_build = []
-        for paper in Paper.objects.all():
-            # if the paper has some non-obsolete chore - do not rebuild
-            if paper.buildpaperpdfchore_set.filter(obsolete=False).exists():
-                pass
-            else:  # rebuild this paper's pdf
-                papers_to_build.append(paper.paper_number)
 
-        cls._send_list_of_tasks(papers_to_build)
-        return len(papers_to_build)
+        all_papers = Paper.objects.prefetch_related("paperpdf_set").all()
+        unbuilt_paper_numbers = []
+        for paper in all_papers:
+            if len(paper.paperpdf_set.all()) == 0:
+                unbuilt_paper_numbers.append(paper.paper_number)
+        cls._send_list_of_tasks(unbuilt_paper_numbers)
+        return len(unbuilt_paper_numbers)
 
     @classmethod
     def send_single_task(cls, paper_num: int):
@@ -282,54 +258,31 @@ class BuildPapersService:
         prenamed = StagingStudentService.get_prenamed_papers()
         prename_config = PrenameSettingService.get_prenaming_config()
 
-        # do these things, in this order, in a single transaction to avoid race conditions:
-        # (1) evaluate the_papers (must have select_for_update())
-        # (2) assert we are allowed to rebuild test pdfs
-        # (3) queue up huey chores
+        # get the relevant paper objects
+        paper_objs = Paper.objects.filter(paper_number__in=paper_number_list)
 
-        with transaction.atomic(durable=True):
-            # we aren't updating the Paper rows, but this prevents duplicate
-            # "build all PDFs" requests from queueing multiple bild pdf chores
-            the_papers = Paper.objects.select_for_update().filter(
-                paper_number__in=paper_number_list
-            )
+        # now make a list of new chores in bulk
+        # "can't bulk create a multi-table inherited model" *eyeroll*
+        # so do it the long way way
+        build_chores = [
+            BuildPaperPDFChore.objects.create(status=BuildPaperPDFChore.STARTING)
+            for i in range(len(paper_objs))
+        ]
 
-            # (1)
-            # https://dba.stackexchange.com/questions/333659/why-does-select-for-update-not-support-aggregations-among-others
-            the_papers.exists()
-            # Check paper-numbers all legal and store the corresponding paper-objects
-            check = the_papers.count()
-            if check != len(paper_number_list):
-                raise ObjectDoesNotExist(
-                    "Could not find all papers from supplied list of paper_numbers."
-                )
-
-            # (2)
-            assert_can_rebuild_test_pdfs()
-            # first set any existing non-obsolete chores to obsolete
-            for chore in BuildPaperPDFChore.objects.filter(
-                obsolete=False, paper__paper_number__in=paper_number_list
-            ):
-                chore.set_as_obsolete()
-            # now make a list of new chores as they are created
-            chore_list = []
-            paper = None  # ensure there is something to delete
-            for paper in the_papers:
-                if paper.paper_number in prenamed:
-                    student_id, student_name = prenamed[paper.paper_number]
-                else:
-                    student_id, student_name = None, None
-                # (3)
-                chore_list.append(
-                    BuildPaperPDFChore.objects.create(
-                        paper=paper,
-                        huey_id=None,
-                        status=BuildPaperPDFChore.STARTING,
-                        student_name=student_name,
-                        student_id=student_id,
-                    )
-                )
-            del paper
+        paper_pdf_list = []
+        for paper in paper_objs:
+            paper_pdf_list.append(PaperPDF(paper=paper, built_by=build_chores.pop()))
+        # TODO: document exception raised if unique constraint fails on creation
+        # FK to paper must be unique, so this line "locks" these db rows and should
+        # stop multiple function calls from racing to build the same pdf files.
+        paper_pdf_objs = PaperPDF.objects.bulk_create(paper_pdf_list)
+        # FIXME: can't really do this anymore :/ - a chore doesn't
+        # have association to any particular pdf file.
+        # first set any existing non-obsolete chores to obsolete
+        # for chore in BuildPaperPDFChore.objects.filter(
+        #     obsolete=False, paper__paper_number__in=paper_number_list
+        # ):
+        #     chore.set_as_obsolete()
 
         # TODO: Issue #3888 this probably only works with the default FileSystemStorage
         source_versions = {
@@ -340,21 +293,26 @@ class BuildPapersService:
         # of the chores but Plom presumably prevents changing sources during builds)
 
         # for each of the newly created chores, actually ask Huey to run them
-        for chore in chore_list:
-            if chore.student_name and chore.student_id:
-                student_info = {"id": chore.student_id, "name": chore.student_name}
+        for paperpdf in paper_pdf_objs:
+
+            student_id, student_name = prenamed.get(
+                paperpdf.paper.paper_number, (None, None)
+            )
+            if student_id and student_name:
+                student_info = {"id": student_id, "name": student_name}
             else:
                 student_info = None
+
             huey_build_single_paper(
-                chore.paper.paper_number,
+                paperpdf.paper.paper_number,
                 spec,
-                qvmap[chore.paper.paper_number],
+                qvmap[paperpdf.paper.paper_number],
                 public_code,
                 source_versions,
                 student_info=student_info,
                 prename_config=prename_config,
                 qr_code_size=settings.PLOM_QR_CODE_SIZE,
-                tracker_pk=chore.pk,
+                tracker_pk=paperpdf.built_by.pk,
                 _debug_be_flaky=False,
             )
 
@@ -396,6 +354,8 @@ class BuildPapersService:
         to do.
 
         If the task is Complete, this should have no effect on it.
+
+        As of Nov 20th 2026, this function isn't used or tested anywhere.
         """
         task = BuildPaperPDFChore.objects.get(
             obsolete=False, paper__paper_number=paper_number
@@ -412,12 +372,16 @@ class BuildPapersService:
         """
         assert_can_rebuild_test_pdfs()
 
-        retry_tasks = BuildPaperPDFChore.objects.filter(
-            status=BuildPaperPDFChore.ERROR, obsolete=False
+        retry_paperpdfs = PaperPDF.objects.filter(
+            built_by__status=BuildPaperPDFChore.ERROR, built_by__obsolete=False
         )
-        for task in retry_tasks:
-            paper_number = task.paper.paper_number
-            cls.send_single_task(paper_number)
+        papernums_to_retry = list(
+            retry_paperpdfs.values_list("paper__paper_number", flat=True)
+        )
+        # no atomic transaction, but this is ok because it's supposed to be an error
+        retry_paperpdfs.delete()
+
+        cls._send_list_of_tasks(papernums_to_retry)
 
     @classmethod
     def reset_all_tasks(cls) -> None:
@@ -433,15 +397,15 @@ class BuildPapersService:
         assert_can_rebuild_test_pdfs()
         cls.try_to_cancel_all_queued_tasks()
         with transaction.atomic():
-            # bulk set all obsolete and delete associated files
-            BuildPaperPDFChore.set_every_task_obsolete(unlink_files=True)
+            BuildPaperPDFChore.set_every_task_obsolete()
+            PaperPDF.objects.all().delete()
 
     @staticmethod
     @transaction.atomic
     def get_all_task_status() -> dict[int, str]:
         """Get the status of every task and return as a dict."""
         return {
-            task.paper.paper_number: task.get_status_display()
+            task.pk: task.get_status_display()
             for task in BuildPaperPDFChore.objects.exclude(obsolete=True)
         }
 
@@ -449,38 +413,51 @@ class BuildPapersService:
     def get_paper_recommended_name_and_bytes(paper_number: int) -> tuple[str, bytes]:
         """Get the bytes of the file generated by the given task."""
         try:
-            task = BuildPaperPDFChore.objects.get(
-                obsolete=False, paper__paper_number=paper_number
-            )
+            paperpdf_obj = PaperPDF.objects.get(paper__paper_number=paper_number)
         except ObjectDoesNotExist as e:
             raise ValueError(f"Cannot find PDF for {paper_number}: {e}")
-        if task.status != BuildPaperPDFChore.COMPLETE:
-            raise ValueError(f"Task {paper_number} is not complete")
+        if paperpdf_obj.pdf_file is None or paperpdf_obj.display_filename is None:
+            raise ValueError(f"Paper {paper_number} hasn't been built")
 
-        return (task.display_filename, task.pdf_file.read())
+        return (paperpdf_obj.display_filename, paperpdf_obj.pdf_file.read())
 
     @staticmethod
     @transaction.atomic
-    def get_task_context(*, include_obsolete: bool = False) -> list[dict[str, Any]]:
-        """Get information about all tasks.
+    def get_pdf_context(*, include_obsolete: bool = False) -> list[dict[str, Any]]:
+        """Get information about all pdfs.
 
         Keyword Args:
             include_obsolete: include any obsolete chores.
         """
-        tasks = BuildPaperPDFChore.objects
+        paperpdf_objs = PaperPDF.objects.select_related("built_by").all()
         if not include_obsolete:
-            tasks = tasks.filter(obsolete=False)
-        tasks = tasks.select_related("paper").order_by("paper__paper_number")
-        return [
-            {
-                "paper_number": task.paper.paper_number,
-                "obsolete": task.obsolete,
-                "status": task.get_status_display(),
-                "message": task.message,
-                "pdf_filename": task.display_filename,
-            }
-            for task in tasks
-        ]
+            paperpdf_objs = paperpdf_objs.exclude(built_by__obsolete=True)
+        paperpdf_objs = paperpdf_objs.select_related("paper").order_by(
+            "paper__paper_number"
+        )
+
+        pdf_context = []
+        for pdf in paperpdf_objs:
+            # TODO: some more general logic here to check if the paper is built
+            # without checking the huey task
+            obsolete = None
+            status = None
+            message = None
+            if pdf.built_by is not None:
+                obsolete = pdf.built_by.obsolete
+                status = pdf.built_by.get_status_display()
+                message = pdf.built_by.message
+            pdf_context.append(
+                {
+                    "paper_number": pdf.paper.paper_number,
+                    "obsolete": obsolete,
+                    "status": status,
+                    "message": message,
+                    "pdf_filename": pdf.display_filename,
+                }
+            )
+
+        return pdf_context
 
     @classmethod
     def get_zipfly_generator(

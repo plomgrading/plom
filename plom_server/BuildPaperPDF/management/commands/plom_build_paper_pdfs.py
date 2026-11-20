@@ -116,7 +116,7 @@ class Command(BaseCommand):
         print("(left-over from previous runs, etc; don't worry about these)")
 
     def list_tasks(self) -> None:
-        tab = BuildPapersService.get_task_context(include_obsolete=True)
+        tab = BuildPapersService.get_pdf_context(include_obsolete=True)
         self.stdout.write(tabulate(tab, headers="keys", tablefmt="simple_outline"))
 
     def delete_all_tasks(self) -> None:

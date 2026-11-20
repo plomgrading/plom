@@ -46,9 +46,19 @@ class Migration(migrations.Migration):
                 ("student_name", models.TextField(default=None, null=True)),
                 ("student_id", models.TextField(default=None, null=True)),
                 (
+                    "built_by",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        to="BuildPaperPDF.buildpaperpdfchore",
+                    ),
+                ),
+                (
                     "paper",
                     models.ForeignKey(
-                        on_delete=django.db.models.deletion.CASCADE, to="Papers.paper"
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to="Papers.paper",
+                        unique=True,
                     ),
                 ),
             ],
