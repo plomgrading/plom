@@ -26,7 +26,6 @@ class SolnSourcesView(ManagerRequiredView):
         self, request: HttpRequest, *, version: int | None = None
     ) -> HttpResponse | FileResponse:
         """Get either a particular version PDF or a rendered HTML page about all versions."""
-        context = self.build_context()
         if not SolnSpecService.is_there_a_soln_spec():
             return HttpResponseRedirect(reverse("soln_home"))
 
@@ -49,12 +48,10 @@ class SolnSourcesView(ManagerRequiredView):
         else:
             dupes_warning = False
 
-        context.update(
-            {
-                "soln_sources": solns,
-                "dupes_warning": dupes_warning,
-            }
-        )
+        context = {
+            "soln_sources": solns,
+            "dupes_warning": dupes_warning,
+        }
         return render(request, "Finish/soln_sources.html", context)
 
     def post(self, request: HttpRequest, *, version: int | None = None) -> HttpResponse:
@@ -77,12 +74,11 @@ class SolnSourcesView(ManagerRequiredView):
         except KeyError as err:
             return HttpResponseBadRequest(f"Missing file, no field {err}")
 
-        context = self.build_context()
         try:
             SolnSourceService.take_solution_source_pdf_from_upload(version, pdf)
         except ValueError as err:
             return HttpResponseBadRequest(err)
-        context.update({"soln": SolnSourceService.get_source_info(version)})
+        context = {"soln": SolnSourceService.get_source_info(version)}
         return render(request, "Finish/soln_item_view.html", context)
 
     def delete(
@@ -100,8 +96,7 @@ class SolnSourcesView(ManagerRequiredView):
         if not version:
             return HttpResponseBadRequest("Only supports deleting by version")
 
-        context = self.build_context()
         BuildSolutionService.reset_all_soln_build()
         SolnSourceService.remove_solution_pdf(version)
-        context.update({"soln": SolnSourceService.get_source_info(version)})
+        context = {"soln": SolnSourceService.get_source_info(version)}
         return render(request, "Finish/soln_item_view.html", context)

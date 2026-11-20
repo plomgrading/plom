@@ -16,7 +16,6 @@ from plom.common.exceptions import (
     PlomBundleLockedException,
 )
 
-from plom_server.Papers.models import MobilePage
 from plom_server.Papers.services import SpecificationService
 from plom_server.Scan.services import ScanService, ManageScanService
 from .utils import _error_response
@@ -212,7 +211,8 @@ class ScanMapBundle(APIView):
                 1 + j for j in range(SpecificationService.get_n_questions())
             ]
         elif page_dest == "dnm":
-            question_idx_list = [MobilePage.DNM_qidx]
+            # This is eventually interpreted as DNM
+            question_idx_list = []
         else:
             return _error_response(
                 f"Cannot construct list of questions from {data}",

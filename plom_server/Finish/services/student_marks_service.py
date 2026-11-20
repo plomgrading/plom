@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023 Julian Lapenna
-# Copyright (C) 2023-2025 Colin B. Macdonald
+# Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2023 Divy Patel
 # Copyright (C) 2023-2024 Andrew Rechnitzer
 # Copyright (C) 2024-2025 Bryan Tanady
@@ -17,7 +17,6 @@ from typing import Any
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Exists, OuterRef, Count, Q
 from django.db.models.query import QuerySet
-from django.utils import timezone
 
 from plom_server.Identify.models import PaperIDTask
 from plom_server.Mark.services import MarkingTaskService
@@ -127,58 +126,6 @@ class StudentMarkService:
         return not unmarked_papers.exists()
 
     @staticmethod
-    def _get_n_questions_marked(paper: Paper) -> int:
-        """Return the number of questions that are marked in a paper.
-
-        Args:
-            paper: a reference to a Paper instance
-        """
-        # each question has at most one complete task, and is marked if it has exactly one.
-        return MarkingTask.objects.filter(
-            paper=paper, status=MarkingTask.COMPLETE
-        ).count()
-
-    @staticmethod
-    def _get_last_updated_timestamp(paper: Paper) -> timezone.datetime:
-        """Return the latest update timestamp from the PaperIDTask or MarkingTask.
-
-        Args:
-            paper: a reference to a Paper instance
-
-        Returns:
-            datetime: the time of the latest update to any task in the paper.
-            WARNING: If paper is not id'd and not marked then returns the current
-            time.
-        """
-        # paper has at most one completed ID task
-        try:
-            last_id_time = PaperIDTask.objects.get(
-                paper=paper, status=PaperIDTask.COMPLETE
-            ).last_update
-        except PaperIDTask.DoesNotExist:
-            last_id_time = None
-
-        # paper has multiple complete marking tasks, get the latest one
-        if len(MarkingTask.objects.filter(status=MarkingTask.COMPLETE)):
-            last_annotation_time = (
-                MarkingTask.objects.filter(status=MarkingTask.COMPLETE)
-                .order_by("-last_update")
-                .first()
-                .last_update
-            )
-        else:
-            last_annotation_time = None
-
-        if last_id_time and last_annotation_time:
-            return max(last_id_time, last_annotation_time)
-        elif last_id_time:
-            return last_id_time
-        elif last_annotation_time:
-            return last_annotation_time
-        else:
-            return timezone.now()  # if no updates return the current time.
-
-    @staticmethod
     def get_paper_id_or_none(paper: Paper) -> tuple[str | None, str] | None:
         """Return a tuple of (student ID, student name) if the paper has been identified. Otherwise, return None.
 
@@ -234,44 +181,6 @@ class StudentMarkService:
         except ObjectDoesNotExist:
             mark = None
         return version, mark
-
-    @classmethod
-    def get_paper_status(
-        cls, paper: Paper
-    ) -> tuple[bool, bool, int, timezone.datetime]:
-        """Return a list of [scanned?, identified?, n questions marked, time of last update] for a given paper.
-
-        Args:
-            paper: reference to a Paper object
-
-        Returns:
-            tuple of [bool, bool, int, datetime]
-        """
-        paper_id_info = cls.get_paper_id_or_none(paper)
-        is_id = paper_id_info is not None
-        is_scanned = ManageScanService.is_paper_completely_scanned(paper.paper_number)
-        n_marked = cls._get_n_questions_marked(paper)
-        last_modified = cls._get_last_updated_timestamp(paper)
-
-        return (is_scanned, is_id, n_marked, last_modified)
-
-    def get_identified_papers(self) -> dict[int, tuple[str | None, str]]:
-        """Return a dictionary with all of the identified papers and their names and IDs, with potentially INEFFICIENT DB operations.
-
-        TODO: only called by an unused legacy API code, see "API/views/reports.py"
-        TODO: so this can be removed soon.
-
-        Returns:
-            dictionary: keys are paper numbers, values are a list of [str, str]
-        """
-        spreadsheet_data = {}
-        papers = Paper.objects.all()
-        for paper in papers:
-            paper_id_info = self.get_paper_id_or_none(paper)
-            if paper_id_info:
-                student_id, student_name = paper_id_info
-                spreadsheet_data[paper.paper_number] = (student_id, student_name)
-        return spreadsheet_data
 
     @staticmethod
     def get_n_of_question_marked(question: int, *, version: int = 0) -> int:

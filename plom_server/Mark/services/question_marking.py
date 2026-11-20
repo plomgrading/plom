@@ -97,16 +97,16 @@ class QuestionMarkingService:
         """
         available = MarkingTask.objects.filter(status=MarkingTask.TO_DO)
 
-        if question_idx:
+        if question_idx is not None:
             available = available.filter(question_index=question_idx)
 
-        if version:
+        if version is not None:
             available = available.filter(question_version=version)
 
-        if min_paper_num:
+        if min_paper_num is not None:
             available = available.filter(paper__paper_number__gte=min_paper_num)
 
-        if max_paper_num:
+        if max_paper_num is not None:
             available = available.filter(paper__paper_number__lte=max_paper_num)
 
         # Count matches in prefer_tags and all_tags
@@ -230,21 +230,19 @@ class QuestionMarkingService:
                 Or client is trying submit out-of-date rubrics when
                 ``require_latest_rubrics`` is True.
         """
+        # some circular import or similar if this is at the top
+        from plom_server.Progress.services import UserInfoService
+
         papernum, question_idx = unpack_task_code(code)
 
-        # TODO: we could invert the logic here: from the integrity check
-        # we know which task the client is trying to modify.  We can later
-        # compare/check if they are allowed to write to it.
+        # Lock the latest task for this paper/question and validate everything
+        # against the locked row.  The client's `integrity_check` tells us which
+        # edition they were working against; if it no longer matches the
+        # latest, their submission is stale and we reject it with a conflict.
         try:
-            task = mark_task.get_latest_task(papernum, question_idx)
+            task = mark_task.get_latest_task_for_update(papernum, question_idx)
         except ObjectDoesNotExist as e:
             raise PlomTaskDeletedError(f"{str(e)}: perhaps something was deleted?")
-
-        if not cls._user_can_update_task(user, task):
-            raise PlomTaskChangedError(
-                "User cannot create annotations for this task:"
-                " perhaps task has been reassigned"
-            )
 
         old_pk = integrity_check
         if old_pk != task.pk:
@@ -253,17 +251,15 @@ class QuestionMarkingService:
                 f' but current server task is "{task.pk}"'
             )
 
-        # regrab it, selected-for-update, b/c we're going to write to it
-        task = (
-            MarkingTask.objects.select_for_update()
-            .prefetch_related("assigned_user")
-            .get(pk=task.pk)
-        )
+        if not cls._user_can_update_task(user, task):
+            raise PlomTaskChangedError(
+                "User cannot create annotations for this task:"
+                " perhaps task has been reassigned"
+            )
+
         tag_marked_during_quota = "during_quota"
 
         # Check if the user has quota limits
-        from plom_server.Progress.services import UserInfoService
-
         progress = UserInfoService.get_user_progress(username=user.username)
         if progress["user_has_quota_limit"]:
             if progress["user_tasks_marked"] < progress["user_quota_limit"] or (
@@ -282,6 +278,7 @@ class QuestionMarkingService:
 
         # Various work in creating the new Annotation object: linking it to the
         # associated Rubrics and managing the task's latest annotation link.
+        # The helper also marks the task COMPLETE and saves the task.
         create_new_annotation_in_database(
             task,
             score,
@@ -294,10 +291,6 @@ class QuestionMarkingService:
             user_agent_data=user_agent_data,
             require_latest_rubrics=require_latest_rubrics,
         )
-        # Note the helper function above also performs `task.save`; that seems ok.
-        # TODO: consider moving this into the helper in annotations.py
-        task.status = MarkingTask.COMPLETE
-        task.save()
 
         if require_latest_rubrics:
             # strip any "rubric_changed" tags

@@ -92,7 +92,7 @@ Return via Canvas: instructor first steps
 Finish marking all papers.  Finish IDing all papers.  Reassembly all papers.
 If using solutions and/or reports, generate those as well.
 
-Make an "API key" for your Canvas account:
+Acquire an "API key" for your Canvas account:
 
   - Login to Canvas and click on "Account" (your picture in the top-left)
     then "Settings".
@@ -103,6 +103,11 @@ Make an "API key" for your Canvas account:
     Canvas has three kinds of TAs: `TA`, `TA Grader`, and `TA Course Builder`,
     and at least before 2022-11-08 at UBC, it would fail for TA Graders,
     `Issue #2338 <https://gitlab.com/plom/plom/-/issues/2338>`_.
+
+.. note::
+   Some institutions disallow or otherwise restrict creation of these tokens.
+   It's possible you will need to request an IT admin create a token on your behalf
+   and share it with you.
 
 Also in Canvas, create an Assignment "Midterm 1" (or whatever) in Canvas with the
 correct number of points.  **Publish the Assignment** but set to manual release.
@@ -156,13 +161,10 @@ An example invocation looks something like::
 .. tip::
 
     If the script doesn't work, and complains about missing modules, try:
-    ``pip install tqdm canvasapi exif`` and Plom itself
-    via ``pip install --no-deps plom``
-    (Plom itself has many dependencies which we don't need to run this
+    ``pip install tqdm canvasapi exif tabulate`` and a portion of Plom itself
+    via ``pip install plom-common``
+    (The full Plom package contains many dependencies we don't need to run this
     simple script).
-    You may even need
-    ``pip install --no-deps --break-system-packages plom`` although you
-    may want to understand what that does!
 
 
 

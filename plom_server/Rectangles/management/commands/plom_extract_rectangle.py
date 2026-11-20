@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2024 Andrew Rechnitzer
 # Copyright (C) 2024-2026 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 from pathlib import Path
 
@@ -26,7 +27,7 @@ class Command(BaseCommand):
         er_dir.mkdir(exist_ok=True)
 
         paper_numbers = PaperInfoService.get_paper_numbers_containing_page(
-            page, version=version, scanned=True
+            page, version=version
         )
         self.stdout.write(
             f"Extracting version {version} page {page} from papers {paper_numbers}"

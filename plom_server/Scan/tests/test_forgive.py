@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025-2026 Colin B. Macdonald
-# Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2025-2026 Aidan Murphy
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ObjectDoesNotExist
 from django.test import TestCase
 from model_bakery import baker
 
-from plom_server.Papers.models import Bundle, FixedPage, Image
+from plom_server.Papers.models import Bundle, FixedPage, Image, Paper, PaperSegment
 from plom_server.TestingSupport.utils import config_test
 from ..services import ForgiveMissingService, ManageDiscardService
 
@@ -18,7 +19,9 @@ class TestForgiveMissingService(TestCase):
         pass
 
     def test_subs_bundle_no_images(self) -> None:
-        self.assertEqual(ForgiveMissingService.get_list_of_all_missing_dnm_pages(), [])
+        self.assertEqual(
+            ForgiveMissingService.get_list_of_all_missing_purely_dnm_pages(), []
+        )
 
     def test_subs_bundle_no_bundle(self) -> None:
         with self.assertRaises(Bundle.DoesNotExist):
@@ -32,7 +35,9 @@ class TestForgiveMissingService(TestCase):
             ForgiveMissingService.forgive_missing_fixed_page(user, 7, 4)
 
     def test_subs_bundle_get_non_existant_page(self) -> None:
-        with self.assertRaisesRegex(ValueError, "Page 4567.*does not exist"):
+        with self.assertRaisesRegex(
+            ValueError, "Page 4567.*defined for this assessment"
+        ):
             ForgiveMissingService.get_substitute_page_info(5, 4567)
 
     def test_subs_bundle_no_bundle_erase(self) -> None:
@@ -63,41 +68,37 @@ class TestForgiveService(TestCase):
         ForgiveMissingService.create_system_bundle_of_substitute_pages()
 
         pn = 2
-        # Note: FixedPage.objects.get only works when no shared pages but
-        # its ok here as used for testing.
-        f = FixedPage.objects.get(paper__paper_number=pn, page_number=3)
-        # Note: the test harness stuff currently does not populate the image
-        # field.  We baker it.  Could change in the future...
+        pg = 3
+        paper = Paper.objects.get(paper_number=pn)
+        paperseg = PaperSegment.objects.get(paper=paper, question_index=1)
         img = baker.make(Image, bundle=bundle, bundle_order=0)
-        f.image = img
-        f.save()
-
-        pg = 4
-        f = FixedPage.objects.get(paper__paper_number=pn, page_number=pg)
-        img = baker.make(Image, bundle=bundle, bundle_order=1)
-        f.image = img
-        f.save()
+        fp = baker.make(FixedPage, page_number=pg, image=img)
+        fp.paper_segments.add(paperseg)
 
         # setup complete, now test
 
-        with self.assertRaisesRegex(ValueError, "already has an image"):
-            ForgiveMissingService.forgive_missing_fixed_page(user, pn, 3)
+        with self.assertRaisesRegex(ValueError, "already a FixedPage"):
+            ForgiveMissingService.forgive_missing_fixed_page(user, pn, pg)
 
-        # ensure f is missing a page, by discarding
-        ManageDiscardService().discard_pushed_fixed_page(user, f.pk)
-        f.refresh_from_db()
-        self.assertIsNone(f.image)
+        orig_fp_id = fp.id
+
+        # ensure the fixed page isn't there anymore, by discarding it
+        ManageDiscardService().discard_pushed_fixed_page(user, fp.pk)
+        with self.assertRaises(ObjectDoesNotExist):
+            FixedPage.objects.get(paper_segments__paper=paper, page_number=pg)
 
         ForgiveMissingService.forgive_missing_fixed_page(user, pn, pg)
-        f.refresh_from_db()
-        img = f.image
+        fp = FixedPage.objects.get(paper_segments__paper=paper, page_number=pg)
+        img = fp.image
 
         # some checks about the image name, ensure the substitution really happened
-        assert "__forgive" in img.original_name
-        assert f"p{pg}" in img.original_name
+        self.assertTrue("__forgive" in img.original_name)
+        self.assertTrue(f"p{pg}" in img.original_name)
+        self.assertNotEqual(fp.id, orig_fp_id)
 
         info = ForgiveMissingService.get_substitute_page_info(pn, pg)
-        self.assertEqual(info["kind"], "QuestionPage")
+        self.assertTrue("QUESTION" in info["kinds"])
+        self.assertEqual(len(info["kinds"]), 1)
         self.assertEqual(info["paper_number"], pn)
         self.assertEqual(info["page_number"], pg)
 
@@ -115,6 +116,11 @@ class TestForgiveServiceSharedPages(TestCase):
         pass
 
     def test_discard_and_then_forgive_missing_shared_page(self) -> None:
+        """Test discard and forgive.
+
+        Very similar to the non-shared pages test, but we confirm
+        everything works as expected
+        """
         bundle = baker.make(Bundle, pdf_hash="qwerty")
         user: User = baker.make(User)
 
@@ -122,57 +128,42 @@ class TestForgiveServiceSharedPages(TestCase):
 
         pn = 2
         pg = 3
-        # page 3 is shared by 3 QuestionPages, as per the spec_with_shared_pages.toml
-        fps = FixedPage.objects.filter(paper__paper_number=pn, page_number=pg)
-        order = 0
-        img = baker.make(Image, bundle=bundle, bundle_order=order)
-        order += 1
-
-        assert len(fps) == 3
-        for f in fps:
-            # Note: the test harness stuff currently does not populate the image
-            # field.  We baker it.  Could change in the future...
-            self.assertIsNone(f.image)
-            f.image = img
-            f.save()
-        # note all three share the same image, as would be the case in practice
+        paper = Paper.objects.get(paper_number=pn)
+        paperseg = PaperSegment.objects.get(paper=paper, question_index=1)
+        img = baker.make(Image, bundle=bundle, bundle_order=0)
+        fp = baker.make(FixedPage, page_number=pg, image=img)
+        fp.paper_segments.add(paperseg)
 
         # setup complete, now test
 
-        with self.assertRaisesRegex(ValueError, "already has an image"):
+        with self.assertRaisesRegex(ValueError, "already a FixedPage"):
             ForgiveMissingService.forgive_missing_fixed_page(user, pn, pg)
 
-        # First, say if we only discard 1 out of 3 of their common shared image...
-        ManageDiscardService().discard_pushed_fixed_page(user, fps[0].pk)
-        ManageDiscardService().discard_pushed_fixed_page(user, fps[1].pk)
-        # In this case, its still an error to try to forgive
-        with self.assertRaisesRegex(ValueError, "already has an image"):
-            ForgiveMissingService.forgive_missing_fixed_page(user, pn, pg)
+        orig_fp_id = fp.id
 
-        # Now test that it works if we discard their shared common image over all
-        ManageDiscardService().discard_pushed_fixed_page(user, fps[2].pk)
+        # ensure the fixed page isn't there anymore, by discarding it
+        ManageDiscardService().discard_pushed_fixed_page(user, fp.pk)
+        with self.assertRaises(ObjectDoesNotExist):
+            FixedPage.objects.get(paper_segments__paper=paper, page_number=pg)
+
         ForgiveMissingService.forgive_missing_fixed_page(user, pn, pg)
+        fps = FixedPage.objects.filter(
+            paper_segments__paper=paper, page_number=pg
+        ).distinct()
+        self.assertEqual(len(fps), 1)
+        fp = fps.first()
+        img = fp.image
 
-        # Next we check the results are as expected
-
-        fps = FixedPage.objects.filter(paper__paper_number=pn, page_number=pg)
-        for f in fps:
-            img = f.image
-            # some checks about the image name, ensure the substitution really happened
-            assert "__forgive" in img.original_name
-            assert f"p{pg}" in img.original_name
-
-        # they should (probably) all share a single image
-        image_ids = [f.image.id for f in fps]
-        self.assertEqual(len(set(image_ids)), 1)
+        # some checks about the image name, ensure the substitution really happened
+        self.assertTrue("__forgive" in img.original_name)
+        self.assertTrue(f"p{pg}" in img.original_name)
+        self.assertNotEqual(fp.id, orig_fp_id)
 
         info = ForgiveMissingService.get_substitute_page_info(pn, pg)
-        self.assertEqual(info["kind"], "QuestionPage")
+        self.assertTrue("QUESTION" in info["kinds"])
+        self.assertEqual(len(info["kinds"]), 1)
         self.assertEqual(info["paper_number"], pn)
         self.assertEqual(info["page_number"], pg)
-
-        # the same subs image we saw three links to earlier
-        self.assertEqual(info["substitute_image_pk"], image_ids[0])
 
 
 class TestForgiveServiceSharedPagesMixedVersions(TestCase):

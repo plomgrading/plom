@@ -44,7 +44,7 @@ class PreparationLandingTests(TestCase):
     def test_default_seatbelts(self) -> None:
         """Test an empty preparation page: should only allow creating a specification."""
         landing_view = PreparationLandingView()
-        context = landing_view.build_context()
+        context = landing_view._build_context()
 
         self.assertFalse(context["valid_spec"])
 
@@ -67,7 +67,7 @@ class PreparationLandingTests(TestCase):
         SpecificationService.install_spec_from_toml_file(spec_path)
 
         landing = PreparationLandingView()
-        context = landing.build_context()
+        context = landing._build_context()
 
         self.assertTrue(context["valid_spec"])
         self.assertTrue(context["can_upload_source_tests"])
@@ -75,6 +75,6 @@ class PreparationLandingTests(TestCase):
         # Remove the spec - the above settings should be false again
         SpecificationService.remove_spec()
 
-        new_context = landing.build_context()
+        new_context = landing._build_context()
         self.assertFalse(new_context["valid_spec"])
         self.assertFalse(new_context["can_upload_source_tests"])

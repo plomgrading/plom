@@ -22,7 +22,7 @@ def reset_assessment_preparation_database():
     PapersPrinted.set_papers_printed(False)
 
     # Remove all test PDFs
-    BuildPapersService().reset_all_tasks()
+    BuildPapersService.reset_all_tasks()
 
     # Remove all test database rows
     PaperCreatorService.remove_all_papers_from_db(background=False)

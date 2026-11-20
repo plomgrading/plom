@@ -483,7 +483,7 @@ class QuestionClusteringService:
         """
         option_boxes = self._get_mcq_option_boxes(mcq_metadata)
         paper_numbers = PaperInfoService.get_paper_numbers_containing_page(
-            page_num, version=version, scanned=True
+            page_num, version=version
         )
         if option_boxes:
             if settings.PLOM_ML_SERVICE_URL:
@@ -564,7 +564,7 @@ class QuestionClusteringService:
         ref = rex.get_cropped_ref_img(rect)
 
         paper_numbers = PaperInfoService.get_paper_numbers_containing_page(
-            page_num, version=version, scanned=True
+            page_num, version=version
         )
 
         # get paper_num to ref, scanned mapping used for clustering input
@@ -733,7 +733,7 @@ class QuestionClusteringService:
         job = self.get_clustering_chore(task_id)
         scanned_paper_nums = set(
             PaperInfoService.get_paper_numbers_containing_page(
-                job.page_num, version=job.version, scanned=True
+                job.page_num, version=job.version
             )
         )
         clustered_paper_nums = set(

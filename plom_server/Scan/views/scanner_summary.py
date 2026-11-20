@@ -2,7 +2,7 @@
 # Copyright (C) 2022 Edith Coates
 # Copyright (C) 2022-2023 Brennen Chiu
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2024-2025 Colin B. Macdonald
+# Copyright (C) 2024-2026 Colin B. Macdonald
 
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
@@ -24,14 +24,11 @@ class ScannerCompletePaperView(ScannerRequiredView):
             (pn, pgs) for pn, pgs in sorted(complete_papers_dict.items())
         ]
 
-        context = self.build_context()
-        context.update(
-            {
-                "current_page": "complete",
-                "number_of_complete_papers": len(complete_papers_dict),
-                "complete_papers_list": complete_papers_list,
-            }
-        )
+        context = {
+            "current_page": "complete",
+            "number_of_complete_papers": len(complete_papers_dict),
+            "complete_papers_list": complete_papers_list,
+        }
         return render(request, "Scan/scan_complete.html", context)
 
 
@@ -47,14 +44,11 @@ class ScannerIncompletePaperView(ScannerRequiredView):
             (pn, pgs) for pn, pgs in sorted(incomplete_papers_dict.items())
         ]
 
-        context = self.build_context()
-        context.update(
-            {
-                "current_page": "incomplete",
-                "number_of_incomplete_papers": len(incomplete_papers_dict),
-                "incomplete_papers_list": incomplete_papers_list,
-            }
-        )
+        context = {
+            "current_page": "incomplete",
+            "number_of_incomplete_papers": len(incomplete_papers_dict),
+            "incomplete_papers_list": incomplete_papers_list,
+        }
         # display any errors for an attempted missing page forgive.
         forgive_errors = []
         for msg in messages.get_messages(request):

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2025 Colin B. Macdonald
+# Copyright (C) 2025-2026 Colin B. Macdonald
 
 from django.http import (
     HttpRequest,
@@ -17,9 +17,9 @@ class PublicCodeView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Get to render a page showing the current code and a form to change it."""
-        public_code = Settings.get_public_code()
-        context = self.build_context()
-        context.update({"public_code": public_code})
+        context = {
+            "public_code": Settings.get_public_code(),
+        }
         return render(request, "Preparation/public_code.html", context)
 
     def post(self, request: HttpRequest) -> HttpResponse:

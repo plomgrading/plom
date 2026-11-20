@@ -49,27 +49,22 @@ class RubricAdminPageView(ManagerRequiredView):
     """Initializing rubrics, maybe other features in the future."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
-
         if not PapersPrinted.have_papers_been_printed():
-            return render(request, "Finish/finish_not_printed.html", context=context)
+            return render(request, "Finish/finish_not_printed.html")
 
-        template_name = "Rubrics/rubrics_admin.html"
         rubric_create_halfmark_form = RubricCreateHalfMarkForm(request.GET)
         download_form = RubricDownloadForm(request.GET)
         rubrics = RubricService.get_all_rubrics()
         rubric_fractional_options = RubricPermissionsService.get_fractional_settings(
             all_rows=False
         )
-        context.update(
-            {
-                "rubrics": rubrics,
-                "rubric_fractional_options": rubric_fractional_options,
-                "rubric_create_halfmark_form": rubric_create_halfmark_form,
-                "rubric_download_form": download_form,
-            }
-        )
-        return render(request, template_name, context=context)
+        context = {
+            "rubrics": rubrics,
+            "rubric_fractional_options": rubric_fractional_options,
+            "rubric_create_halfmark_form": rubric_create_halfmark_form,
+            "rubric_download_form": download_form,
+        }
+        return render(request, "Rubrics/rubrics_admin.html", context=context)
 
 
 class RubricCreateFractionalDeltaView(ManagerRequiredView):
@@ -108,8 +103,6 @@ class RubricAccessPageView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Render the form for who can modify/create rubrics."""
-        template_name = "Rubrics/rubrics_access.html"
-
         create = Settings.get_who_can_create_rubrics()
         modify = Settings.get_who_can_modify_rubrics()
 
@@ -127,23 +120,19 @@ class RubricAccessPageView(ManagerRequiredView):
         else:
             modify_checked = (False, True, False)
 
-        context = self.build_context()
-        context.update(
-            {
-                "successful_post": False,
-                "create0_checked": create_checked[0],
-                "create1_checked": create_checked[1],
-                "create2_checked": create_checked[2],
-                "modify0_checked": modify_checked[0],
-                "modify1_checked": modify_checked[1],
-                "modify2_checked": modify_checked[2],
-            }
-        )
-        return render(request, template_name, context=context)
+        context = {
+            "successful_post": False,
+            "create0_checked": create_checked[0],
+            "create1_checked": create_checked[1],
+            "create2_checked": create_checked[2],
+            "modify0_checked": modify_checked[0],
+            "modify1_checked": modify_checked[1],
+            "modify2_checked": modify_checked[2],
+        }
+        return render(request, "Rubrics/rubrics_access.html", context=context)
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Accept changes to who can modify/create rubrics."""
-        template_name = "Rubrics/rubrics_access.html"
         create = request.POST.get("create", None)
         modify = request.POST.get("modify", None)
 
@@ -165,19 +154,16 @@ class RubricAccessPageView(ManagerRequiredView):
         else:
             modify_checked = (False, True, False)
 
-        context = self.build_context()
-        context.update(
-            {
-                "successful_post": True,
-                "create0_checked": create_checked[0],
-                "create1_checked": create_checked[1],
-                "create2_checked": create_checked[2],
-                "modify0_checked": modify_checked[0],
-                "modify1_checked": modify_checked[1],
-                "modify2_checked": modify_checked[2],
-            }
-        )
-        return render(request, template_name, context=context)
+        context = {
+            "successful_post": True,
+            "create0_checked": create_checked[0],
+            "create1_checked": create_checked[1],
+            "create2_checked": create_checked[2],
+            "modify0_checked": modify_checked[0],
+            "modify1_checked": modify_checked[1],
+            "modify2_checked": modify_checked[2],
+        }
+        return render(request, "Rubrics/rubrics_access.html", context=context)
 
 
 class RubricLandingPageView(ManagerRequiredView):
@@ -185,13 +171,11 @@ class RubricLandingPageView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Get the landing page for displaying and analyzing rubrics."""
-        context = self.build_context()
         if not SpecificationService.is_there_a_spec():
-            return render(request, "Finish/finish_no_spec.html", context=context)
+            return render(request, "Finish/finish_no_spec.html")
         if not PapersPrinted.have_papers_been_printed():
-            return render(request, "Finish/finish_not_printed.html", context=context)
+            return render(request, "Finish/finish_not_printed.html")
 
-        template_name = "Rubrics/rubrics_landing.html"
         rubric_filter_form = RubricFilterForm
         rubric_form = RubricItemForm
         question_max_marks_dict = SpecificationService.get_questions_max_marks()
@@ -228,16 +212,13 @@ class RubricLandingPageView(ManagerRequiredView):
         rubrics_table.paginate(page=int(request.GET.get("page", 1)), per_page=20)
 
         # TODO: consider getting rid of this dumps stuff...  maybe plain ol' list?
-        context.update(
-            {
-                "rubrics_table": rubrics_table,
-                "rubric_filter_form": filter_form,
-                "edit_form": rubric_form,
-                "question_max_marks_dict": json.dumps(question_max_marks_dict),
-            }
-        )
-
-        return render(request, template_name, context=context)
+        context = {
+            "rubrics_table": rubrics_table,
+            "rubric_filter_form": filter_form,
+            "edit_form": rubric_form,
+            "question_max_marks_dict": json.dumps(question_max_marks_dict),
+        }
+        return render(request, "Rubrics/rubrics_landing.html", context=context)
 
 
 class RubricItemView(UpdateView, ManagerRequiredView):
@@ -248,11 +229,7 @@ class RubricItemView(UpdateView, ManagerRequiredView):
 
     def get(self, request: HttpRequest, *, rid: int) -> HttpResponse:
         """Get a rubric item."""
-        template_name = "Rubrics/rubric_item.html"
         question_max_marks_dict = SpecificationService.get_questions_max_marks()
-
-        context = self.build_context()
-
         rubric = RubricService.get_rubric_by_rid(rid)
         revisions = RubricService.get_past_revisions_by_rid(rid)
         marking_tasks = (
@@ -266,20 +243,17 @@ class RubricItemView(UpdateView, ManagerRequiredView):
 
         rubric_as_html = RubricService.get_rubric_as_html(rubric)
         # TODO: consider getting rid of this dumps stuff...  maybe plain ol' list?
-        context.update(
-            {
-                "latest_rubric": rubric,
-                "rid": rid,
-                "revisions": revisions,
-                "marking_tasks": marking_tasks,
-                "latest_rubric_as_html": rubric_as_html,
-                "diff_form": RubricDiffForm(rid=rid),
-                "edit_form": rubric_form,
-                "question_max_marks_dict": json.dumps(question_max_marks_dict),
-            }
-        )
-
-        return render(request, template_name, context=context)
+        context = {
+            "latest_rubric": rubric,
+            "rid": rid,
+            "revisions": revisions,
+            "marking_tasks": marking_tasks,
+            "latest_rubric_as_html": rubric_as_html,
+            "diff_form": RubricDiffForm(rid=rid),
+            "edit_form": rubric_form,
+            "question_max_marks_dict": json.dumps(question_max_marks_dict),
+        }
+        return render(request, "Rubrics/rubric_item.html", context=context)
 
 
 class RubricCompareView(ManagerRequiredView):
@@ -357,15 +331,11 @@ class FeedbackRulesView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Render the current state of the feedback rules."""
-        template_name = "Rubrics/feedback_rules.html"
-        context = self.build_context()
         rules = Settings.get_feedback_rules()
-        context.update(
-            {
-                "feedback_rules": _rules_as_list(rules),
-            }
-        )
-        return render(request, template_name, context=context)
+        context = {
+            "feedback_rules": _rules_as_list(rules),
+        }
+        return render(request, "Rubrics/feedback_rules.html", context=context)
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Change some feedback rules, then redirect to the viewing page."""

@@ -32,7 +32,7 @@ from plom_server.Base.services import Settings
 from plom_server.Identify.models import PaperIDTask
 from plom_server.Mark.models import MarkingTask
 from plom_server.Mark.services import MarkingTaskService, MarkingStatsService
-from plom_server.Papers.models import Paper, MobilePage, FixedPage
+from plom_server.Papers.models import Paper, PaperSegment, MobilePage, FixedPage
 from plom_server.Papers.services import SpecificationService
 from plom_server.Scan.services import ManageScanService
 
@@ -49,41 +49,6 @@ def _(x: str) -> str:
 
 class ReassembleService:
     """Tools for reassembling papers after marking."""
-
-    def get_completion_status(self) -> dict[int, tuple[bool, bool, int, datetime]]:
-        """Return a dictionary of overall marking completion progress."""
-        spreadsheet_data = {}
-        papers = Paper.objects.all()
-        for paper in papers:
-            spreadsheet_data[paper.paper_number] = StudentMarkService.get_paper_status(
-                paper
-            )
-        return spreadsheet_data
-
-    def get_legacy_cover_page_info(self, paper: Paper) -> list[list[Any]]:
-        """Info needed to build cover page for reassembled paper via legacy command line tool.
-
-        Args:
-            paper: a reference to a Paper instance.
-
-        Returns:
-            A list of lists ``[[sid, sname], [qi, v, m], ..., [qi, v, m]]``
-            where ``qi`` is 1-indexed question index, ``v`` is version and
-            ``m`` is mark.
-        """
-        legacy_cover_page_info: list[list[Any]] = []
-        student_info = StudentMarkService.get_paper_id_or_none(paper)
-        if student_info:
-            student_id, student_name = student_info
-        else:
-            student_id, student_name = None, None
-        legacy_cover_page_info.append([student_id, student_name])
-
-        for i in SpecificationService.get_question_indices():
-            version, mark = StudentMarkService.get_question_version_and_mark(paper, i)
-            legacy_cover_page_info.append([i, version, mark])
-
-        return legacy_cover_page_info
 
     @classmethod
     def build_paper_cover_page(
@@ -152,18 +117,20 @@ class ReassembleService:
             giving the path to the image and the rotation angle of the
             image.  If there is no ID page image we get an empty list.
         """
-        id_page_obj = FixedPage.objects.select_related("image", "image__baseimage").get(
-            page_type=FixedPage.IDPAGE, paper=paper
-        )
-        if id_page_obj.image:
-            return [
-                {
-                    "filename": id_page_obj.image.baseimage.image_file.path,
-                    "rotation": id_page_obj.image.rotation,
-                }
-            ]
-        else:
+        try:
+            id_page_obj = FixedPage.objects.select_related("image__baseimage").get(
+                paper_segments__paper=paper,
+                paper_segments__segment_type=PaperSegment.ID,
+            )
+        except ObjectDoesNotExist:
             return []
+
+        return [
+            {
+                "filename": id_page_obj.image.baseimage.image_file.path,
+                "rotation": id_page_obj.image.rotation,
+            }
+        ]
 
     def get_dnm_page_images(self, paper: Paper) -> list[dict[str, Any]]:
         """Get the path and rotation for a paper's do-not-mark pages.
@@ -176,13 +143,21 @@ class ReassembleService:
             giving the path to the image and the rotation angle of the
             image.
         """
-        dnm_pages = FixedPage.objects.filter(
-            page_type=FixedPage.DNMPAGE, paper=paper
-        ).prefetch_related("image", "image__baseimage")
-        dnm_images = [dnmpage.image for dnmpage in dnm_pages if dnmpage.image]
+        dnm_pages = (
+            FixedPage.objects.filter(
+                paper_segments__paper=paper,
+                paper_segments__segment_type=PaperSegment.DNM,
+            )
+            .distinct()
+            .order_by("page_number")
+            .prefetch_related("image__baseimage")
+        )
         return [
-            {"filename": img.baseimage.image_file.path, "rotation": img.rotation}
-            for img in dnm_images
+            {
+                "filename": pg.image.baseimage.image_file.path,
+                "rotation": pg.image.rotation,
+            }
+            for pg in dnm_pages
         ]
 
     def _get_seen_but_nonmarked_page_images(self, paper: Paper) -> list[dict[str, Any]]:
@@ -200,15 +175,15 @@ class ReassembleService:
             giving the path to the image and the rotation angle of the
             image.
         """
-        nonmarked = MobilePage.objects.filter(
-            paper=paper, question_index=MobilePage.DNM_qidx
+        mobile_dnm = MobilePage.objects.filter(
+            paper_segments__paper=paper, paper_segments__segment_type=PaperSegment.DNM
         ).prefetch_related("image", "image__baseimage")
         return [
             {
-                "filename": img.image.baseimage.image_file.path,
-                "rotation": img.image.rotation,
+                "filename": pg.image.baseimage.image_file.path,
+                "rotation": pg.image.rotation,
             }
-            for img in nonmarked
+            for pg in mobile_dnm
         ]
 
     def get_annotation_images(self, paper: Paper) -> list[str]:
@@ -243,26 +218,27 @@ class ReassembleService:
             image.
         """
         nonmarked_fixed = (
-            FixedPage.objects.filter(paper=paper)
+            FixedPage.objects.filter(paper_segments__paper=paper)
+            .distinct()
             .prefetch_related("image", "image__baseimage")
             .order_by("page_number")
         )
         # Papers/models/structure.py claims MobilePages have no order so sort by id
         nonmarked_mobile = (
-            MobilePage.objects.filter(paper=paper)
+            MobilePage.objects.filter(paper_segments__paper=paper)
+            .distinct()
             .prefetch_related("image", "image__baseimage")
-            .order_by("question_index", "pk")
+            .order_by("pk")
         )
 
         unmarked = []
         for page in nonmarked_fixed:
-            if page.image is not None:
-                unmarked.append(
-                    {
-                        "filename": page.image.baseimage.image_file.path,
-                        "rotation": page.image.rotation,
-                    }
-                )
+            unmarked.append(
+                {
+                    "filename": page.image.baseimage.image_file.path,
+                    "rotation": page.image.rotation,
+                }
+            )
         for page in nonmarked_mobile:
             unmarked.append(
                 {

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2024-2025 Colin B. Macdonald
+# Copyright (C) 2024-2026 Colin B. Macdonald
 # Copyright (C) 2026 Aidan Murphy
 
 from json import JSONDecodeError
@@ -26,8 +26,9 @@ class SpecUploadView(ManagerRequiredView):
     """
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
-        context.update({"is_there_a_spec": SpecificationService.is_there_a_spec()})
+        context = {
+            "is_there_a_spec": SpecificationService.is_there_a_spec(),
+        }
         return render(request, "SpecCreator/spec_upload.html", context)
 
 

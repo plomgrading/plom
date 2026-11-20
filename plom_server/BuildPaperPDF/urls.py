@@ -2,7 +2,7 @@
 # Copyright (C) 2022 Brennen Chiu
 # Copyright (C) 2022 Edith Coates
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2023 Colin B. Macdonald
+# Copyright (C) 2023, 2026 Colin B. Macdonald
 
 from django.urls import path
 from .views import (
@@ -18,7 +18,7 @@ from .views import (
 )
 
 urlpatterns = [
-    path("", BuildPaperPDFs.as_view(), name="create_paperPDFs"),
+    path("", BuildPaperPDFs.as_view(), name="paperPDFs_landing"),
     path("update/", UpdatePDFTable.as_view(), name="update_paperPDFs"),
     path("get/<int:paper_number>", GetPDFFile.as_view(), name="get_paperPDFs"),
     path(
