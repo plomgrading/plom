@@ -26,6 +26,21 @@ class Migration(migrations.Migration):
                         to="Base.hueytasktracker",
                     ),
                 ),
+            ],
+            bases=("Base.hueytasktracker",),
+        ),
+        migrations.CreateModel(
+            name="PaperPDF",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
                 ("pdf_file", models.FileField(null=True, upload_to="papersToPrint/")),
                 ("display_filename", models.TextField(null=True)),
                 ("student_name", models.TextField(default=None, null=True)),
@@ -37,6 +52,5 @@ class Migration(migrations.Migration):
                     ),
                 ),
             ],
-            bases=("Base.hueytasktracker",),
         ),
     ]
