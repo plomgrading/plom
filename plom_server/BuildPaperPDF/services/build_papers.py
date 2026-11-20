@@ -19,7 +19,6 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
 from django.db import transaction
-from django.db.models import Q
 from huey.api import Task as HueyTask
 from huey.contrib.djhuey import db_task
 from huey.contrib.djhuey import HUEY as huey
@@ -159,9 +158,11 @@ class BuildPapersService:
         return (
             BuildPaperPDFChore.objects.filter(obsolete=False)
             .filter(
-                Q(status=BuildPaperPDFChore.STARTING)
-                | Q(status=BuildPaperPDFChore.QUEUED)
-                | Q(status=BuildPaperPDFChore.RUNNING)
+                status__in=[
+                    BuildPaperPDFChore.STARTING,
+                    BuildPaperPDFChore.QUEUED,
+                    BuildPaperPDFChore.RUNNING,
+                ]
             )
             .count()
         )
