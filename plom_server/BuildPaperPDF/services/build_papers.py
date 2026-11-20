@@ -39,7 +39,7 @@ from plom_server.Preparation.services.preparation_dependency_service import (
     assert_can_rebuild_test_pdfs,
 )
 
-from ..models import BuildPaperPDFChore
+from ..models import BuildPaperPDFChore, PaperPDF
 
 log = logging.getLogger(__name__)
 
@@ -137,10 +137,18 @@ class BuildPapersService:
 
     @staticmethod
     def get_n_complete_tasks() -> int:
-        """Get the number of chores that have completed."""
+        """Get the number of chores that have completed.
+
+        Unused as of Nov 20th, but still tested.
+        """
         return BuildPaperPDFChore.objects.filter(
             status=BuildPaperPDFChore.COMPLETE, obsolete=False
         ).count()
+
+    @staticmethod
+    def get_n_built_pdf() -> int:
+        """Get the number of built PDF files."""
+        return PaperPDF.objects.all().count()
 
     @staticmethod
     def get_n_obsolete_tasks() -> int:
@@ -192,7 +200,7 @@ class BuildPapersService:
             # special case for no papers exist
             return False
         # instead of checking that each paper has one, just compare numbers
-        return num_papers == cls.get_n_complete_tasks()
+        return num_papers == cls.get_n_built_PDF()
 
     @staticmethod
     @transaction.atomic

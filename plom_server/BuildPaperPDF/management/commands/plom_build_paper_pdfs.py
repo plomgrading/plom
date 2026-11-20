@@ -91,8 +91,8 @@ class Command(BaseCommand):
         if BuildPapersService.are_all_papers_built():
             self.stdout.write("All complete")
         else:
-            n = BuildPapersService.get_n_complete_tasks()
-            N = BuildPapersService.get_n_tasks()
+            n = BuildPapersService.get_n_built_PDF()
+            N = PaperInfoService.how_many_papers_in_database()
             self.stdout.write(f"Completed {n} / {N}")
 
     def show_task_status(self) -> None:

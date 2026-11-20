@@ -27,7 +27,7 @@ from plom.common.exceptions import PlomDependencyConflict
 
 def _task_context_and_status() -> tuple[dict[str, Any], int]:
     db_initialised = PaperInfoService.is_paper_database_populated()
-    n_complete = BuildPapersService.get_n_complete_tasks()
+    n_complete = BuildPapersService.get_n_built_PDF()
     n_papers = PaperInfoService.how_many_papers_in_database()
     # Note: task_context could be longer if we include obsoletes
     task_context = BuildPapersService.get_task_context()
@@ -49,6 +49,7 @@ def _task_context_and_status() -> tuple[dict[str, Any], int]:
 
     status = 200
     if n_complete == n_papers:
+        # TODO: HTMX listens for this to stop polling?
         status = 286
 
     n_running = BuildPapersService.get_n_tasks_started_but_not_complete()
