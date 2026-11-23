@@ -226,9 +226,7 @@ class BuildSolutionService:
         ).get()
         chore.set_as_obsolete()
         if chore.status == HueyTaskTracker.QUEUED:
-            queue = huey
-            queue.revoke_by_id(str(chore.huey_id))
-            chore.transition_to_error("never ran: forcibly dequeued")
+            huey.revoke_by_id(str(chore.huey_id))
         if chore.status == HueyTaskTracker.RUNNING:
             if wait is None:
                 log.info(
@@ -237,7 +235,7 @@ class BuildSolutionService:
                 )
             else:
                 log.info(f"Chore running: {chore.huey_id}, we will wait for {wait}s...")
-                r = queue.result(
+                r = huey.result(
                     str(chore.huey_id), blocking=True, timeout=wait, preserve=True
                 )
                 log.info(
@@ -304,11 +302,9 @@ class BuildSolutionService:
             chore.save()
             tracker_pk = chore.pk
 
-        res = huey_build_soln_for_paper(
+        huey_build_soln_for_paper(
             paper_num, tracker_pk=tracker_pk, _debug_be_flaky=False
         )
-        log.info(f"Just enqueued Huey solution build task id={res.id}")
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     def queue_all_solution_builds(self) -> None:
         """Queue the solution build for all all papers that have been used."""
@@ -368,13 +364,7 @@ class BuildSolutionService:
         )
         chore.set_as_obsolete()
         if chore.huey_id:
-            queue = huey
-            queue.revoke_by_id(str(chore.huey_id))
-        if chore.status in (
-            BuildSolutionPDFChore.STARTING,
-            BuildSolutionPDFChore.QUEUED,
-        ):
-            chore.transition_to_error("never ran: forcibly dequeued")
+            huey.revoke_by_id(str(chore.huey_id))
 
     @staticmethod
     def try_to_cancel_all_queued_chores() -> int:
@@ -403,7 +393,6 @@ class BuildSolutionService:
                 chore.set_as_obsolete()
                 if chore.huey_id:
                     queue.revoke_by_id(str(chore.huey_id))
-                chore.transition_to_error("never ran: forcibly dequeued")
                 N += 1
         return N
 
@@ -477,8 +466,6 @@ def huey_build_soln_for_paper(
     except Paper.DoesNotExist:
         raise ValueError("No paper with that number") from None
 
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
-
     bss = BuildSolutionService()
     pdf_bytes, soln_pdf_name = bss.assemble_solution_for_paper(
         paper_number, watermark=True
@@ -501,5 +488,4 @@ def huey_build_soln_for_paper(
             chore.display_filename = soln_pdf_name
             chore.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True

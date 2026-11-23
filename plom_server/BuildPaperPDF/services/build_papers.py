@@ -36,7 +36,6 @@ from plom_server.Base.services import Settings
 from plom_server.Papers.services import SpecificationService
 from plom_server.Papers.models import Paper
 from plom_server.Preparation.services import SourceService
-from plom_server.Base.models import HueyTaskTracker
 from plom_server.Preparation.services.preparation_dependency_service import (
     assert_can_rebuild_test_pdfs,
 )
@@ -98,7 +97,6 @@ def huey_build_single_paper(
         block or detect whether a task has finished".
     """
     assert task is not None
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
     with TemporaryDirectory() as tempdir:
         save_path = make_PDF(
             spec,
@@ -132,7 +130,6 @@ def huey_build_single_paper(
                     _chore.display_filename = save_path.name
                     _chore.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True
 
 
@@ -339,13 +336,12 @@ class BuildPapersService:
         # of the chores but Plom presumably prevents changing sources during builds)
 
         # for each of the newly created chores, actually ask Huey to run them
-        chore_pk_huey_id_list = []
         for chore in chore_list:
             if chore.student_name and chore.student_id:
                 student_info = {"id": chore.student_id, "name": chore.student_name}
             else:
                 student_info = None
-            res = huey_build_single_paper(
+            huey_build_single_paper(
                 chore.paper.paper_number,
                 spec,
                 qvmap[chore.paper.paper_number],
@@ -357,8 +353,6 @@ class BuildPapersService:
                 tracker_pk=chore.pk,
                 _debug_be_flaky=False,
             )
-            chore_pk_huey_id_list.append((chore.pk, res.id))
-        HueyTaskTracker.bulk_transition_to_queued_or_running(chore_pk_huey_id_list)
 
     @staticmethod
     def try_to_cancel_all_queued_tasks() -> int:
@@ -377,19 +371,14 @@ class BuildPapersService:
         Returns:
             The number of tasks we tried to revoke.
         """
-        N = 0
-        queue = huey
         with transaction.atomic(durable=True):
             queue_tasks = BuildPaperPDFChore.objects.filter(
-                Q(status=BuildPaperPDFChore.STARTING)
-                | Q(status=BuildPaperPDFChore.QUEUED)
+                status__in=[BuildPaperPDFChore.STARTING, BuildPaperPDFChore.QUEUED],
+                huey_id__isnull=False,
             ).select_for_update()
             for task in queue_tasks:
-                if task.huey_id:
-                    queue.revoke_by_id(str(task.huey_id))
-                task.transition_to_error("never ran: forcibly dequeued")
-                N += 1
-        return N
+                huey.revoke_by_id(str(task.huey_id))
+        return len(queue_tasks)
 
     def try_to_cancel_single_queued_task(self, paper_number: int) -> None:
         """Try to cancel a single queued task from Huey.
@@ -408,10 +397,7 @@ class BuildPapersService:
             obsolete=False, paper__paper_number=paper_number
         )
         if task.huey_id:
-            queue = huey
-            queue.revoke_by_id(str(task.huey_id))
-        if task.status in (BuildPaperPDFChore.STARTING, BuildPaperPDFChore.QUEUED):
-            task.transition_to_error("never ran: forcibly dequeued")
+            huey.revoke_by_id(str(task.huey_id))
 
     @classmethod
     def retry_all_tasks(cls) -> None:

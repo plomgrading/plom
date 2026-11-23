@@ -372,14 +372,12 @@ class IDReaderService:
         )
         tracker_pk = new_idht.pk
         # now build the actual huey task
-        res = huey_id_reading_task(
+        huey_id_reading_task(
             user,
             box_versions,
             use_existing_heatmaps=use_existing_heatmaps,
             tracker_pk=tracker_pk,
         )
-        # and update the status
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
 
 # The decorated function returns a ``huey.api.Result``
@@ -414,8 +412,8 @@ def huey_id_reading_task(
         block or detect whether a task has finished".
     """
     assert task is not None
-    HueyTaskTracker.transition_to_running(
-        tracker_pk, task.id, msg="ID Reading task has started. Getting ID boxes."
+    HueyTaskTracker.set_message(
+        tracker_pk, "ID Reading task has started. Getting ID boxes."
     )
 
     HueyTaskTracker.set_message(tracker_pk, "Extracting ID boxes from scanned pages.")
@@ -428,8 +426,8 @@ def huey_id_reading_task(
     )
     # check if we got any ID boxes (eg no scanned papers, or all prenamed)
     if len(id_box_image_dict) == 0:
-        HueyTaskTracker.transition_to_complete(
-            tracker_pk, msg="No ID-boxes found. Cannot make predictions."
+        HueyTaskTracker.set_message(
+            tracker_pk, "No ID-boxes found. Cannot make predictions."
         )
         return True
 
@@ -449,34 +447,22 @@ def huey_id_reading_task(
     if huey.is_revoked(task):
         raise CancelExecution(retry=False)
 
-    try:
-        probabilities = IDBoxProcessorService.get_or_compute_probability_heatmaps(
-            id_box_image_dict, use_existing_heatmaps=use_existing_heatmaps
-        )
-    except PlomDigitServiceError as e:
-        HueyTaskTracker.transition_chore_to_error(
-            tracker_pk, f"Digit recognition service error: {e}"
-        )
-        return True
+    probabilities = IDBoxProcessorService.get_or_compute_probability_heatmaps(
+        id_box_image_dict, use_existing_heatmaps=use_existing_heatmaps
+    )
 
     HueyTaskTracker.set_message(
         tracker_pk, "Heatmaps saved.  Computing ID predictions..."
     )
 
-    try:
-        if not probabilities:
-            raise ValueError("No digit probability heatmaps available")
-        IDBoxProcessorService.compute_id_predictions(user, probabilities)
-    except ValueError as e:
-        HueyTaskTracker.transition_chore_to_error(
-            tracker_pk, f"ID prediction failed: {e}"
-        )
-        return True
+    if not probabilities:
+        raise ValueError("No digit probability heatmaps available")
+    IDBoxProcessorService.compute_id_predictions(user, probabilities)
 
     # short pause, unlikely to help w/ Issue #4165 (cannot reproduce)
     time.sleep(0.1)
 
-    HueyTaskTracker.transition_to_complete(tracker_pk, msg="ID predictions complete.")
+    HueyTaskTracker.set_message(tracker_pk, "ID predictions complete.")
     return True
 
 

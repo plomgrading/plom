@@ -335,14 +335,12 @@ class ScanService:
                 status=HueyTaskTracker.STARTING,
             )
             tracker_pk = x.pk
-        res = huey_split_bundle_chore(
+        huey_split_bundle_chore(
             bundle_pk,
             tracker_pk=tracker_pk,
             read_after=read_after,
             _debug_be_flaky=False,
         )
-        # print(f"Just enqueued Huey parent_split_and_save task id={res.id}")
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     @transaction.atomic
     def get_bundle_split_completions(self, bundle_pk: int) -> int:
@@ -691,12 +689,9 @@ class ScanService:
             )
             tracker_pk = x.pk
 
-        log.info("starting the read_qr_codes_chore...")
-        res = huey_read_qr_codes_chore(
+        huey_read_qr_codes_chore(
             bundle_pk, tracker_pk=tracker_pk, _debug_be_flaky=False
         )
-        # print(f"Just enqueued Huey parent_read_qr_codes task id={res.id}")
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     @staticmethod
     def map_bundle_page(
@@ -1760,8 +1755,6 @@ def huey_split_bundle_chore(
     assert bundle_length is not None, "Should know bundle length before processing"
     assert bundle_length > 0, "Bundle length should be non-zero"
 
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
-
     # debugging, pls remove me
     time.sleep(30)
 
@@ -1862,9 +1855,7 @@ def huey_split_bundle_chore(
             _write_bundle.time_to_make_page_images = time.time() - start_time
             _write_bundle.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
-
-    # #4308 - tasks should be chained by a caller, rather than nested.
+    # #4308 - tasks could be chained by a caller, rather than nested.
     # This isn't blocking (right now), but it's probably better
     # if a worker doesn't add work to its own queue.
 
@@ -1916,8 +1907,6 @@ def huey_read_qr_codes_chore(
     )
 
     start_time = time.time()
-
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
 
     bundle_obj = StagingBundle.objects.get(pk=bundle_pk)
 
@@ -1973,5 +1962,4 @@ def huey_read_qr_codes_chore(
     # by the general catch-all handler
     QRService.classify_staging_images_based_on_QR_codes(bundle_obj)
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True
