@@ -6,4 +6,4 @@
 
 """Services of the Plom Server BuildPaperPDF app."""
 
-from .build_papers import huey_build_single_paper, BuildPapersService
+from .build_papers import huey_build_multiple_pdfs, BuildPapersService
