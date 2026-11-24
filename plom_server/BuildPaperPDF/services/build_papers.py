@@ -101,6 +101,7 @@ def huey_build_multiple_pdfs(
 
     with TemporaryDirectory() as tempdir:
         # map paper_number to save_path
+        file_paths = {}
         for paper_dict in paper_dicts:
             papernum = paper_dict["papernum"]
             save_path = make_PDF(
@@ -116,23 +117,27 @@ def huey_build_multiple_pdfs(
                 qr_code_size=qr_code_size,
             )
             assert save_path is not None
+            file_paths[papernum] = save_path
 
-            with transaction.atomic(durable=True):
-                paperpdf_obj = PaperPDF.objects.get(paper__paper_number=papernum)
-                with save_path.open("rb") as f:
-                    paperpdf_obj.pdf_file = File(f, name=save_path.name)
-                    paperpdf_obj.display_filename = save_path.name
+        if _debug_be_flaky:
+            for i in range(5):
+                log.debug(f"Huey sleep i={i}/4: {task.id}")
+                time.sleep(1)
+            roll = random.randint(1, 10)
+            if roll % 5 == 0:
+                raise ValueError(
+                    f"DEBUG: deliberately failing papernums {papernum_list}"
+                )
+        with transaction.atomic(durable=True):
+            paperpdf_queryset = PaperPDF.objects.select_related("paper").filter(
+                paper__paper_number__in=papernum_list
+            )
+            for paperpdf_obj in paperpdf_queryset:
+                papernum = paperpdf_obj.paper.paper_number
+                with file_paths[papernum].open("rb") as f:
+                    paperpdf_obj.pdf_file = File(f, name=file_paths[papernum].name)
+                    paperpdf_obj.display_filename = file_paths[papernum].name
                     paperpdf_obj.save()
-
-            if _debug_be_flaky:
-                for i in range(5):
-                    log.debug(f"Huey sleep i={i}/4: {task.id}")
-                    time.sleep(1)
-                roll = random.randint(1, 10)
-                if roll % 5 == 0:
-                    raise ValueError(
-                        f"DEBUG: deliberately failing papernums {papernum_list}"
-                    )
 
     return True
 
