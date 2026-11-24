@@ -20,6 +20,7 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
 from django.db import transaction
+from django.db.models import QuerySet
 from huey.api import Task as HueyTask
 from huey.contrib.djhuey import db_task
 from huey.contrib.djhuey import HUEY as huey
@@ -96,10 +97,10 @@ def huey_build_multiple_pdfs(
     assert task is not None
 
     papernum_list = [p["papernum"] for p in paper_dicts]
+    BuildPaperPDFChore.set_message(tracker_pk, f"building papers: {papernum_list}")
 
     with TemporaryDirectory() as tempdir:
         # map paper_number to save_path
-        save_paths = {}
         for paper_dict in paper_dicts:
             papernum = paper_dict["papernum"]
             save_path = make_PDF(
@@ -116,6 +117,13 @@ def huey_build_multiple_pdfs(
             )
             assert save_path is not None
 
+            with transaction.atomic(durable=True):
+                paperpdf_obj = PaperPDF.objects.get(paper__paper_number=papernum)
+                with save_path.open("rb") as f:
+                    paperpdf_obj.pdf_file = File(f, name=save_path.name)
+                    paperpdf_obj.display_filename = save_path.name
+                    paperpdf_obj.save()
+
             if _debug_be_flaky:
                 for i in range(5):
                     log.debug(f"Huey sleep i={i}/4: {task.id}")
@@ -123,29 +131,8 @@ def huey_build_multiple_pdfs(
                 roll = random.randint(1, 10)
                 if roll % 5 == 0:
                     raise ValueError(
-                        f"DEBUG: deliberately failing creating papernum={papernum}"
+                        f"DEBUG: deliberately failing papernums {papernum_list}"
                     )
-            save_paths[papernum] = save_path
-
-        with transaction.atomic(durable=True):
-            # double check we aren't obsolete, then start updating rows
-            _chore = BuildPaperPDFChore.objects.select_for_update().get(pk=tracker_pk)
-            if _chore.obsolete:
-                return True
-
-            # get all relevant paperpdfs
-            all_paperpdfs = (
-                PaperPDF.objects.select_for_update()
-                .select_related("paper")
-                .filter(paper__paper_number__in=papernum_list)
-            )
-
-            for paperpdf_obj in all_paperpdfs:
-                papernum = paperpdf_obj.paper.paper_number
-                with save_paths[papernum].open("rb") as f:
-                    paperpdf_obj.pdf_file = File(f, name=save_paths[papernum].name)
-                    paperpdf_obj.display_filename = save_paths[papernum].name
-                    paperpdf_obj.save()
 
     return True
 
@@ -166,6 +153,36 @@ class BuildPapersService:
         return BuildPaperPDFChore.objects.filter(obsolete=True).count()
 
     @staticmethod
+    def _get_invalid_paperpdfs() -> QuerySet[PaperPDF]:
+        """Get a queryset of "invalid" PaperPDF objects.
+
+        "Invalid" means a PaperPDF:
+            - doesn't have metadata tracking a file on disc
+            - has either:
+                - a task tracker with an error status
+                - no task tracker
+        """
+        relevant_objs = PaperPDF.objects.filter(pdf_file="")
+
+        error_paperpdfs = relevant_objs.filter(
+            built_by__status=BuildPaperPDFChore.ERROR
+        )
+        untracked_paperpdfs = relevant_objs.filter(built_by__isnull=True)
+        return error_paperpdfs | untracked_paperpdfs
+
+    @classmethod
+    def delete_invalid_paperpdfs(cls, paper_number_list: list[int] | None = None):
+        """Delete any invalid paperpdfs from the provided list.
+
+        If "None" is passed instead, delete all invalid paperpdfs.
+        """
+        invalid_paperpdfs = cls._get_invalid_paperpdfs().select_related("paper")
+        if paper_number_list is None:
+            invalid_paperpdfs.delete()
+            return
+        invalid_paperpdfs.filter(paper__paper_number__in=paper_number_list).delete()
+
+    @staticmethod
     @transaction.atomic
     def get_n_tasks_started_but_not_complete() -> int:
         """Get the number of chores with the status 'STARTING', 'QUEUED' or 'RUNNING'.
@@ -174,7 +191,7 @@ class BuildPapersService:
         where its not important exactly where they are in the progress.
         """
         return (
-            BuildPaperPDFChore.objects.filter(obsolete=False)
+            BuildPaperPDFChore.objects.filter()
             .filter(
                 status__in=[
                     BuildPaperPDFChore.STARTING,
@@ -205,13 +222,14 @@ class BuildPapersService:
         # instead of checking that each paper has one, just compare numbers
         return num_papers == cls.get_n_built_PDF()
 
-    @staticmethod
+    @classmethod
     @transaction.atomic
-    def are_there_errors() -> bool:
-        """Return True if there are any chores with an 'error' status."""
-        return BuildPaperPDFChore.objects.filter(
-            obsolete=False, status=BuildPaperPDFChore.ERROR
-        ).exists()
+    def are_there_errors(cls) -> bool:
+        """Return True if there are any invalid paperpdf files.
+
+        We only check chores referenced by at least one paperpdf.
+        """
+        return cls._get_invalid_paperpdfs().exists()
 
     @staticmethod
     def get_completed_pdf_files_and_names() -> list[tuple[File, str]]:
@@ -229,50 +247,57 @@ class BuildPapersService:
             How many papers did we start building?
         """
         assert_can_rebuild_test_pdfs()
-        Settings.get_or_create_new_public_code()
-        # first we set all tasks with status=error as obsolete.
-        BuildPaperPDFChore.set_every_task_with_status_error_obsolete()
 
         all_papers = Paper.objects.prefetch_related("paperpdf_set").all()
         unbuilt_paper_numbers = []
         for paper in all_papers:
             if len(paper.paperpdf_set.all()) == 0:
                 unbuilt_paper_numbers.append(paper.paper_number)
+
         cls._send_list_of_tasks(unbuilt_paper_numbers)
         return len(unbuilt_paper_numbers)
 
     @classmethod
     def send_single_task(cls, paper_num: int):
-        """Start building the PDF for the given paper, provided it does not have a QUEUED or COMPLETE chore.
+        """Start building the PDF for the given paper.
+
+        We check if the paper has an existing pdf in an invalid state,
+        and try to fix it first if so.
 
         Raises:
             PlomDependencyConflict: if dependencies not met.
         """
         assert_can_rebuild_test_pdfs()
-        Settings.get_or_create_new_public_code()
         cls._send_list_of_tasks([paper_num])
 
-    @staticmethod
-    def _send_list_of_tasks(paper_number_list: list[int]) -> None:
+    @classmethod
+    def _send_list_of_tasks(
+        cls, paper_number_list: list[int], *, chunk_size: int = 16
+    ) -> None:
         """Create a new list of chores and enqueue the tasks to Huey to build PDF for papers.
-
-        If there are any existing chores for those paper numbers, they
-        will be set to obsolete.
 
         Args:
             paper_number_list: which paper number - entries must be unique.
 
+        Keyword Args:
+            chunk_size: how many papers to build in each huey task.
+
         Raises:
             ObjectDoesNotExist: non-existent paper number.
             PlomDependencyConflict: if dependencies not met
+            IntegrityError: if trying to create a PaperPDF that
+                already exists.
         """
         if not paper_number_list:
             # nothing to do for an empty list
             return
 
+        # try to delete any invalid paperpdfs first
+        cls.delete_invalid_paperpdfs(paper_number_list)
+
         # get all the qvmap and student-id/name info
         spec = SpecificationService.get_the_spec()
-        public_code = Settings.get_public_code()
+        public_code = Settings.get_or_create_new_public_code()
         qvmap = PQVMappingService.get_pqv_map_dict()
         prenamed = StagingStudentService.get_prenamed_papers()
         prename_config = PrenameSettingService.get_prenaming_config()
@@ -294,7 +319,7 @@ class BuildPapersService:
                 }
             )
         # now chunk the list
-        chunked_paper_dicts = [list(chunk) for chunk in batched(paper_dicts, 16)]
+        chunked_paper_dicts = [list(ch) for ch in batched(paper_dicts, chunk_size)]
 
         # TODO: Issue #3888 this probably only works with the default FileSystemStorage
         source_versions = {
@@ -308,26 +333,21 @@ class BuildPapersService:
             papernum_list_chunk = [p["papernum"] for p in paper_dict_list]
             paper_objs = Paper.objects.filter(paper_number__in=papernum_list_chunk)
 
-            # make a chore to track this chunk
-            chore = BuildPaperPDFChore.objects.create(
-                status=BuildPaperPDFChore.STARTING
-            )
+            # Make a chore to track this chunk, atomic transaction so hopefully
+            # no dangling trackers, though it's possible if server fails between
+            # transaction commit and queueing the huey job.
+            with transaction.atomic():
+                chore = BuildPaperPDFChore.objects.create(
+                    status=BuildPaperPDFChore.STARTING
+                )
 
-            # FIXME: can't really do this anymore :/ - a chore doesn't
-            # have association to any particular pdf file.
-            # first set any existing non-obsolete chores to obsolete
-            # for chore in BuildPaperPDFChore.objects.filter(
-            #     obsolete=False, paper__paper_number__in=paper_number_list
-            # ):
-            #     chore.set_as_obsolete()
-
-            paper_pdf_list = []
-            for paper in paper_objs:
-                paper_pdf_list.append(PaperPDF(paper=paper, built_by=chore))
-            # TODO: document exception raised if unique constraint fails on creation
-            # FK to paper must be unique, so this line "locks" these db rows and should
-            # stop multiple function calls from racing to build the same pdf files.
-            PaperPDF.objects.bulk_create(paper_pdf_list)
+                paper_pdf_list = []
+                for paper in paper_objs:
+                    paper_pdf_list.append(PaperPDF(paper=paper, built_by=chore))
+                # TODO: document exception raised if unique constraint fails on creation
+                # FK to paper must be unique, so this line "locks" these db rows and should
+                # stop multiple function calls from racing to build the same pdf files.
+                PaperPDF.objects.bulk_create(paper_pdf_list)
 
             # start the async build job
             # TODO: create the PaperPDF objs inside the huey function?
@@ -339,7 +359,7 @@ class BuildPapersService:
                 prename_config=prename_config,
                 qr_code_size=settings.PLOM_QR_CODE_SIZE,
                 tracker_pk=chore.pk,
-                _debug_be_flaky=False,
+                _debug_be_flaky=True,
             )
 
     @staticmethod
@@ -383,48 +403,36 @@ class BuildPapersService:
 
         As of Nov 20th 2026, this function isn't used or tested anywhere.
         """
-        task = BuildPaperPDFChore.objects.get(
-            obsolete=False, paper__paper_number=paper_number
-        )
+        task = BuildPaperPDFChore.objects.get(paper__paper_number=paper_number)
         if task.huey_id:
             huey.revoke_by_id(str(task.huey_id))
 
     @classmethod
-    def retry_all_tasks(cls) -> None:
-        """Retry all non-obsolete tasks that have error status.
+    def retry_all_PDFs(cls) -> None:
+        """Retry all papers that have error status, or don't have a pdf or tracker.
 
         Raises:
             PlomDependencyConflict: if dependencies not met.
         """
         assert_can_rebuild_test_pdfs()
 
-        retry_paperpdfs = PaperPDF.objects.filter(
-            built_by__status=BuildPaperPDFChore.ERROR, built_by__obsolete=False
-        )
+        retry_paperpdfs = cls._get_invalid_paperpdfs()
         papernums_to_retry = list(
             retry_paperpdfs.values_list("paper__paper_number", flat=True)
         )
-        # no atomic transaction, but this is ok because it's supposed to be an error
-        retry_paperpdfs.delete()
 
         cls._send_list_of_tasks(papernums_to_retry)
 
     @classmethod
-    def reset_all_tasks(cls) -> None:
-        """Reset all tasks, discarding all in-progress and complete PDF files.
+    def reset_all_PDFs(cls) -> None:
+        """Remove all PDF files.
 
         Raises:
             PlomDependencyConflict: if dependencies not met.
         """
-        # if there are no chores, then nothing to do here
-        if not BuildPaperPDFChore.objects.exists():
-            return
-
         assert_can_rebuild_test_pdfs()
         cls.try_to_cancel_all_queued_tasks()
-        with transaction.atomic():
-            BuildPaperPDFChore.set_every_task_obsolete()
-            PaperPDF.objects.all().delete()
+        PaperPDF.objects.all().delete()
 
     @staticmethod
     @transaction.atomic
@@ -432,7 +440,7 @@ class BuildPapersService:
         """Get the status of every task and return as a dict."""
         return {
             task.pk: task.get_status_display()
-            for task in BuildPaperPDFChore.objects.exclude(obsolete=True)
+            for task in BuildPaperPDFChore.objects.all()
         }
 
     @staticmethod
@@ -447,49 +455,67 @@ class BuildPapersService:
 
         return (paperpdf_obj.display_filename, paperpdf_obj.pdf_file.read())
 
-    @staticmethod
+    @classmethod
     @transaction.atomic
-    def get_pdf_context(*, include_obsolete: bool = False) -> list[dict[str, Any]]:
-        """Get information about all pdfs.
-
-        Keyword Args:
-            include_obsolete: include obsolete tasks.
-        """
+    def get_pdf_context(cls) -> list[dict[str, Any]]:
+        """Get information about all pdfs."""
         paper_list = Paper.objects.prefetch_related(
             "paperpdf_set", "paperpdf_set__built_by"
         ).all()
 
+        invalid_papernums = list(
+            cls._get_invalid_paperpdfs().values_list("paper__paper_number", flat=True)
+        )
+
         pdf_context = []
         for paper_obj in paper_list:
-            # TODO: some more general logic here to check if the paper is built
-            # without checking the huey task
-            obsolete = None
-            status = None
-            message = None
-            paperpdf_obj = None
-            pdf_filename = None
-
             try:
                 # there can only be one
                 paperpdf_obj = paper_obj.paperpdf_set.all()[0]
-
-                obsolete = paperpdf_obj.built_by.obsolete
-                status = paperpdf_obj.built_by.get_status_display()
-                message = paperpdf_obj.built_by.message
-                pdf_filename = paperpdf_obj.display_filename
             except IndexError:
-                pass
-
-            if not include_obsolete and obsolete:
+                # paperpdf doesn't exist, and hasn't been queued yet
+                pdf_context.append(
+                    {
+                        "paper_number": paper_obj.paper_number,
+                        "has_file": False,
+                        "can_retry": False,
+                        "pdf_filename": None,
+                        "chore_info": None,
+                    }
+                )
                 continue
+
+            can_retry = paper_obj.paper_number in invalid_papernums
+            pdf_filename = paperpdf_obj.display_filename
+            has_file = bool(paperpdf_obj.pdf_file)
+            chore_info = None
+
+            if paperpdf_obj.built_by:
+                chore = paperpdf_obj.built_by
+                chore_info = {
+                    "chore_pk": chore.pk,
+                    "message": chore.message,
+                    "is_queued": False,
+                    "is_inprogress": False,
+                    "is_error": False,
+                }
+                if chore.status in [
+                    BuildPaperPDFChore.STARTING,
+                    BuildPaperPDFChore.QUEUED,
+                ]:
+                    chore_info["is_queued"] = True
+                elif chore.status == BuildPaperPDFChore.RUNNING:
+                    chore_info["is_inprogress"] = True
+                elif chore.status == BuildPaperPDFChore.ERROR:
+                    chore_info["is_error"] = True
 
             pdf_context.append(
                 {
                     "paper_number": paper_obj.paper_number,
-                    "obsolete": obsolete,
-                    "status": status,
-                    "message": message,
+                    "has_file": has_file,
+                    "can_retry": can_retry,
                     "pdf_filename": pdf_filename,
+                    "chore_info": chore_info,
                 }
             )
 

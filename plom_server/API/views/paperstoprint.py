@@ -54,7 +54,7 @@ class papersToPrint(APIView):
             )
 
         try:
-            BuildPapersService.reset_all_tasks()
+            BuildPapersService.reset_all_PDFs()
         except PlomDependencyConflict as err:
             return _error_response(
                 f"Request to reset papers rejected--dependency conflict; {err}.",

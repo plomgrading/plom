@@ -4,7 +4,7 @@
 # Copyright (C) 2023-2024 Andrew Rechnitzer
 # Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2024 Aden Chan
-# Copyright (C) 2024 Aidan Murphy
+# Copyright (C) 2026 Aidan Murphy
 
 from typing import Any
 from io import BytesIO
@@ -29,9 +29,7 @@ def _pdf_context_and_status() -> tuple[dict[str, Any], int]:
     db_initialised = PaperInfoService.is_paper_database_populated()
     n_complete = BuildPapersService.get_n_built_PDF()
     n_papers = PaperInfoService.how_many_papers_in_database()
-    # Note: pdf_context could be longer if we include obsoletes
     pdf_context = BuildPapersService.get_pdf_context()
-    # pdf_context = BuildPapersService.get_pdf_context(include_obsolete=True)
 
     if not db_initialised:
         msg = "Nothing to build; have you initialised the database?"
@@ -53,6 +51,7 @@ def _pdf_context_and_status() -> tuple[dict[str, Any], int]:
         status = 286
 
     n_running = BuildPapersService.get_n_tasks_started_but_not_complete()
+    print(f"n_running: {n_running}")
     poll = n_running > 0
 
     context = {
@@ -125,7 +124,6 @@ class StartAllPDFs(ManagerRequiredView):
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Posting here starts building all PDF files."""
-        print("got this far")
         try:
             BuildPapersService.send_all_tasks()
         except PlomDependencyConflict as err:
@@ -171,7 +169,7 @@ class CancelAllPDFs(ManagerRequiredView):
 class RetryAllPDF(ManagerRequiredView):
     def post(self, request: HttpRequest) -> HttpResponse:
         try:
-            BuildPapersService.retry_all_tasks()
+            BuildPapersService.retry_all_PDFs()
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))
@@ -188,7 +186,7 @@ class DeleteAllPDFs(ManagerRequiredView):
     def post(self, request: HttpRequest) -> HttpResponse:
         """Posting here deletes all built PDF files."""
         try:
-            BuildPapersService.reset_all_tasks()
+            BuildPapersService.reset_all_PDFs()
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")
             return HttpResponseClientRedirect(reverse("prep_conflict"))

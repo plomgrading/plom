@@ -57,61 +57,54 @@
         <tr>
             <th scope="col">#</th>
             <th scope="col">Filename</th>
-            <th scope="col">Status</th>
-            <th scope="col">Action</th>
+            <th scope="col">Notes</th>
+            <th scope="col"><!-- action --></th>
         </tr>
     </thead>
     {% for pdf in pdfs %}
-        <tr style="{% if pdf.obsolete %} text-decoration: line-through;
-                   {% endif %}">
-            <!-- Note: uses the symbolic constants defined in HueyTaskTracker -->
+        <tr>
             <td>{{ pdf.paper_number }}</td>
             <td>
-                {% if pdf.status == "Complete" and not pdf.obsolete %}
+                {% if pdf.has_file %}
                     <a target="_blank" href="{% url 'get_paperPDFs' pdf.paper_number %}">{{ pdf.pdf_filename }}</a>
                 {% else %}
                     {{ pdf.pdf_filename }}
                 {% endif %}
             </td>
-            {% if pdf.status == "Complete" %}
-                <td>
-                    {% if pdf.obsolete %}Obsolete:&nbsp;{% endif %}
-                    {{ pdf.status }}
-                </td>
-                <td></td>
-            {% elif pdf.status == "Error" %}
-                <td>
-                    <p class="text-danger">{{ pdf.message }}</p>
-                </td>
-                <td>
-                    {% if not pdf.obsolete %}
-                        <button type="button"
-                                class="btn btn-warning"
-                                hx-post="{% url 'start_one_PDF' pdf.paper_number %}"
-                                hx-target="#pdf_table">Retry</button>
+            <td>
+                {% if pdf.chore_info %}
+                    <span>background task {{ pdf.chore_info.chore_pk }}:</span>
+                    {% if pdf.chore_info.is_queued %}
+                        <span>Queued</span>
+                        <div class="spinner-grow spinner-grow-sm text-secondary"></div>
+                    {% elif pdf.chore_info.is_inprogress %}
+                        <span>Running</span>
+                        <div class="spinner-grow spinner-grow-sm text-secondary"></div>
+                    {% elif pdf.chore_info.is_error %}
+                        <span class="text-danger">Error</span>
                     {% endif %}
-                </td>
-            {% elif pdf.status == "Queued" or pdf.status == "Starting" %}
-                <td>
-                    {{ pdf.status }}
-                    <div class="spinner-grow spinner-grow-sm text-secondary"></div>
-                </td>
-            {% elif pdf.status == "Running" %}
-                <td>
-                    {{ pdf.status }}
-                    <div class="spinner-grow spinner-grow-sm text-secondary"></div>
-                </td>
-                <td></td>
-            {% else %}
-                <!-- TODO: what is this for? -->
-                <td>{{ pdf.status }}</td>
-                <td>
+                    <details>
+                        <summary>worker message</summary>
+                        <p class="px-3">{{ pdf.chore_info.message }}</p>
+                    </details>
+                {% elif not pdf.has_file %}
+                    <small>(no background task information available)</small>
+                {% endif %}
+            </td>
+            <td>
+                {% if pdf.can_retry %}
+                    <button type="button"
+                            class="btn btn-warning"
+                            hx-post="{% url 'start_one_PDF' pdf.paper_number %}"
+                            hx-target="#pdf_table">Retry</button>
+                {% elif pdf.has_file %}
+                {% else %}
                     <button type="button"
                             class="btn btn-primary"
                             hx-post="{% url 'start_one_PDF' pdf.paper_number %}"
                             hx-target="#pdf_table">Start</button>
-                </td>
-            {% endif %}
+                {% endif %}
+            </td>
         </tr>
     {% endfor %}
 </table>

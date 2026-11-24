@@ -116,12 +116,12 @@ class Command(BaseCommand):
         print("(left-over from previous runs, etc; don't worry about these)")
 
     def list_tasks(self) -> None:
-        tab = BuildPapersService.get_pdf_context(include_obsolete=True)
+        tab = BuildPapersService.get_pdf_context()
         self.stdout.write(tabulate(tab, headers="keys", tablefmt="simple_outline"))
 
     def delete_all_tasks(self) -> None:
-        self.stdout.write("Deleting all PDF building chores and associated PDFs...")
-        BuildPapersService.reset_all_tasks()
+        self.stdout.write("Deleting all built PDFs...")
+        BuildPapersService.reset_all_PDFs()
         self.stdout.write("Deletion complete")
 
     def cancel_all_tasks(self) -> None:
