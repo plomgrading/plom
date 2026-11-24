@@ -11,7 +11,7 @@ import logging
 import pathlib
 import random
 import time
-from itertools import batched
+from itertools import islice
 from tempfile import TemporaryDirectory
 from typing import Any
 
@@ -25,6 +25,7 @@ from huey.api import Task as HueyTask
 from huey.contrib.djhuey import db_task
 from huey.contrib.djhuey import HUEY as huey
 
+from plom.common.misc_utils import format_int_list_with_runs
 from plom.create import make_PDF
 
 # TODO: why "staging"? We should talk to the "real" student service
@@ -44,6 +45,17 @@ from plom_server.Preparation.services.preparation_dependency_service import (
 from ..models import BuildPaperPDFChore, PaperPDF
 
 log = logging.getLogger(__name__)
+
+
+# TODO: remove and import from itertools when minimum python is 3.12
+def batched(iterable, n):
+    """Custom implementation of itertools.batched ."""
+    # batched('ABCDEFG', 3) -> ABC DEF G
+    if n < 1:
+        raise ValueError("n must be at least one")
+    iterator = iter(iterable)
+    while batch := tuple(islice(iterator, n)):
+        yield batch
 
 
 # The decorated function returns a ``huey.api.Result``
@@ -97,7 +109,9 @@ def huey_build_multiple_pdfs(
     assert task is not None
 
     papernum_list = [p["papernum"] for p in paper_dicts]
-    BuildPaperPDFChore.set_message(tracker_pk, f"building papers: {papernum_list}")
+    BuildPaperPDFChore.set_message(
+        tracker_pk, f"building papers {format_int_list_with_runs(papernum_list)}"
+    )
 
     with TemporaryDirectory() as tempdir:
         # map paper_number to save_path
@@ -138,6 +152,9 @@ def huey_build_multiple_pdfs(
                     paperpdf_obj.pdf_file = File(f, name=file_paths[papernum].name)
                     paperpdf_obj.display_filename = file_paths[papernum].name
                     paperpdf_obj.save()
+    BuildPaperPDFChore.set_message(
+        tracker_pk, f"built papers {format_int_list_with_runs(papernum_list)}"
+    )
 
     return True
 
@@ -364,7 +381,7 @@ class BuildPapersService:
                 prename_config=prename_config,
                 qr_code_size=settings.PLOM_QR_CODE_SIZE,
                 tracker_pk=chore.pk,
-                _debug_be_flaky=True,
+                _debug_be_flaky=False,
             )
 
     @staticmethod

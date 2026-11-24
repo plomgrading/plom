@@ -51,7 +51,6 @@ def _pdf_context_and_status() -> tuple[dict[str, Any], int]:
         status = 286
 
     n_running = BuildPapersService.get_n_tasks_started_but_not_complete()
-    print(f"n_running: {n_running}")
     poll = n_running > 0
 
     context = {

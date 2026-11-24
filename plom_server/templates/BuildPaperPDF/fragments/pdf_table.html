@@ -51,27 +51,25 @@
 {% comment %}
 <button type="button" class="btn btn-primary" hx-get="{% url 'update_paperPDFs' %}" hx-target="#pdf_table">Refresh status</a>
 {% endcomment %}
-<table class="table table-striped"
-       {% if poll %} hx-get="{% url 'update_paperPDFs' %}" hx-target="#pdf_table" hx-trigger="every 0.5s" {% endif %}>
-    <thead>
-        <tr>
-            <th scope="col">#</th>
-            <th scope="col">Filename</th>
-            <th scope="col">Notes</th>
-            <th scope="col"><!-- action --></th>
-        </tr>
-    </thead>
+<div class="container-fluid"
+     {% if poll %} hx-get="{% url 'update_paperPDFs' %}" hx-target="#pdf_table" hx-trigger="every 0.5s" {% endif %}>
+    <div class="row border-bottom py-2 fw-bold">
+        <div class="col-2 col-md-1">#</div>
+        <div class="col-10 col-md-4">Filename</div>
+        <div class="col-12 col-md-5">Notes</div>
+        <div class="col-12 col-md-2"><!-- action --></div>
+    </div>
     {% for pdf in pdfs %}
-        <tr>
-            <td>{{ pdf.paper_number }}</td>
-            <td>
+        <div class="row align-items-center border-bottom py-2 {% cycle 'bg-body-secondary' '' %}">
+            <div class="col-2 col-md-1">{{ pdf.paper_number }}</div>
+            <div class="col-10 col-md-4">
                 {% if pdf.has_file %}
                     <a target="_blank" href="{% url 'get_paperPDFs' pdf.paper_number %}">{{ pdf.pdf_filename }}</a>
                 {% else %}
                     {{ pdf.pdf_filename }}
                 {% endif %}
-            </td>
-            <td>
+            </div>
+            <div class="col-12 col-md-5">
                 {% if pdf.chore_info %}
                     <span>background task {{ pdf.chore_info.chore_pk }}:</span>
                     {% if pdf.chore_info.is_queued %}
@@ -83,15 +81,12 @@
                     {% elif pdf.chore_info.is_error %}
                         <span class="text-danger">Error</span>
                     {% endif %}
-                    <details>
-                        <summary>worker message</summary>
-                        <p class="px-3">{{ pdf.chore_info.message }}</p>
-                    </details>
+                    <p class="px-3 m-0">{{ pdf.chore_info.message }}</p>
                 {% elif not pdf.has_file %}
                     <small>(no background task information available)</small>
                 {% endif %}
-            </td>
-            <td>
+            </div>
+            <div class="col-12 col-md-2">
                 {% if pdf.can_retry %}
                     <button type="button"
                             class="btn btn-warning"
@@ -104,7 +99,7 @@
                             hx-post="{% url 'start_one_PDF' pdf.paper_number %}"
                             hx-target="#pdf_table">Start</button>
                 {% endif %}
-            </td>
-        </tr>
+            </div>
+        </div>
     {% endfor %}
-</table>
+</div>
