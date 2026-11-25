@@ -3,6 +3,7 @@
 # Copyright (C) 2022 Brennen Chiu
 # Copyright (C) 2023 Andrew Rechnitzer
 # Copyright (C) 2025 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 """Services of the Plom Server BuildPaperPDF app."""
 
