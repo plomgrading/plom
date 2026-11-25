@@ -170,11 +170,6 @@ class BuildPapersService:
         return PaperPDF.objects.exclude(pdf_file="").count()
 
     @staticmethod
-    def get_n_obsolete_tasks() -> int:
-        """Get the number of obsolete chores."""
-        return BuildPaperPDFChore.objects.filter(obsolete=True).count()
-
-    @staticmethod
     def _get_invalid_paperpdfs() -> QuerySet[PaperPDF]:
         """Get a queryset of "invalid" PaperPDF objects.
 

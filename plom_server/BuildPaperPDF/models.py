@@ -17,7 +17,12 @@ from plom_server.Papers.models import Paper
 
 
 class BuildPaperPDFChore(HueyTaskTracker):
-    """Represents the chore for building PDF files for papers."""
+    """Represents the chore for building PDF files for papers.
+
+    This model exists for symmetry with other models, and to document
+    that the "obsolete" field on these particular task tracker is
+    meaningless and should be ignored.
+    """
 
     pass
 

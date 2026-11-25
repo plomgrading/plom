@@ -2,6 +2,7 @@
 # Copyright (C) 2023-2024 Andrew Rechnitzer
 # Copyright (C) 2023-2026 Colin B. Macdonald
 # Copyright (C) 2023 Edith Coates
+# Copyright (C) 2026 Aidan Murphy
 
 from pathlib import Path
 from tabulate import tabulate
@@ -111,9 +112,6 @@ class Command(BaseCommand):
             for state, papers in rev_stat.items():
                 lst = format_int_list_with_runs(papers, zero_padding=4)
                 self.stdout.write(f' * "{state}": {lst}')
-        N = BuildPapersService.get_n_obsolete_tasks()
-        print(f"There are also {N} obsolete PDF building chores")
-        print("(left-over from previous runs, etc; don't worry about these)")
 
     def list_tasks(self) -> None:
         tab = BuildPapersService.get_pdf_context()
