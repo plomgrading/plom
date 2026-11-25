@@ -36,8 +36,8 @@ class PaperPDF(models.Model):
         associated with this field should not be exposed to users since
         it is simply the stub of the file which django has saved to
         disc and may contain superfluous characters for avoiding collisions.
-    display_filename (TextField): stores the filename of the reassembled
-        pdf to be returned to users.
+    display_filename (TextField): a recommended filename for this PDF file,
+        for example to be shown to users.
     student_name (TextField): None or stores the student name used to
         pre-name the paper when built.
     student_id (TextField): None or stores the student id used to
