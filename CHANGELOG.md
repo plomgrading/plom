@@ -8,12 +8,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-### Removed
-
-### Changed
-
 ### Fixed
 * The ID predictor can now extract ID boxes
 
