@@ -80,7 +80,6 @@ class ServerStatusView(ManagerRequiredView):
         from django import __version__ as django_version
         from pymupdf import __version__ as pymupdf_version
 
-        context = self.build_context()
         # TODO: need a service
         huey_info = {
             "name": "huey",
