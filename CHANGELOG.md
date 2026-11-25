@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [0.23.1] 2026-11-25
+
+### Fixed
+* The ID predictor can now extract ID boxes
+
+
+
 ## [0.23.0] 2026-11-19
 
 ### Added
@@ -1795,7 +1802,8 @@ in most cases.
 This is the first release of Plom, Paperless Open Marking.
 
 
-[Unreleased]: https://gitlab.com/plom/plom/-/compare/v0.23.0...main
+[Unreleased]: https://gitlab.com/plom/plom/-/compare/v0.23.1...main
+[0.23.1]: https://gitlab.com/plom/plom/-/compare/v0.23.0...v0.23.1
 [0.23.0]: https://gitlab.com/plom/plom/-/compare/v0.22.5...v0.23.0
 [0.22.5]: https://gitlab.com/plom/plom/-/compare/v0.22.4...v0.22.5
 [0.22.4]: https://gitlab.com/plom/plom/-/compare/v0.22.3...v0.22.4
