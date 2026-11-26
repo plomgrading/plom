@@ -244,11 +244,12 @@ class ScanListPapers(APIView):
     def get(self, request: Request) -> Response:
         """API request for scanning status of papers.
 
-        The contents returned by this endpoint are subject to change!
+        This endpoint returns a dict with three keys: "unused", "complete",
+        "incomplete", each corresponding to a list of integer Paper numbers.
         """
         unused_papers_list = ManageScanService.get_all_unused_papernumbers()
-        complete_papers_list = ManageScanService.get_all_complete_papers()
-        incomplete_papers_list = ManageScanService.get_all_incomplete_papers()
+        complete_papers_list = ManageScanService.get_complete_papernumbers()
+        incomplete_papers_list = ManageScanService.get_incomplete_papernumbers()
 
         papers_catalogue = {
             "unused": unused_papers_list,
