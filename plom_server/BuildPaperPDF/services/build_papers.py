@@ -61,7 +61,7 @@ def batched(iterable, n):
 # The decorated function returns a ``huey.api.Result``
 @db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_build_multiple_pdfs(
-    paper_dicts: dict[int | str, Any],
+    paper_dicts: list[dict[int | str, Any]],
     spec: dict,
     public_code: str,
     source_versions: dict[int, pathlib.Path],
