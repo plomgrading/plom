@@ -4,9 +4,9 @@
 # Copyright (C) 2023 Natalie Balashov
 # Copyright (C) 2023-2025 Colin B. Macdonald
 # Copyright (C) 2023 Julian Lapenna
+# Copyright (C) 2026 Aidan Murphy
 
 from django.db import models
-from django.db.models.query_utils import Q
 from django.contrib.auth.models import User
 
 from plom_server.Scan.models import StagingBundle
@@ -51,7 +51,6 @@ class Bundle(models.Model):
             # Check that each name-pdf_hash pair is unique, when is_system is set
             models.UniqueConstraint(
                 fields=["name", "pdf_hash"],
-                condition=Q(_is_system=True),
                 name="unique_system_bundles",
             ),
         ]

@@ -416,9 +416,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="bundle",
             constraint=models.UniqueConstraint(
-                condition=models.Q(("_is_system", True)),
-                fields=("name", "pdf_hash"),
-                name="unique_system_bundles",
+                fields=("name", "pdf_hash"), name="unique_system_bundles"
             ),
         ),
     ]
