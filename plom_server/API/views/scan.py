@@ -246,7 +246,7 @@ class ScanListPapers(APIView):
 
         The contents returned by this endpoint are subject to change!
         """
-        unused_papers_list = ManageScanService.get_all_unused_papers()
+        unused_papers_list = ManageScanService.get_all_unused_papernumbers()
         complete_papers_list = ManageScanService.get_all_complete_papers()
         incomplete_papers_list = ManageScanService.get_all_incomplete_papers()
 
