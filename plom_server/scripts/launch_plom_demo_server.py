@@ -934,9 +934,10 @@ def main():
 
     assert demo_files.exists(), "cannot continue w/o demo files"
 
-    run_django_manage_command("plom_clean_misc")
-    run_django_manage_command("plom_database --drop-database --yes")
-    run_django_manage_command("plom_database --create-database")
+    # "--skip-checks" stops mysql from requiring a db which may or may not exist
+    run_django_manage_command("plom_clean_misc --skip-checks")
+    run_django_manage_command("plom_database --drop-database --yes --skip-checks")
+    run_django_manage_command("plom_database --create-database --skip-checks")
     run_django_manage_command("migrate")
     run_django_manage_command("plom_database --create-database-metadata")
     log.info("Database initial migrate complete")
