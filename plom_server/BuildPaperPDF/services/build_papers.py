@@ -49,7 +49,7 @@ log = logging.getLogger(__name__)
 
 # TODO: remove and import from itertools when minimum python is 3.12
 def batched(iterable, n):
-    """Custom implementation of itertools.batched ."""
+    """Temporary custom implementation of itertools.batched."""
     # batched('ABCDEFG', 3) -> ABC DEF G
     if n < 1:
         raise ValueError("n must be at least one")
@@ -146,7 +146,7 @@ def huey_build_multiple_pdfs(
             paperpdf_queryset = PaperPDF.objects.select_related("paper").filter(
                 paper__paper_number__in=papernum_list
             )
-            for paperpdf_obj in paperpdf_queryset:
+            for paperpdf_obj in paperpdf_queryset.select_for_update():
                 papernum = paperpdf_obj.paper.paper_number
                 with file_paths[papernum].open("rb") as f:
                     paperpdf_obj.pdf_file = File(f, name=file_paths[papernum].name)
@@ -188,13 +188,13 @@ class BuildPapersService:
         return error_paperpdfs | untracked_paperpdfs
 
     @classmethod
-    def delete_invalid_paperpdfs(cls, paper_number_list: list[int] | None = None):
+    def delete_invalid_paperpdfs(cls, paper_number_list: list[int] = []):
         """Delete any invalid paperpdfs from the provided list.
 
-        If "None" is passed instead, delete all invalid paperpdfs.
+        Omit or pass empty list to delete all invalid paperpdfs.
         """
         invalid_paperpdfs = cls._get_invalid_paperpdfs().select_related("paper")
-        if paper_number_list is None:
+        if not paper_number_list:
             invalid_paperpdfs.delete()
             return
         invalid_paperpdfs.filter(paper__paper_number__in=paper_number_list).delete()
