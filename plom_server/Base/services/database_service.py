@@ -53,7 +53,7 @@ def _is_there_a_postgres_database(*, verbose: bool = True) -> bool:
     password = settings.DATABASES["postgres"]["PASSWORD"]
     db_name = settings.DATABASES["default"]["NAME"]
     try:
-        conn = psycopg.connect(user=user, password=password, host=host, db_name=db_name)
+        conn = psycopg.connect(user=user, password=password, host=host, dbname=db_name)
     except psycopg.OperationalError:
         if verbose:
             log.info(f'Cannot find database "{db_name}"')
