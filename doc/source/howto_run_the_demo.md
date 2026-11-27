@@ -3,6 +3,7 @@ __copyright__ = "Copyright (C) 2023-2024 Andrew Rechnitzer"
 __copyright__ = "Copyright (C) 2023-2025 Colin B. Macdonald"
 __copyright__ = "Copyright (C) 2023 Edith Coates"
 __copyright__ = "Copyright (C) 2023 Natalie Balashov"
+__copyright__ = "Copyright (C) 2026 Aidan Murphy
 __license__ = "AGPL-3.0-or-later"
  -->
 
@@ -45,12 +46,15 @@ those associated with the demo. **Use with care.**
 The new Plom server needs a database, which must be setup before
 launching the server or the demo.
 
-Commands below have been tested with Podman on a Fedora 40 laptop.
-
+Commands below have been tested with docker on an Ubuntu 22.04 VM.
 
 ### SQLite
 
-Currently not functional.  TODO: document how to try it.
+Currently not functional.
+
+Set the database backend to "sqlite":
+
+    export PLOM_DATABASE_BACKEND=sqlite
 
 
 ### PostgreSQL
@@ -70,16 +74,21 @@ To stop the container:
     docker stop postgre_cntnr
     docker rm postgre_cntnr
 
+Plom defaults to postgres, but explicitly setting the backend doesn't hurt:
+
+    export PLOM_DATABASE_BACKEND=postgres
 
 ### MariaDB / MySQL
-
-TODO: connect this to Plom.
 
 Start a local container:
 
     docker pull mariadb
-    docker run --name mariadb_cntnr -e MYSQL_ROOT_PASSWORD=mypass -p 3306:3306 -d mariadb
+    docker run --name mariadb_cntnr -e MYSQL_ROOT_PASSWORD=password -p 3306:3306 -d mariadb
 
 Check that we can connect to the server:
 
     mysql -h localhost -P 3306 --protocol=TCP -u root -p
+
+set the database backend to "mysql":
+
+    export PLOM_DATABASE_BACKEND=mysql
