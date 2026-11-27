@@ -361,7 +361,6 @@ class BuildPapersService:
                 paper_pdf_list = []
                 for paper in paper_objs:
                     paper_pdf_list.append(PaperPDF(paper=paper, built_by=chore))
-                # TODO: document exception raised if unique constraint fails on creation
                 # FK to paper must be unique, so this line "locks" these db rows and should
                 # stop multiple function calls from racing to build the same pdf files.
                 PaperPDF.objects.bulk_create(paper_pdf_list)
