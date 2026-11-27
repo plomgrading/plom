@@ -11,7 +11,6 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.management.base import BaseCommand, CommandError
 
 from plom_server.Papers.services import SpecificationService, PaperInfoService
-from plom.common.misc_utils import format_int_list_with_runs
 from ...services import BuildPapersService
 
 
@@ -30,11 +29,6 @@ class Command(BaseCommand):
             "--start-all",
             action="store_true",
             help="Start building all PDF files for all papers that need it",
-        )
-        grp.add_argument(
-            "--status",
-            action="store_true",
-            help="Show status of all PDF paper build chores",
         )
         grp.add_argument(
             "--count-done",
@@ -96,23 +90,6 @@ class Command(BaseCommand):
             N = PaperInfoService.how_many_papers_in_database()
             self.stdout.write(f"Completed {n} / {N}")
 
-    def show_task_status(self) -> None:
-        if BuildPapersService.are_all_papers_built():
-            self.stdout.write("All papers are now built")
-        else:
-            self.stdout.write("Not all papers are built")
-        stats = BuildPapersService.get_all_task_status()
-        if not stats:
-            self.stdout.write("No current chores.")
-        else:
-            self.stdout.write(f"{len(stats)} chores total:")
-            rev_stat: dict[str, list[int]] = {}
-            for n, state in stats.items():
-                rev_stat.setdefault(state, []).append(n)
-            for state, papers in rev_stat.items():
-                lst = format_int_list_with_runs(papers, zero_padding=4)
-                self.stdout.write(f' * "{state}": {lst}')
-
     def list_tasks(self) -> None:
         tab = BuildPapersService.get_pdf_context()
         self.stdout.write(tabulate(tab, headers="keys", tablefmt="simple_outline"))
@@ -167,8 +144,6 @@ class Command(BaseCommand):
             self.cancel_all_tasks()
         elif options["count_done"]:
             self.show_done_count()
-        elif options["status"]:
-            self.show_task_status()
         elif options["list"]:
             self.list_tasks()
         else:
