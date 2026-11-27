@@ -15,7 +15,7 @@ from plom_server import __version__, Plom_DB_Version
 log = logging.getLogger(__name__)
 
 
-DEFAULT_CONNECTION_DB = "postgres"
+DEFAULT_POSTGRES_CONNECTION_DB = "postgres"
 
 
 def get_database_engine() -> str:
@@ -25,9 +25,10 @@ def get_database_engine() -> str:
         return "postgres"
     elif "sqlite" in engine:
         return "sqlite"
+    elif "mysql" in engine:
+        return "mysql"
     else:
         return "unknown"
-    # TODO = get this working with mysql too
 
 
 def is_there_a_database() -> bool:
@@ -37,6 +38,8 @@ def is_there_a_database() -> bool:
         return _is_there_a_postgres_database()
     elif "sqlite" in engine:
         return _is_there_a_sqlite_database()
+    elif "mysql" in engine:
+        return _is_there_a_mysql_database()
     else:
         raise NotImplementedError(f'Database engine "{engine}" not implemented')
 
@@ -50,7 +53,7 @@ def _is_there_a_postgres_database(*, verbose: bool = True) -> bool:
     password = settings.DATABASES["postgres"]["PASSWORD"]
     db_name = settings.DATABASES["default"]["NAME"]
     try:
-        conn = psycopg.connect(user=user, password=password, host=host, dbname=db_name)
+        conn = psycopg.connect(user=user, password=password, host=host, db_name=db_name)
     except psycopg.OperationalError:
         if verbose:
             log.info(f'Cannot find database "{db_name}"')
@@ -65,6 +68,26 @@ def _is_there_a_sqlite_database(*, verbose: bool = True) -> bool:
     if verbose and not r:
         log.info(f"Cannot find database {db_name}")
     return r
+
+
+def _is_there_a_mysql_database(*, verbose: bool = True) -> bool:
+    """Return True if there is already a Plom database in mysql."""
+    import pymysql
+
+    host = settings.DATABASES["mysql"]["HOST"]
+    user = settings.DATABASES["mysql"]["USER"]
+    password = settings.DATABASES["mysql"]["PASSWORD"]
+    db_name = settings.DATABASES["default"]["NAME"]
+    try:
+        conn = pymysql.connect(
+            user=user, password=password, host=host, database=db_name
+        )
+    except pymysql.OperationalError:
+        if verbose:
+            log.info(f'Cannot find database "{db_name}"')
+        return False
+    conn.close()
+    return True
 
 
 def get_database_metadata() -> dict[str, str]:
@@ -149,6 +172,8 @@ def drop_database(*, verbose: bool = True) -> None:
         return _drop_postgres_database()
     elif "sqlite" in engine:
         return sqlite_delete_database()
+    elif "mysql" in engine:
+        return _drop_mysql_database()
     else:
         raise NotImplementedError(f'Database engine "{engine}" not implemented')
 
@@ -173,7 +198,7 @@ def _drop_postgres_database(*, verbose: bool = True) -> None:
     # https://stackoverflow.com/questions/2370525/default-database-named-postgres-on-postgresql-server
     # Specify a database that's guaranteed to exist to initialize the connection with.
     conn = psycopg.connect(
-        user=user, password=password, host=host, dbname=DEFAULT_CONNECTION_DB
+        user=user, password=password, host=host, dbname=DEFAULT_POSTGRES_CONNECTION_DB
     )
     conn.autocommit = True
 
@@ -183,6 +208,32 @@ def _drop_postgres_database(*, verbose: bool = True) -> None:
         with conn.cursor() as curs:
             curs.execute(f"DROP DATABASE {target_db_name};")
     except psycopg.errors.InvalidCatalogName:
+        if verbose:
+            log.info(f'There was no database "{target_db_name}"')
+    conn.close()
+
+
+def _drop_mysql_database(*, verbose: bool = True) -> None:
+    """Delete the existing database."""
+    import pymysql
+
+    # use TCP/IP
+    host = settings.DATABASES["mysql"]["HOST"]
+    user = settings.DATABASES["mysql"]["USER"]
+    password = settings.DATABASES["mysql"]["PASSWORD"]
+    target_db_name = settings.DATABASES["mysql"]["NAME"]
+    # intentionally omit database name - we can't be connected to the DB we drop
+    conn = pymysql.connect(user=user, password=password, host=host, database=None)
+    conn.autocommit(True)
+
+    if verbose:
+        log.info(f'Removing old database "{target_db_name}"')
+    try:
+        with conn.cursor() as curs:
+            curs.execute(f"DROP DATABASE {target_db_name};")
+    except pymysql.OperationalError as e:
+        if e.args[0] != 1008:  # 1008 means db not found, re-raise anything else
+            raise
         if verbose:
             log.info(f'There was no database "{target_db_name}"')
     conn.close()
@@ -199,6 +250,8 @@ def create_database() -> None:
         return _create_postgres_database()
     elif "sqlite" in engine:
         return _create_sqlite_database()
+    elif "mysql" in engine:
+        return _create_mysql_database()
     else:
         raise NotImplementedError(f'Database engine "{engine}" not implemented')
 
@@ -212,7 +265,7 @@ def _create_postgres_database(*, verbose: bool = True) -> None:
     target_db_name = settings.DATABASES["default"]["NAME"]
     # see _drop_postgres_database() for why a default dbname is used
     conn = psycopg.connect(
-        user=user, password=password, host=host, dbname=DEFAULT_CONNECTION_DB
+        user=user, password=password, host=host, dbname=DEFAULT_POSTGRES_CONNECTION_DB
     )
     conn.autocommit = True
 
@@ -238,6 +291,27 @@ def _create_sqlite_database(*, verbose: bool = True) -> None:
     _sqlite_set_wal()
     conn = sqlite3.connect(db_name)
     conn.close()
+
+
+def _create_mysql_database(*, verbose: bool = True) -> None:
+    import pymysql
+
+    host = settings.DATABASES["mysql"]["HOST"]
+    user = settings.DATABASES["mysql"]["USER"]
+    password = settings.DATABASES["mysql"]["PASSWORD"]
+    target_db_name = settings.DATABASES["mysql"]["NAME"]
+    conn = pymysql.connect(user=user, password=password, host=host, database=None)
+    conn.autocommit(True)
+
+    if verbose:
+        log.info(f'Creating database "{target_db_name}"')
+    try:
+        with conn.cursor() as curs:
+            curs.execute(f"CREATE DATABASE {target_db_name};")
+    except pymysql.OperationalError as e:
+        raise ValueError(f'Failed to create database "{target_db_name}": {e}') from e
+    finally:
+        conn.close()
 
 
 def _sqlite_set_wal() -> None:

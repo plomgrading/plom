@@ -16,6 +16,8 @@ import os
 import warnings
 from pathlib import Path
 
+import pymysql  # needed to spoof mysqlclient driver
+
 from .plom_logging import get_logging_config_dict
 
 # Paths inside the source code can use BASE_DIR / 'subdir'
@@ -229,16 +231,32 @@ DATABASES = {
         "HOST": os.environ.get("PLOM_DATABASE_HOSTNAME") or "127.0.0.1",
         "PORT": os.environ.get("PLOM_DATABASE_PORT") or "5432",
     },
+    "mysql": {
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": plom_database_name,
+        # TODO: change from root
+        "USER": os.environ.get("PLOM_DATABASE_USER") or "root",
+        "PASSWORD": os.environ.get("PLOM_DATABASE_PASSWORD") or "password",
+        "HOST": os.environ.get("PLOM_DATABASE_HOSTNAME") or "127.0.0.1",
+        "PORT": os.environ.get("PLOM_DATABASE_PORT") or "3306",
+    },
     "sqlite": {
         "ENGINE": "django.db.backends.sqlite3",
         # TODO: note semantic difference: here the filename, above just the name
         "NAME": PLOM_BASE_DIR / f"{plom_database_name}.sqlite3",
     },
 }
+# Fake PyMySQL's version and install as MySQLdb
+# https://adamj.eu/tech/2020/02/04/how-to-use-pymysql-with-django/
+# note: Aidan had to fiddle with the spoofed version numbers to make this work
+# there's no particular reason 2.2.1.final.0 was chosen
+pymysql.version_info = (2, 2, 1, "final", 0)
+pymysql.install_as_MySQLdb()
+
 # Users can choose a database backend via env var
 default = os.environ.get("PLOM_DATABASE_BACKEND")
 if not default:
-    default = "postgres"
+    default = "mysql"
 DATABASES["default"] = DATABASES[default]
 
 # Password validation
