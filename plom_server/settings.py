@@ -256,7 +256,7 @@ pymysql.install_as_MySQLdb()
 # Users can choose a database backend via env var
 default = os.environ.get("PLOM_DATABASE_BACKEND")
 if not default:
-    default = "mysql"
+    default = "postgres"
 DATABASES["default"] = DATABASES[default]
 
 # Password validation
