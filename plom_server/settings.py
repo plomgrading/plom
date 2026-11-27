@@ -16,8 +16,6 @@ import os
 import warnings
 from pathlib import Path
 
-import pymysql  # needed to spoof mysqlclient driver
-
 from .plom_logging import get_logging_config_dict
 
 # Paths inside the source code can use BASE_DIR / 'subdir'
@@ -222,7 +220,12 @@ WSGI_APPLICATION = "plom_server.wsgi.application"
 
 plom_database_name = os.environ.get("PLOM_DATABASE_NAME") or "plom_db"
 
-DATABASES = {
+# Django considers all of these to be valid, usable databases, and
+# somewhere around 6.0 it started checking that it can connect to
+# all of them whenever using a manage.py command.
+# We define the configs here, and then assign whichever is chosen to
+# DATABASES["default"] .
+_database_options = {
     "postgres": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": plom_database_name,
@@ -246,18 +249,21 @@ DATABASES = {
         "NAME": PLOM_BASE_DIR / f"{plom_database_name}.sqlite3",
     },
 }
-# Fake PyMySQL's version and install as MySQLdb
-# https://adamj.eu/tech/2020/02/04/how-to-use-pymysql-with-django/
-# note: Aidan had to fiddle with the spoofed version numbers to make this work
-# there's no particular reason 2.2.1.final.0 was chosen
-pymysql.version_info = (2, 2, 1, "final", 0)
-pymysql.install_as_MySQLdb()
 
 # Users can choose a database backend via env var
-default = os.environ.get("PLOM_DATABASE_BACKEND")
-if not default:
-    default = "postgres"
-DATABASES["default"] = DATABASES[default]
+backend = os.environ.get("PLOM_DATABASE_BACKEND")
+if not backend:
+    backend = "postgres"
+if backend == "mysql":
+    import pymysql
+
+    # Fake PyMySQL's version and install as MySQLdb
+    # https://adamj.eu/tech/2020/02/04/how-to-use-pymysql-with-django/
+    # note: Aidan had to fiddle with the spoofed version numbers to make this work
+    # there's no particular reason 2.2.1.final.0 was chosen
+    pymysql.version_info = (2, 2, 1, "final", 0)
+    pymysql.install_as_MySQLdb()
+DATABASES = {"default": _database_options[backend]}
 
 # Password validation
 # https://docs.djangoproject.com/en/4.0/ref/settings/#auth-password-validators

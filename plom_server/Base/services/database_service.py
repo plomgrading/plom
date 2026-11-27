@@ -48,9 +48,9 @@ def _is_there_a_postgres_database(*, verbose: bool = True) -> bool:
     """Return True if there is already a Plom database in PostgreSQL."""
     import psycopg
 
-    host = settings.DATABASES["postgres"]["HOST"]
-    user = settings.DATABASES["postgres"]["USER"]
-    password = settings.DATABASES["postgres"]["PASSWORD"]
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
     db_name = settings.DATABASES["default"]["NAME"]
     try:
         conn = psycopg.connect(user=user, password=password, host=host, dbname=db_name)
@@ -74,9 +74,9 @@ def _is_there_a_mysql_database(*, verbose: bool = True) -> bool:
     """Return True if there is already a Plom database in mysql."""
     import pymysql
 
-    host = settings.DATABASES["mysql"]["HOST"]
-    user = settings.DATABASES["mysql"]["USER"]
-    password = settings.DATABASES["mysql"]["PASSWORD"]
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
     db_name = settings.DATABASES["default"]["NAME"]
     try:
         conn = pymysql.connect(
@@ -185,9 +185,9 @@ def _drop_postgres_database(*, verbose: bool = True) -> None:
     # use local "socket" thing
     # conn = psycopg.connect(user="postgres", password="postgres")
     # use TCP/IP
-    host = settings.DATABASES["postgres"]["HOST"]
-    user = settings.DATABASES["postgres"]["USER"]
-    password = settings.DATABASES["postgres"]["PASSWORD"]
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
     target_db_name = settings.DATABASES["default"]["NAME"]
     # Note: when connecting to postgres you *must* specify a database to connect to,
     # this database *must* exist, and the specified user *must* have connection
@@ -218,10 +218,10 @@ def _drop_mysql_database(*, verbose: bool = True) -> None:
     import pymysql
 
     # use TCP/IP
-    host = settings.DATABASES["mysql"]["HOST"]
-    user = settings.DATABASES["mysql"]["USER"]
-    password = settings.DATABASES["mysql"]["PASSWORD"]
-    target_db_name = settings.DATABASES["mysql"]["NAME"]
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
+    target_db_name = settings.DATABASES["default"]["NAME"]
     # intentionally omit database name - we can't be connected to the DB we drop
     conn = pymysql.connect(user=user, password=password, host=host, database=None)
     conn.autocommit(True)
@@ -259,9 +259,9 @@ def create_database() -> None:
 def _create_postgres_database(*, verbose: bool = True) -> None:
     import psycopg
 
-    host = settings.DATABASES["postgres"]["HOST"]
-    user = settings.DATABASES["postgres"]["USER"]
-    password = settings.DATABASES["postgres"]["PASSWORD"]
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
     target_db_name = settings.DATABASES["default"]["NAME"]
     # see _drop_postgres_database() for why a default dbname is used
     conn = psycopg.connect(
@@ -296,10 +296,10 @@ def _create_sqlite_database(*, verbose: bool = True) -> None:
 def _create_mysql_database(*, verbose: bool = True) -> None:
     import pymysql
 
-    host = settings.DATABASES["mysql"]["HOST"]
-    user = settings.DATABASES["mysql"]["USER"]
-    password = settings.DATABASES["mysql"]["PASSWORD"]
-    target_db_name = settings.DATABASES["mysql"]["NAME"]
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
+    target_db_name = settings.DATABASES["default"]["NAME"]
     conn = pymysql.connect(user=user, password=password, host=host, database=None)
     conn.autocommit(True)
 
