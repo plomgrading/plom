@@ -266,7 +266,7 @@ class BuildPapersService:
         assert_can_rebuild_test_pdfs()
 
         unbuilt_paper_numbers = list(
-            Paper.objects.filter(paperpdf__isnull=False).values_list(
+            Paper.objects.filter(paperpdf__isnull=True).values_list(
                 "paper_number", flat=True
             )
         )
@@ -466,9 +466,11 @@ class BuildPapersService:
     @transaction.atomic
     def get_pdf_context(cls) -> list[dict[str, Any]]:
         """Get information about all pdfs."""
-        paper_list = Paper.objects.select_related(
-            "paperpdf", "paperpdf__built_by"
-        ).all()
+        paper_list = (
+            Paper.objects.select_related("paperpdf", "paperpdf__built_by")
+            .all()
+            .order_by("paper_number")
+        )
 
         invalid_papernums = list(
             cls._get_invalid_paperpdfs().values_list("paper__paper_number", flat=True)
@@ -476,9 +478,9 @@ class BuildPapersService:
 
         pdf_context = []
         for paper_obj in paper_list:
-            paperpdf_obj = paper_obj.paperpdf
-            if paperpdf_obj is None:
-                # paperpdf doesn't exist, and hasn't been queued yet
+            try:
+                paperpdf_obj = paper_obj.paperpdf
+            except ObjectDoesNotExist:
                 pdf_context.append(
                     {
                         "paper_number": paper_obj.paper_number,
