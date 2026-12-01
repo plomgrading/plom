@@ -30,8 +30,9 @@ def papersegment_version_count(segment_type: str) -> dict[int, int]:
 
 
 class PaperInfoService:
+    @staticmethod
     @transaction.atomic
-    def how_many_papers_in_database(self):
+    def how_many_papers_in_database():
         """How many papers have been created in the database."""
         return Paper.objects.count()
 
