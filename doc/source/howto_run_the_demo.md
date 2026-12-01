@@ -92,3 +92,11 @@ Check that we can connect to the server:
 set the database backend to "mysql":
 
     export PLOM_DATABASE_BACKEND=mysql
+
+Install libmysqlclient and mysqlclient. The latter is a python package that requires the former, which is platform dependent; on Ubuntu/Debian machines this will be:
+
+    apt install default-libmysqlclient-dev
+
+then:
+
+    pip install mysqlclient

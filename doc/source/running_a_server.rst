@@ -41,7 +41,9 @@ the provided database credentials are sufficient to create a new database, and
 then immediately read and write to it.
 
 MySQL and MariaDB aren't officially supported, though could be made to work
-by an enthusiastic sys-admin.
+by an enthusiastic sys-admin. As of December 1st 2026, you would need
+to clone the Plom server repository, uncomment the `mysqlclient` deps
+in requirements.txt and pyproject.toml, and rebuild the container.
 
 SQLite isn't officially supported, and doesn't work.
 
