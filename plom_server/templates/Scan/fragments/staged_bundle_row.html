@@ -178,11 +178,13 @@
             {% if is_waiting_or_processing %}
                 {# TODO: mock-up button not wired up to anything: could still remove it #}
                 {# TODO: check what happens with QR reading: does this state include that or not? #}
+                {% comment %}
                 <button type="button"
                         class="btn btn-outline-danger"
                         title="Cancel/revoke queued job">
                     <i class="bi bi-slash-circle"></i>
                 </button>
+                {% endcomment %}
             {% endif %}
             <a class="btn btn-secondary"
                target="_"
