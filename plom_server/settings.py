@@ -407,7 +407,7 @@ HUEY_STATS = {
     "max_events": 2000,
 }
 
-# This var is used as the default timeout for many individual asynchronous
+# This var is used as the default timeout in seconds for asynchronous
 # huey jobs. A default timeout (seemingly) isn't a standard huey feature,
 # so we copy this variable manually into each "chore" definition.
 

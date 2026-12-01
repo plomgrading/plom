@@ -245,10 +245,8 @@ class GetStagedBundleFragmentView(ScannerRequiredView):
         is_waiting_or_processing = False
         if _proc_status in ("Queued", "Starting", "Running"):
             is_waiting_or_processing = True
-            TASK_MAX_TIME_MINS = 2
-            if _proc_start_delta.total_seconds() > 60 * TASK_MAX_TIME_MINS:
+            if _proc_start_delta.total_seconds() > settings.PLOM_HUEY_TIMEOUT:
                 is_possibly_stuck = True
-                print(f"bundle {bundle_id} might be stuck splitting")
 
         if _read_status in ("Queued", "Starting", "Running"):
             is_waiting_or_processing = True
