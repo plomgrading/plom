@@ -72,17 +72,17 @@ def _is_there_a_sqlite_database(*, verbose: bool = True) -> bool:
 
 def _is_there_a_mysql_database(*, verbose: bool = True) -> bool:
     """Return True if there is already a Plom database in mysql."""
-    import pymysql
+    import MySQLdb  # pylint: disable=E0401
 
     host = settings.DATABASES["default"]["HOST"]
     user = settings.DATABASES["default"]["USER"]
     password = settings.DATABASES["default"]["PASSWORD"]
     db_name = settings.DATABASES["default"]["NAME"]
     try:
-        conn = pymysql.connect(
+        conn = MySQLdb.connect(
             user=user, password=password, host=host, database=db_name
         )
-    except pymysql.OperationalError:
+    except MySQLdb.OperationalError:
         if verbose:
             log.info(f'Cannot find database "{db_name}"')
         return False
@@ -215,7 +215,7 @@ def _drop_postgres_database(*, verbose: bool = True) -> None:
 
 def _drop_mysql_database(*, verbose: bool = True) -> None:
     """Delete the existing database."""
-    import pymysql
+    import MySQLdb  # pylint: disable=E0401
 
     # use TCP/IP
     host = settings.DATABASES["default"]["HOST"]
@@ -223,7 +223,7 @@ def _drop_mysql_database(*, verbose: bool = True) -> None:
     password = settings.DATABASES["default"]["PASSWORD"]
     target_db_name = settings.DATABASES["default"]["NAME"]
     # intentionally omit database name - we can't be connected to the DB we drop
-    conn = pymysql.connect(user=user, password=password, host=host, database=None)
+    conn = MySQLdb.connect(user=user, password=password, host=host)
     conn.autocommit(True)
 
     if verbose:
@@ -231,7 +231,7 @@ def _drop_mysql_database(*, verbose: bool = True) -> None:
     try:
         with conn.cursor() as curs:
             curs.execute(f"DROP DATABASE {target_db_name};")
-    except pymysql.OperationalError as e:
+    except MySQLdb.OperationalError as e:
         if e.args[0] != 1008:  # 1008 means db not found, re-raise anything else
             raise
         if verbose:
@@ -294,13 +294,13 @@ def _create_sqlite_database(*, verbose: bool = True) -> None:
 
 
 def _create_mysql_database(*, verbose: bool = True) -> None:
-    import pymysql
+    import MySQLdb  # pylint: disable=E0401
 
     host = settings.DATABASES["default"]["HOST"]
     user = settings.DATABASES["default"]["USER"]
     password = settings.DATABASES["default"]["PASSWORD"]
     target_db_name = settings.DATABASES["default"]["NAME"]
-    conn = pymysql.connect(user=user, password=password, host=host, database=None)
+    conn = MySQLdb.connect(user=user, password=password, host=host)
     conn.autocommit(True)
 
     if verbose:
@@ -308,7 +308,7 @@ def _create_mysql_database(*, verbose: bool = True) -> None:
     try:
         with conn.cursor() as curs:
             curs.execute(f"CREATE DATABASE {target_db_name};")
-    except pymysql.OperationalError as e:
+    except MySQLdb.OperationalError as e:
         raise ValueError(f'Failed to create database "{target_db_name}": {e}') from e
     finally:
         conn.close()
