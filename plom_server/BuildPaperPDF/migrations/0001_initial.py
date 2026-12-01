@@ -55,8 +55,10 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "paper",
-                    models.OneToOneField(
-                        on_delete=django.db.models.deletion.CASCADE, to="Papers.paper"
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to="Papers.paper",
+                        unique=True,
                     ),
                 ),
             ],

@@ -48,7 +48,8 @@ class PaperPDF(models.Model):
         planning to build the file.
     """
 
-    paper = models.OneToOneField(Paper, null=False, on_delete=models.CASCADE)
+    # TODO: this should be one-to-one?
+    paper = models.ForeignKey(Paper, null=False, on_delete=models.CASCADE, unique=True)
     pdf_file = models.FileField(upload_to="papersToPrint/", null=True)
     display_filename = models.TextField(null=True)
     # only used for UI display, but also a record of what was on the PDF file
