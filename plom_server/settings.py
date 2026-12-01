@@ -254,15 +254,6 @@ _database_options = {
 backend = os.environ.get("PLOM_DATABASE_BACKEND")
 if not backend:
     backend = "postgres"
-if backend == "mysql":
-    import pymysql
-
-    # Fake PyMySQL's version and install as MySQLdb
-    # https://adamj.eu/tech/2020/02/04/how-to-use-pymysql-with-django/
-    # note: Aidan had to fiddle with the spoofed version numbers to make this work
-    # there's no particular reason 2.2.1.final.0 was chosen
-    pymysql.version_info = (2, 2, 1, "final", 0)
-    pymysql.install_as_MySQLdb()
 DATABASES = {"default": _database_options[backend]}
 
 # Password validation
