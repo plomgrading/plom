@@ -26,9 +26,6 @@ class Bundle(models.Model):
 
     name (str): The name of the pdf/bundle (ie just the stem of the
         bundle's path)
-    pdf_hash (str): Generally the sha256 of the bundle/pdf file, although
-        special cases it could be something else (e.g., there is special
-        bundle for substitute pages in ForgiveMissingService.py)
     _is_system: if the bundle is a system bundle then allow one bundle
         with this precise name and hash. This is used internally, but
         not currently used to prevent duplicate uploads.
@@ -37,23 +34,14 @@ class Bundle(models.Model):
     staging_bundle: a key to the staging bundle from which this bundle was created by a push
     """
 
-    name = models.TextField(null=False)
-    pdf_hash = models.CharField(null=False, max_length=64)
+    name = models.TextField(null=False, unique=True)
     _is_system = models.BooleanField(default=False)
     user = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
     time_of_last_update = models.DateTimeField(auto_now=True)
+    # TODO: change to one-to-one
     staging_bundle = models.ForeignKey(
-        StagingBundle, null=True, on_delete=models.SET_NULL
+        StagingBundle, null=True, unique=True, on_delete=models.RESTRICT
     )
-
-    class Meta:
-        constraints = [
-            # Check that each name-pdf_hash pair is unique, when is_system is set
-            models.UniqueConstraint(
-                fields=["name", "pdf_hash"],
-                name="unique_system_bundles",
-            ),
-        ]
 
 
 class Image(models.Model):

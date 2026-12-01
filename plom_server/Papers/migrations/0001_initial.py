@@ -172,16 +172,16 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("name", models.TextField()),
-                ("pdf_hash", models.CharField(max_length=64)),
+                ("name", models.TextField(unique=True)),
                 ("_is_system", models.BooleanField(default=False)),
                 ("time_of_last_update", models.DateTimeField(auto_now=True)),
                 (
                     "staging_bundle",
                     models.ForeignKey(
                         null=True,
-                        on_delete=django.db.models.deletion.SET_NULL,
+                        on_delete=django.db.models.deletion.RESTRICT,
                         to="Scan.stagingbundle",
+                        unique=True,
                     ),
                 ),
                 (
@@ -411,12 +411,6 @@ class Migration(migrations.Migration):
             name="paper_segments",
             field=models.ManyToManyField(
                 through="Papers.FixedPageLink", to="Papers.papersegment"
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="bundle",
-            constraint=models.UniqueConstraint(
-                fields=("name", "pdf_hash"), name="unique_system_bundles"
             ),
         ),
     ]
