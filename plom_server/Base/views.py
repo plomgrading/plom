@@ -136,7 +136,7 @@ class HueyTaskView(ManagerRequiredView):
         """Revoke a huey task by id."""
         huey.revoke_by_id(task_id)
         log.debug(f"Revoked task: ({task_id})")
-        return HttpResponse("Success")
+        return HttpResponse("Revoked")
 
 
 class HueyPendingTaskBulkView(ManagerRequiredView):
