@@ -93,7 +93,10 @@ set the database backend to "mysql":
 
     export PLOM_DATABASE_BACKEND=mysql
 
-Install libmysqlclient and mysqlclient. The latter is a python package that requires the former, which is platform dependent; on Ubuntu/Debian machines this will be:
+Install the Python package `mysqlclient`.
+On Fedora, `dnf install python3-mysqlclient` should suffice.
+Installing `mysqlclient` using `pip` requires a platform-dependent
+system library; on Ubuntu/Debian machines:
 
     apt install default-libmysqlclient-dev
 
