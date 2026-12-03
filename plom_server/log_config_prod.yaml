@@ -44,6 +44,13 @@ loggers:
     - console
     - file
     level: INFO
+  # show log messages in plom and plom-common modules
+  # notably includes latex compilation stuff.
+  plom:
+    handlers:
+    - console
+    - file
+    level: INFO
   # show log messages for the "launcher" scripts
   launcher:
     handlers:

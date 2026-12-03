@@ -3,9 +3,13 @@
 # Copyright (C) 2019-2026 Colin B. Macdonald
 # Copyright (C) 2021 Forest Kobayashi
 # Copyright (C) 2026 Deep Shah
+# Copyright (C) 2026 Aidan Murphy
 
 """Tools for working with TeX."""
 
+import logging
+import os
+import signal
 import subprocess
 import tempfile
 from importlib import resources
@@ -15,8 +19,43 @@ from typing import IO
 
 import plom.textools
 
+log = logging.getLogger(__name__)
 
-def texFragmentToPNG(fragment: str, *, dpi: int = 225) -> tuple[bool, bytes | str]:
+
+def _run_tex(
+    cmd: list[str], *, cwd: str, env: dict[str, str], timeout: float
+) -> tuple[int | None, str]:
+    """Run a TeX tool in its own process group, killing it on timeout.
+
+    Returns:
+        ``(returncode, output)`` where ``returncode`` is None if the
+        process was killed after exceeding ``timeout``; ``output`` is
+        the combined stdout/stderr decoded as text.
+    """
+    p = subprocess.Popen(
+        cmd,
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    try:
+        out, _ = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        out, _ = p.communicate()
+        return None, out.decode(errors="replace")
+    return p.returncode, out.decode(errors="replace")
+
+
+def texFragmentToPNG(
+    fragment: str, *, dpi: int = 225, timeout: float = 30.0
+) -> tuple[bool, bytes | str]:
     """Process a fragment of latex and produce a png image.
 
     Args:
@@ -25,6 +64,8 @@ def texFragmentToPNG(fragment: str, *, dpi: int = 225) -> tuple[bool, bytes | st
     Keyword Args:
         dpi: controls the resolution of the image by setting
             the dots-per-inch.  Defaults: 225.
+        timeout: seconds to allow each subprocess before it is killed.
+            Defaults: 30.
 
     Returns:
         tuple: `(True, imgdata)` or `(False, error_msg)` where `imgdata`
@@ -59,9 +100,21 @@ def texFragmentToPNG(fragment: str, *, dpi: int = 225) -> tuple[bool, bytes | st
         with open(Path(tmpdir) / "frag.tex", "w") as fh:
             fh.write(tex)
 
-        latexIt = subprocess.run(
+        # Deliberately minimal env: don't hand PLOM_SECRET_KEY, DB
+        # passwords, etc. to TeX.  openin_any=p stops absolute reads.
+        env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": tmpdir,
+            "TMPDIR": tmpdir,
+            "TEXMFOUTPUT": tmpdir,
+            "openin_any": "p",
+            "openout_any": "p",
+        }
+
+        returncode, output = _run_tex(
             [
                 "latexmk",
+                "-norc",
                 "-interaction=nonstopmode",
                 "-no-shell-escape",
                 "-pdf-",
@@ -70,24 +123,28 @@ def texFragmentToPNG(fragment: str, *, dpi: int = 225) -> tuple[bool, bytes | st
                 "frag.tex",
             ],
             cwd=tmpdir,
-            stderr=subprocess.STDOUT,
-            stdout=subprocess.PIPE,
+            env=env,
+            timeout=timeout,
         )
-        if latexIt.returncode != 0:
-            errstr = "Code to compile\n"
-            errstr += "---------------\n\n"
-            errstr += tex
-            errstr += "\n\nOutput from latexmk\n"
-            errstr += "-------------------\n\n"
-            errstr += latexIt.stdout.decode()
-            return (False, errstr)
+        if returncode != 0:
+            log.warning(
+                "latexmk failed (rc=%s) on fragment:\n%s\n%s",
+                returncode,
+                tex,
+                output,
+            )
+            if returncode is None:
+                return (False, "LaTeX compilation timed out")
+            return (False, "LaTeX compilation failed")
 
-        convertIt = subprocess.run(
+        returncode, output = _run_tex(
             [
                 "dvipng",
                 "--width",
                 "--picky",
                 "-q",
+                "--nogs",
+                "--norawps",
                 "-D",
                 str(dpi),
                 "-bg",
@@ -97,44 +154,12 @@ def texFragmentToPNG(fragment: str, *, dpi: int = 225) -> tuple[bool, bytes | st
                 "frag.png",
             ],
             cwd=tmpdir,
-            stderr=subprocess.STDOUT,
-            stdout=subprocess.PIPE,
+            env=env,
+            timeout=timeout,
         )
-
-        # dvipng will fail with e.g., pstricks: workaround is ps then use gs/convert.
-        # To enable all this, we need a MWE, a unit test (that takes this code path).
-        # Do we re-call latexmk with `-ps` and `-dvi-` or just do both above?
-        #   - https://gitlab.com/plom/plom/-/issues/1523
-        #   - https://trac.sagemath.org/ticket/6022
-        #   - https://www.ghostscript.com/doc/9.54.0/Use.htm
-        if False:
-            convertIt = subprocess.run(
-                [
-                    "gs",
-                    "-dSAFER",  # Give gs permission to modify filesystem
-                    "-dBATCH",
-                    "-dNOPAUSE",  # Skip prompting of user
-                    "-sDEVICE=pngalpha",
-                    f"-r{dpi}",
-                    "-sOutputFile=frag.png",
-                    "frag.ps",
-                ],
-                cwd=tmpdir,
-                stderr=subprocess.STDOUT,
-                stdout=subprocess.PIPE,
-            )
-
-        if convertIt.returncode != 0:
-            errstr = "Code to compile\n"
-            errstr += "---------------\n\n"
-            errstr += tex
-            errstr += "\n\nOutput from latexmk\n"
-            errstr += "-------------------\n\n"
-            errstr += latexIt.stdout.decode()
-            errstr += "\n\nOutput from dvipng\n"
-            errstr += "-------------------\n\n"
-            errstr += convertIt.stdout.decode()
-            return (False, errstr)
+        if returncode != 0:
+            log.warning("dvipng failed (rc=%s):\n%s", returncode, output)
+            return (False, "LaTeX image conversion failed")
 
         with open(Path(tmpdir) / "frag.png", "rb") as f:
             return (True, f.read())
