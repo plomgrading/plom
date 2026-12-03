@@ -60,7 +60,6 @@ class ManageScanServiceTests(TestCase):
 
         self.bundle = baker.make(
             Bundle,
-            pdf_hash="qwerty",
         )
 
         # push some mobile pages, and remove some fixedpages:

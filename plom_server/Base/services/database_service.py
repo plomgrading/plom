@@ -15,19 +15,21 @@ from plom_server import __version__, Plom_DB_Version
 log = logging.getLogger(__name__)
 
 
-DEFAULT_CONNECTION_DB = "postgres"
+DEFAULT_POSTGRES_CONNECTION_DB = "postgres"
 
 
 def get_database_engine() -> str:
     """Which database engine are we using?"""
     engine = settings.DATABASES["default"]["ENGINE"]
+    log.debug(f'Using database engine "{engine}"')
     if "postgres" in engine:
         return "postgres"
     elif "sqlite" in engine:
         return "sqlite"
+    elif "mysql" in engine:
+        return "mysql"
     else:
         return "unknown"
-    # TODO = get this working with mysql too
 
 
 def is_there_a_database() -> bool:
@@ -37,6 +39,8 @@ def is_there_a_database() -> bool:
         return _is_there_a_postgres_database()
     elif "sqlite" in engine:
         return _is_there_a_sqlite_database()
+    elif "mysql" in engine:
+        return _is_there_a_mysql_database()
     else:
         raise NotImplementedError(f'Database engine "{engine}" not implemented')
 
@@ -45,9 +49,9 @@ def _is_there_a_postgres_database(*, verbose: bool = True) -> bool:
     """Return True if there is already a Plom database in PostgreSQL."""
     import psycopg
 
-    host = settings.DATABASES["postgres"]["HOST"]
-    user = settings.DATABASES["postgres"]["USER"]
-    password = settings.DATABASES["postgres"]["PASSWORD"]
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
     db_name = settings.DATABASES["default"]["NAME"]
     try:
         conn = psycopg.connect(user=user, password=password, host=host, dbname=db_name)
@@ -65,6 +69,26 @@ def _is_there_a_sqlite_database(*, verbose: bool = True) -> bool:
     if verbose and not r:
         log.info(f"Cannot find database {db_name}")
     return r
+
+
+def _is_there_a_mysql_database(*, verbose: bool = True) -> bool:
+    """Return True if there is already a Plom database in mysql."""
+    import MySQLdb  # pylint: disable=E0401
+
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
+    db_name = settings.DATABASES["default"]["NAME"]
+    try:
+        conn = MySQLdb.connect(
+            user=user, password=password, host=host, database=db_name
+        )
+    except MySQLdb.OperationalError:
+        if verbose:
+            log.info(f'Cannot find database "{db_name}"')
+        return False
+    conn.close()
+    return True
 
 
 def get_database_metadata() -> dict[str, str]:
@@ -149,6 +173,8 @@ def drop_database(*, verbose: bool = True) -> None:
         return _drop_postgres_database()
     elif "sqlite" in engine:
         return sqlite_delete_database()
+    elif "mysql" in engine:
+        return _drop_mysql_database()
     else:
         raise NotImplementedError(f'Database engine "{engine}" not implemented')
 
@@ -160,9 +186,9 @@ def _drop_postgres_database(*, verbose: bool = True) -> None:
     # use local "socket" thing
     # conn = psycopg.connect(user="postgres", password="postgres")
     # use TCP/IP
-    host = settings.DATABASES["postgres"]["HOST"]
-    user = settings.DATABASES["postgres"]["USER"]
-    password = settings.DATABASES["postgres"]["PASSWORD"]
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
     target_db_name = settings.DATABASES["default"]["NAME"]
     # Note: when connecting to postgres you *must* specify a database to connect to,
     # this database *must* exist, and the specified user *must* have connection
@@ -173,7 +199,7 @@ def _drop_postgres_database(*, verbose: bool = True) -> None:
     # https://stackoverflow.com/questions/2370525/default-database-named-postgres-on-postgresql-server
     # Specify a database that's guaranteed to exist to initialize the connection with.
     conn = psycopg.connect(
-        user=user, password=password, host=host, dbname=DEFAULT_CONNECTION_DB
+        user=user, password=password, host=host, dbname=DEFAULT_POSTGRES_CONNECTION_DB
     )
     conn.autocommit = True
 
@@ -183,6 +209,32 @@ def _drop_postgres_database(*, verbose: bool = True) -> None:
         with conn.cursor() as curs:
             curs.execute(f"DROP DATABASE {target_db_name};")
     except psycopg.errors.InvalidCatalogName:
+        if verbose:
+            log.info(f'There was no database "{target_db_name}"')
+    conn.close()
+
+
+def _drop_mysql_database(*, verbose: bool = True) -> None:
+    """Delete the existing database."""
+    import MySQLdb  # pylint: disable=E0401
+
+    # use TCP/IP
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
+    target_db_name = settings.DATABASES["default"]["NAME"]
+    # intentionally omit database name - we can't be connected to the DB we drop
+    conn = MySQLdb.connect(user=user, password=password, host=host)
+    conn.autocommit(True)
+
+    if verbose:
+        log.info(f'Removing old database "{target_db_name}"')
+    try:
+        with conn.cursor() as curs:
+            curs.execute(f"DROP DATABASE {target_db_name};")
+    except MySQLdb.OperationalError as e:
+        if e.args[0] != 1008:  # 1008 means db not found, re-raise anything else
+            raise
         if verbose:
             log.info(f'There was no database "{target_db_name}"')
     conn.close()
@@ -199,6 +251,8 @@ def create_database() -> None:
         return _create_postgres_database()
     elif "sqlite" in engine:
         return _create_sqlite_database()
+    elif "mysql" in engine:
+        return _create_mysql_database()
     else:
         raise NotImplementedError(f'Database engine "{engine}" not implemented')
 
@@ -206,13 +260,13 @@ def create_database() -> None:
 def _create_postgres_database(*, verbose: bool = True) -> None:
     import psycopg
 
-    host = settings.DATABASES["postgres"]["HOST"]
-    user = settings.DATABASES["postgres"]["USER"]
-    password = settings.DATABASES["postgres"]["PASSWORD"]
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
     target_db_name = settings.DATABASES["default"]["NAME"]
     # see _drop_postgres_database() for why a default dbname is used
     conn = psycopg.connect(
-        user=user, password=password, host=host, dbname=DEFAULT_CONNECTION_DB
+        user=user, password=password, host=host, dbname=DEFAULT_POSTGRES_CONNECTION_DB
     )
     conn.autocommit = True
 
@@ -238,6 +292,27 @@ def _create_sqlite_database(*, verbose: bool = True) -> None:
     _sqlite_set_wal()
     conn = sqlite3.connect(db_name)
     conn.close()
+
+
+def _create_mysql_database(*, verbose: bool = True) -> None:
+    import MySQLdb  # pylint: disable=E0401
+
+    host = settings.DATABASES["default"]["HOST"]
+    user = settings.DATABASES["default"]["USER"]
+    password = settings.DATABASES["default"]["PASSWORD"]
+    target_db_name = settings.DATABASES["default"]["NAME"]
+    conn = MySQLdb.connect(user=user, password=password, host=host)
+    conn.autocommit(True)
+
+    if verbose:
+        log.info(f'Creating database "{target_db_name}"')
+    try:
+        with conn.cursor() as curs:
+            curs.execute(f"CREATE DATABASE {target_db_name};")
+    except MySQLdb.OperationalError as e:
+        raise ValueError(f'Failed to create database "{target_db_name}": {e}') from e
+    finally:
+        conn.close()
 
 
 def _sqlite_set_wal() -> None:

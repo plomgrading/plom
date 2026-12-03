@@ -3,6 +3,7 @@
 # Copyright (C) 2019-2026 Colin B. Macdonald
 # Copyright (C) 2021 Peter Lee
 # Copyright (C) 2023 Julian Lapenna
+# Copyright (C) 2026 Aidan Murphy
 #
 # Copying and distribution of this file, with or without modification,
 # are permitted in any medium without royalty provided the copyright
@@ -16,6 +17,7 @@ RUN apt-get -y update && \
         cmake make g++ \
         dvipng latexmk texlive-latex-extra texlive-fonts-recommended texlive-pictures \
         libpango-1.0-0 libpangocairo-1.0-0 \
+	pkg-config default-libmysqlclient-dev \
         git file \
         python3 \
         python3-dev \

@@ -649,6 +649,7 @@ out-of-tree-scratch:
     - dnf install -y --setopt=install_weak_deps=False
           gcc gcc-c++ cmake
           latexmk tex-dvipng texlive-scheme-basic
+          pkgconfig mariadb-connector-c-devel
           tex-preview texlive-charter texlive-exam texlive-preprint
           python3-devel
           python3-pyqt6
@@ -804,6 +805,7 @@ newOS_newdeps_django_tests:
       dvipng latexmk texlive-latex-extra texlive-fonts-recommended
       libgl1  libxcb-cursor0 libegl1 libxkbcommon0 libdbus-1-3
       libsm6 libxrender1
+      pkg-config default-libmysqlclient-dev
       libpango-1.0-0 libpangocairo-1.0-0
       python3-pytest python3-dev
       python3-pip
@@ -816,6 +818,48 @@ newOS_newdeps_django_tests:
     # but we might need a more recent one if API recently changed
     - pip install -U git+https://gitlab.com/plom/plom-client.git@$PLOMCLIENT_BRANCHNAME
     - pip install git+https://gitlab.com/plom/plom-common.git@$PLOMCOMMON_BRANCHNAME
+    # we can run in-tree but we need pip for dependencies
+    - pip install .
+    - pip uninstall -y plom
+    - PYTHONPATH=. ./plom_server/scripts/launch_plom_demo_server.py --length quick --stop-after randomarking
+    - python3 manage.py test
+
+
+newOS_newdeps_django_tests_mariadb:
+  services:
+    - mariadb:12.3  # latest LTS release
+  variables:
+    MARIADB_DATABASE: "plom_db"
+    MARIADB_ROOT_PASSWORD: "password"
+    PLOM_DATABASE_HOSTNAME: "mariadb"
+    PLOM_DATABASE_BACKEND: "mysql"
+    PIP_BREAK_SYSTEM_PACKAGES: 1
+  stage: alt_build
+  needs: []
+  image: ubuntu:24.04
+  when: manual
+  before_script:
+    - apt-get update
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y tzdata curl
+    - apt-get --no-install-recommends --yes install
+      cmake make g++
+      dvipng latexmk texlive-latex-extra texlive-fonts-recommended
+      libgl1  libxcb-cursor0 libegl1 libxkbcommon0 libdbus-1-3
+      libsm6 libxrender1
+      pkg-config default-libmysqlclient-dev
+      libpango-1.0-0 libpangocairo-1.0-0
+      python3-pytest python3-dev
+      python3-pip
+      iproute2 psmisc file python3-magic git
+    # apt-get --no-install-recommends --yes install libimage-exiftool-perl
+    - python3 -m pip install --upgrade --ignore-installed pip setuptools packaging wheel
+    - pip --version
+  script:
+    # pip install plom-client
+    # but we might need a more recent one if API recently changed
+    - pip install -U git+https://gitlab.com/plom/plom-client.git@$PLOMCLIENT_BRANCHNAME
+    - pip install git+https://gitlab.com/plom/plom-common.git@$PLOMCOMMON_BRANCHNAME
+    - pip install mysqlclient
     # we can run in-tree but we need pip for dependencies
     - pip install .
     - pip uninstall -y plom
