@@ -21,6 +21,7 @@ DEFAULT_POSTGRES_CONNECTION_DB = "postgres"
 def get_database_engine() -> str:
     """Which database engine are we using?"""
     engine = settings.DATABASES["default"]["ENGINE"]
+    log.debug(f'Using database engine "{engine}"')
     if "postgres" in engine:
         return "postgres"
     elif "sqlite" in engine:
