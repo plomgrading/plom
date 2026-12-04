@@ -135,6 +135,7 @@ class ServerInfo(APIView):
     def get(self, request: Request) -> Response:
         info: dict[str, Any] = {
             "product_string": "Plom Server",
+            "version": "[retracted]",  # Deprecated but 2026 era clients query
             "API_version": str(Plom_API_Version),  # TODO: does client expect str?
             "version_string": _API_version_string(),
             "client-reject-list": _client_reject_list(),
