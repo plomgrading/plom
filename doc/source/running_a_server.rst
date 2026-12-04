@@ -79,7 +79,7 @@ Security
 While the Plom container contains some security measures, it
 would be unsafe (and irresponsible) to expose the minimally viable
 ``plom``+``postgres`` containers on a public network without a reverse-proxy.
-`Nginx <https://docs.nginx.com/nginx/admin-guide/web-server/reverse-proxy/>`_,
+`Nginx <https://nginx.org/en/docs/beginners_guide.html#proxy>`_,
 and `Apache <https://httpd.apache.org/docs/2.4/howto/reverse_proxy.html>`_
 are both good options for a reverse proxy.
 
