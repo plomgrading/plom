@@ -10,7 +10,8 @@
 # notice and this notice are preserved.  This file is offered as-is,
 # without any warranty.
 
-FROM ubuntu:24.04
+ARG BASE_IMAGE="ubuntu:24.04"
+FROM ${BASE_IMAGE}
 # Core deps for Plom server
 RUN apt-get -y update && \
     DEBIAN_FRONTEND=noninteractive apt-get -y install tzdata && \
