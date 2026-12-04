@@ -152,6 +152,12 @@ class ManageScanService:
         return complete_papers_queryset.count()
 
     @classmethod
+    def get_complete_papernumbers(cls) -> list[int]:
+        """Return a list of papernumbers that are completely scanned."""
+        complete_papers_queryset, __ = cls._get_complete_incomplete_paper_querysets()
+        return list(complete_papers_queryset.values_list("paper_number", flat=True))
+
+    @classmethod
     @transaction.atomic
     def get_all_complete_papers(cls) -> dict[int, dict[str, list[dict[str, Any]]]]:
         """Dicts of info about papers that are completely scanned.
@@ -356,7 +362,7 @@ class ManageScanService:
         return unused_papers_queryset.count()
 
     @classmethod
-    def get_all_unused_papers(cls) -> list[int]:
+    def get_all_unused_papernumbers(cls) -> list[int]:
         """Return a list of paper-numbers of all unused papers.
 
         see :func: `_get_used_unused_paper_querysets` for definitions
@@ -371,7 +377,7 @@ class ManageScanService:
         return sorted([paper.paper_number for paper in unused_papers_queryset])
 
     @classmethod
-    def get_all_used_papers(cls) -> list[int]:
+    def get_all_used_papernumbers(cls) -> list[int]:
         """Return a list of paper-numbers of all used papers.
 
         see :func: `_get_used_unused_paper_querysets` for definitions

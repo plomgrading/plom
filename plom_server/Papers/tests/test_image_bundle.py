@@ -281,7 +281,7 @@ class ImageBundleTests(TestCase):
         with transaction.atomic():
             ImageBundleService.push_valid_bundle(bundle, self.user)
 
-        self.assertEqual(Bundle.objects.all()[0].pdf_hash, bundle.pdf_hash)
+        self.assertEqual(Bundle.objects.all()[0].staging_bundle.id, bundle.id)
         self.assertEqual(
             Image.objects.get(
                 fixedpage__page_number=1, fixedpage__paper_segments__paper=paper2

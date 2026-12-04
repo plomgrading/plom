@@ -130,7 +130,6 @@ class ImageBundleService:
 
         uploaded_bundle = Bundle(
             name=staged_bundle.slug,
-            pdf_hash=staged_bundle.pdf_hash,
             user=user_obj,
             staging_bundle=staged_bundle,
         )

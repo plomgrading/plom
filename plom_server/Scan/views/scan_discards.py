@@ -45,7 +45,7 @@ class ScannerReassignView(ManagerRequiredView):
         }
 
         papers_missing_fixed_pages = mss.get_papers_missing_fixed_pages()
-        used_papers = ManageScanService.get_all_used_papers()
+        used_papers = ManageScanService.get_all_used_papernumbers()
         question_labels_html = SpecificationService.get_question_html_label_triples()
         context.update(
             {

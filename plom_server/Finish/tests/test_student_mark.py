@@ -92,7 +92,6 @@ class TestStudentMarkService(TestCase):
         papers = Paper.objects.all()
         self.bundle = baker.make(
             Bundle,
-            pdf_hash="qwerty",
         )
         # We need each paper to have at least one fixed or mobile page associated
         # so they are returned in queries of "used" papers.
@@ -164,7 +163,6 @@ class TestStudentMarkService(TestCase):
         papers = Paper.objects.all()
         self.bundle = baker.make(
             Bundle,
-            pdf_hash="qwerty",
         )
         # We need each paper to have at least one fixed or mobile page associated
         # so they are returned in queries of "used" papers.
