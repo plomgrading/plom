@@ -9,7 +9,6 @@
 
 import logging
 import os
-import signal
 import subprocess
 import tempfile
 from importlib import resources
@@ -25,32 +24,31 @@ log = logging.getLogger(__name__)
 def _run_tex(
     cmd: list[str], *, cwd: str, env: dict[str, str], timeout: float
 ) -> tuple[int | None, str]:
-    """Run a TeX tool in its own process group, killing it on timeout.
+    """Run a TeX tool, killing it on timeout.
 
     Returns:
         ``(returncode, output)`` where ``returncode`` is None if the
         process was killed after exceeding ``timeout``; ``output`` is
         the combined stdout/stderr decoded as text.
     """
-    p = subprocess.Popen(
-        cmd,
-        cwd=cwd,
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-    )
     try:
-        out, _ = p.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        out, _ = p.communicate()
-        return None, out.decode(errors="replace")
-    return p.returncode, out.decode(errors="replace")
+        p = subprocess.run(
+            cmd,
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=timeout,
+            text=True,
+            errors="replace",
+        )
+    except subprocess.TimeoutExpired as exc:
+        out = exc.output or b""
+        if isinstance(out, bytes):
+            out = out.decode(errors="replace")
+        return None, out
+    return p.returncode, p.stdout
 
 
 def texFragmentToPNG(
@@ -113,13 +111,11 @@ def texFragmentToPNG(
 
         returncode, output = _run_tex(
             [
-                "latexmk",
-                "-norc",
+                # don't call latexmk - spawns child+grandchild processes
+                "pdflatex",
                 "-interaction=nonstopmode",
                 "-no-shell-escape",
-                "-pdf-",
-                "-ps-",
-                "-dvi",
+                "-output-format=dvi",
                 "frag.tex",
             ],
             cwd=tmpdir,
