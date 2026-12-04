@@ -60,7 +60,6 @@ class ManageScanServiceTests(TestCase):
 
         self.bundle = baker.make(
             Bundle,
-            pdf_hash="qwerty",
         )
 
         # push some mobile pages, and remove some fixedpages:
@@ -164,11 +163,11 @@ class ManageScanServiceTests(TestCase):
         assert ManageScanService.get_number_completed_papers() == 5 + 4
         assert ManageScanService.get_number_incomplete_papers() == 2 + 2 + 3
 
-    def test_get_all_used_and_unused_papers(self) -> None:
+    def test_get_all_used_and_unused_papernumbers(self) -> None:
         unused = [8, 9]
-        self.assertEqual(ManageScanService.get_all_unused_papers(), unused)
+        self.assertEqual(ManageScanService.get_all_unused_papernumbers(), unused)
         used = [x for x in range(1, 19) if x not in unused]
-        self.assertEqual(ManageScanService.get_all_used_papers(), used)
+        self.assertEqual(ManageScanService.get_all_used_papernumbers(), used)
 
     def test_get_all_incomplete_papers(self) -> None:
         mss_incomplete = ManageScanService.get_all_incomplete_papers()

@@ -452,13 +452,14 @@ class MarkingStatsService:
         return task_info
 
     @transaction.atomic
-    def get_list_of_users_who_marked_anything(self):
-        return [
-            X.assigned_user.username
-            for X in MarkingTask.objects.filter(status=MarkingTask.COMPLETE)
-            .prefetch_related("assigned_user")
-            .distinct("assigned_user")
-        ]
+    def get_list_of_users_who_marked_anything(self) -> list[str]:
+        """Get a list of usernames from users who have a completed marking task."""
+        username_list = list(
+            MarkingTask.objects.filter(status=MarkingTask.COMPLETE)
+            .values_list("assigned_user__username", flat=True)
+            .distinct()
+        )
+        return username_list
 
     @transaction.atomic
     def _get_paper_question_score_data(self) -> dict[int, dict[int, int]]:

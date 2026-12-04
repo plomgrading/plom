@@ -410,7 +410,7 @@ class ReassembleService:
             }
         number_of_questions = SpecificationService.get_n_questions()
 
-        for pn in ManageScanService.get_all_used_papers():
+        for pn in ManageScanService.get_all_used_papernumbers():
             status[pn]["used"] = True
 
         def latest_update(time_a: datetime | None, time_b: datetime) -> datetime:

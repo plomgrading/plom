@@ -62,7 +62,7 @@ class TestForgiveService(TestCase):
         ForgiveMissingService.erase_all_substitute_images_and_their_bundle()
 
     def test_discard_and_then_forgive_missing(self) -> None:
-        bundle = baker.make(Bundle, pdf_hash="qwerty")
+        bundle = baker.make(Bundle)
         user: User = baker.make(User)
 
         ForgiveMissingService.create_system_bundle_of_substitute_pages()
@@ -121,7 +121,7 @@ class TestForgiveServiceSharedPages(TestCase):
         Very similar to the non-shared pages test, but we confirm
         everything works as expected
         """
-        bundle = baker.make(Bundle, pdf_hash="qwerty")
+        bundle = baker.make(Bundle)
         user: User = baker.make(User)
 
         ForgiveMissingService.create_system_bundle_of_substitute_pages()

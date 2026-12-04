@@ -226,9 +226,10 @@ def main():
 
     if not have_db or args.wipe:
         # We either don't have a DB or we do and we want to wipe it.
-        run_django_manage_command("plom_clean_misc")
-        run_django_manage_command("plom_database --drop-database --yes")
-        run_django_manage_command("plom_database --create-database")
+        # "--skip-checks" stops mysql from requiring a db which may or may not exist
+        run_django_manage_command("plom_clean_misc --skip-checks")
+        run_django_manage_command("plom_database --drop-database --yes --skip-checks")
+        run_django_manage_command("plom_database --create-database --skip-checks")
 
     if any([not have_db, args.wipe, args.init]):
         log.info("Building migrations...")

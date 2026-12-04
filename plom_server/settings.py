@@ -220,7 +220,12 @@ WSGI_APPLICATION = "plom_server.wsgi.application"
 
 plom_database_name = os.environ.get("PLOM_DATABASE_NAME") or "plom_db"
 
-DATABASES = {
+# Django considers all of these to be valid, usable databases, and
+# somewhere around 6.0 it started checking that it can connect to
+# all of them whenever using a manage.py command.
+# We define the configs here, and then assign whichever is chosen to
+# DATABASES["default"] .
+_database_options = {
     "postgres": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": plom_database_name,
@@ -229,17 +234,27 @@ DATABASES = {
         "HOST": os.environ.get("PLOM_DATABASE_HOSTNAME") or "127.0.0.1",
         "PORT": os.environ.get("PLOM_DATABASE_PORT") or "5432",
     },
+    "mysql": {
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": plom_database_name,
+        # TODO: change from root
+        "USER": os.environ.get("PLOM_DATABASE_USER") or "root",
+        "PASSWORD": os.environ.get("PLOM_DATABASE_PASSWORD") or "password",
+        "HOST": os.environ.get("PLOM_DATABASE_HOSTNAME") or "127.0.0.1",
+        "PORT": os.environ.get("PLOM_DATABASE_PORT") or "3306",
+    },
     "sqlite": {
         "ENGINE": "django.db.backends.sqlite3",
         # TODO: note semantic difference: here the filename, above just the name
         "NAME": PLOM_BASE_DIR / f"{plom_database_name}.sqlite3",
     },
 }
+
 # Users can choose a database backend via env var
-default = os.environ.get("PLOM_DATABASE_BACKEND")
-if not default:
-    default = "postgres"
-DATABASES["default"] = DATABASES[default]
+backend = os.environ.get("PLOM_DATABASE_BACKEND")
+if not backend:
+    backend = "postgres"
+DATABASES = {"default": _database_options[backend]}
 
 # Password validation
 # https://docs.djangoproject.com/en/4.0/ref/settings/#auth-password-validators
