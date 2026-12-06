@@ -61,13 +61,9 @@ container-image:
     # Aidan thinks gitlab runners specify overlay2 rather than defaulting to containerd
     DOCKER_DRIVER: ""
   before_script:
-    - ./maint/export-OCI-annots.sh > container_build.env
-    # Source - https://stackoverflow.com/a/20909045
-    # Posted by Silas Paul, modified by community. See post 'Timeline' for change history
-    # Retrieved 2026-12-04, License - CC BY-SA 4.0
-    - export $(grep -v '^#' container_build.env | xargs)
+    - source ./maint/export-OCI-annots.sh
     - BASE_IMAGE="${ORG_OPENCONTAINERS_IMAGE_BASE_NAME}@${ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST}"
-    - echo "Using base image  ${BASE_IMAGE}"
+    - echo "Using base image ${BASE_IMAGE}"
 
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
@@ -104,6 +100,7 @@ container-image:
              --push
     - echo "check the container details"
     - docker buildx imagetools inspect "$IM"
+
 
 
 codespell:
