@@ -7,7 +7,7 @@
 #    ./maint/build-container.sh myregistry/my_plom_img_name:0.1.0
 # --push is optional and pushes the built image directly to the registry.
 
-if [ "$#" -ne 1 ]; then
+if [ "$#" -ne 1 ] && [ "$#" -ne 2 ]; then
 	echo "Usage: $0 <image_reference> [--push]"
 	exit 1
 fi
