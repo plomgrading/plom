@@ -60,47 +60,12 @@ container-image:
   variables:
     # Aidan thinks gitlab runners specify overlay2 rather than defaulting to containerd
     DOCKER_DRIVER: ""
-  before_script:
-    - source ./maint/export-OCI-annots.sh
-    - BASE_IMAGE="${ORG_OPENCONTAINERS_IMAGE_BASE_NAME}@${ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST}"
-    - echo "Using base image ${BASE_IMAGE}"
-
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-    # There's probably a better way to do this
-    - |
-      docker build --build-arg BASE_IMAGE=${BASE_IMAGE} \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.version=$ORG_OPENCONTAINERS_IMAGE_VERSION" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.created=$ORG_OPENCONTAINERS_IMAGE_CREATED" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.authors=$ORG_OPENCONTAINERS_IMAGE_AUTHORS" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.url=$ORG_OPENCONTAINERS_IMAGE_URL" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.documentation=$ORG_OPENCONTAINERS_IMAGE_DOCUMENTATION" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.source=$ORG_OPENCONTAINERS_IMAGE_SOURCE" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.revision=$ORG_OPENCONTAINERS_IMAGE_REVISION" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.vendor=$ORG_OPENCONTAINERS_IMAGE_VENDOR" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.licenses=$ORG_OPENCONTAINERS_IMAGE_LICENSES" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.title=$ORG_OPENCONTAINERS_IMAGE_TITLE" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.description=$ORG_OPENCONTAINERS_IMAGE_DESCRIPTION" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.base.name=$ORG_OPENCONTAINERS_IMAGE_BASE_NAME" \
-             --annotation "manifest,manifest-descriptor:org.opencontainers.image.base.digest=$ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST" \
-             --label "org.opencontainers.image.version=$ORG_OPENCONTAINERS_IMAGE_VERSION" \
-             --label "org.opencontainers.image.created=$ORG_OPENCONTAINERS_IMAGE_CREATED" \
-             --label "org.opencontainers.image.authors=$ORG_OPENCONTAINERS_IMAGE_AUTHORS" \
-             --label "org.opencontainers.image.url=$ORG_OPENCONTAINERS_IMAGE_URL" \
-             --label "org.opencontainers.image.documentation=$ORG_OPENCONTAINERS_IMAGE_DOCUMENTATION" \
-             --label "org.opencontainers.image.source=$ORG_OPENCONTAINERS_IMAGE_SOURCE" \
-             --label "org.opencontainers.image.revision=$ORG_OPENCONTAINERS_IMAGE_REVISION" \
-             --label "org.opencontainers.image.vendor=$ORG_OPENCONTAINERS_IMAGE_VENDOR" \
-             --label "org.opencontainers.image.licenses=$ORG_OPENCONTAINERS_IMAGE_LICENSES" \
-             --label "org.opencontainers.image.title=$ORG_OPENCONTAINERS_IMAGE_TITLE" \
-             --label "org.opencontainers.image.description=$ORG_OPENCONTAINERS_IMAGE_DESCRIPTION" \
-             --label "org.opencontainers.image.base.name=$ORG_OPENCONTAINERS_IMAGE_BASE_NAME" \
-             --label "org.opencontainers.image.base.digest=$ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST" \
-             --tag $IM . -f Containerfile \
-             --push
+    - ./maint/build-container.sh $IM
+    - docker push $IM
     - echo "check the container details"
-    - docker buildx imagetools inspect "$IM"
-
+    - docker buildx imagetools inspect $IM
 
 
 codespell:
