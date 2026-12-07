@@ -51,17 +51,15 @@ ORG_OPENCONTAINERS_IMAGE_TITLE="Plom"
 
 ORG_OPENCONTAINERS_IMAGE_DESCRIPTION="Plom is Paperless Open Marking"
 
-# WET: see Containerfile
-# this must be the fully qualified uri - don't assume it's docker
-ORG_OPENCONTAINERS_IMAGE_BASE_NAME="docker.io/library/ubuntu:24.04"
+ORG_OPENCONTAINERS_IMAGE_BASE_NAME="$(awk -F'"' '/^ARG[[:space:]]BASE_IMAGE*=/{print $2; exit}' Containerfile)"
 
 # this *must* be correct - i.e., inject this into the container build
-ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST="$(docker buildx imagetools inspect $ORG_OPENCONTAINERS_IMAGE_BASE_NAME | awk '/^Digest:/{print $2; exit}')"
+ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST=$(docker buildx imagetools inspect $ORG_OPENCONTAINERS_IMAGE_BASE_NAME | awk '/^Digest:/{print $2; exit}')
 
 ##################################################################
-
 # actually build the image
-BASE_IMAGE="${ORG_OPENCONTAINER_IMAGE_BASE_NAME}@${ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST}"
+
+BASE_IMAGE="${ORG_OPENCONTAINERS_IMAGE_BASE_NAME}@${ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST}"
 echo "Using base image ${BASE_IMAGE}"
 
 docker build --build-arg BASE_IMAGE=${BASE_IMAGE} \
