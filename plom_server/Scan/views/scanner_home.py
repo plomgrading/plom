@@ -228,9 +228,11 @@ class GetStagedBundleFragmentView(ScannerRequiredView):
             _ = PagesToImagesChore.objects.get(bundle=bundle)
             _proc_status = _.get_status_display()
             _proc_msg = _.message
+            _proc_start_delta = timezone.now() - _.created
         except PagesToImagesChore.DoesNotExist:
             _proc_status = None
             _proc_msg = ""
+            _proc_start_delta = None
         try:
             _ = ManageParseQRChore.objects.get(bundle=bundle)
             _read_status = _.get_status_display()
@@ -239,9 +241,13 @@ class GetStagedBundleFragmentView(ScannerRequiredView):
             _read_status = None
             _read_msg = ""
 
+        is_possibly_stuck = False
         is_waiting_or_processing = False
         if _proc_status in ("Queued", "Starting", "Running"):
             is_waiting_or_processing = True
+            if _proc_start_delta.total_seconds() > settings.PLOM_HUEY_TIMEOUT:
+                is_possibly_stuck = True
+
         if _read_status in ("Queued", "Starting", "Running"):
             is_waiting_or_processing = True
         is_error = _proc_status == "Error" or _read_status == "Error"
@@ -254,11 +260,13 @@ class GetStagedBundleFragmentView(ScannerRequiredView):
             "when": arrow.get(bundle.timestamp).humanize(),
             "username": bundle.user.username,
             "proc_chore_status": _proc_status,
+            "proc_chore_start_delta": _proc_start_delta,
             "readQR_chore_status": _read_status,
             "number_of_pages": bundle.number_of_pages,
             "has_been_processed": bundle.has_page_images,
             "has_qr_codes": bundle.has_qr_codes,
             "is_waiting_or_processing": is_waiting_or_processing,
+            "is_possibly_stuck": is_possibly_stuck,
             "is_error": is_error,
             "error_msg": error_msg,
             "is_mid_qr_read": scanner.is_bundle_mid_qr_read(bundle.pk),

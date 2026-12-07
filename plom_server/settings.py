@@ -145,7 +145,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # for more sophisticated mathematics in templates (eg progressbars)
     "mathfilters",
-    "django_huey",
+    "huey.contrib.djhuey",
+    "huey.contrib.djhuey.stats",
     "django_htmx",
     # REST framework
     "rest_framework",
@@ -396,33 +397,32 @@ else:
 # a bundle, reading the QR codes, and building versioned PDF files.
 _num_huey_workers = int(os.environ.get("PLOM_HUEY_WORKERS", 4))
 
-HUEY = {"immediate": False}
-DJANGO_HUEY = {
-    "default": "chores",
-    "queues": {
-        "chores": {
-            "huey_class": "huey.SqliteHuey",
-            "filename": PLOM_BASE_DIR / "hueydb.sqlite3",
-            "results": True,
-            "store_none": False,
-            "immediate": False,
-            "utc": True,
-            "consumer": {
-                "workers": _num_huey_workers,
-                "worker_type": "process",
-                "initial_delay": 0.1,
-                "backoff": 1.15,
-                "max_delay": 10.0,
-                "scheduler_interval": 60,
-                "periodic": False,
-                "check_worker_health": True,
-                "health_check_interval": 300,
-            },
-        },
+HUEY = {
+    "huey_class": "huey.SqliteHuey",
+    "filename": PLOM_BASE_DIR / "hueydb.sqlite3",
+    "results": True,
+    "store_none": False,
+    "immediate": False,
+    "utc": True,
+    "consumer": {
+        "workers": _num_huey_workers,
+        "worker_type": "process",
+        "initial_delay": 0.1,
+        "backoff": 1.15,
+        "max_delay": 10.0,
+        "scheduler_interval": 60,
+        "periodic": False,
+        "check_worker_health": True,
+        "health_check_interval": 300,
     },
 }
 
-# This var is used as the default timeout for many individual asynchronous
+HUEY_STATS = {
+    "retention_hours": 48,
+    "max_events": 2000,
+}
+
+# This var is used as the default timeout in seconds for asynchronous
 # huey jobs. A default timeout (seemingly) isn't a standard huey feature,
 # so we copy this variable manually into each "chore" definition.
 

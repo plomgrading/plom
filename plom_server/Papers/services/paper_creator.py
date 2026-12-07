@@ -13,9 +13,10 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.utils import IntegrityError
 from django.db import transaction
-from django_huey import db_task
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.api import Task as HueyTask
+from huey.exceptions import CancelExecution
+from huey.contrib.djhuey import HUEY as huey
 
 from plom.common.exceptions import PlomDatabaseCreationError
 from plom_server.Preparation.services.preparation_dependency_service import (
@@ -28,12 +29,12 @@ log = logging.getLogger(__name__)
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_populate_whole_db(
     qv_map: dict[int, dict[int | str, int]],
     *,
     tracker_pk: int,
-    task: huey.api.Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Populate the database in a background Huey chore.
 
@@ -53,8 +54,8 @@ def huey_populate_whole_db(
     """
     assert task is not None
     N = len(qv_map)
-    PopulateEvacuateDBChore.transition_to_running(
-        tracker_pk, task.id, msg=f"Populating {N} papers in database..."
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, f"Populating {N} papers in database..."
     )
 
     try:
@@ -64,6 +65,9 @@ def huey_populate_whole_db(
                     tracker_pk, f"Populated {idx} of {N} papers in database"
                 )
                 log.info(f"Populated {idx} of {N} papers in database")
+                if huey.is_revoked(task):
+                    raise CancelExecution(retry=False)
+
     except KeyError as e:
         # increase verbosity, else it just prints like "4"
         PopulateEvacuateDBChore.set_message(
@@ -78,27 +82,16 @@ def huey_populate_whole_db(
         )
         raise
 
-    # TODO: currently we let the catch-all in Base/models.py handle exceptions but
-    # we could do so here, avoiding errors in Huey logs... Which is better?
-    # except Exception as e:
-    #     PopulateEvacuateDBChore.transition_chore_to_error(
-    #          tracker_pk,
-    #          f"Something went wrong building database: {e}",
-    #     )
-    #     return True
-
-    PopulateEvacuateDBChore.transition_to_complete(
-        tracker_pk, msg=f"Populated all {N} papers in database"
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, f"Populated all {N} papers in database"
     )
     log.info(f"Populated all {N} papers in database")
     return True
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
-def huey_evacuate_whole_db(
-    *, tracker_pk: int, task: huey.api.Task | None = None
-) -> bool:
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+def huey_evacuate_whole_db(*, tracker_pk: int, task: HueyTask | None = None) -> bool:
     """Populate the database in a background Huey chore.
 
     Keyword Args:
@@ -113,8 +106,8 @@ def huey_evacuate_whole_db(
         block or detect whether a task has finished".
     """
     assert task is not None
-    PopulateEvacuateDBChore.transition_to_running(
-        tracker_pk, task.id, msg="Deleting all papers from database..."
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, "Deleting all papers from database..."
     )
     all_papers = Paper.objects.all().prefetch_related("papersegment_set")
     N = all_papers.count()
@@ -124,21 +117,23 @@ def huey_evacuate_whole_db(
                 tracker_pk, f"Deleted {idx} of {N} papers from database"
             )
             log.info(f"Deleted {idx} of {N} papers from database")
+            if huey.is_revoked(task):
+                raise CancelExecution(retry=False)
 
-    PopulateEvacuateDBChore.transition_to_complete(
-        tracker_pk, msg=f"Deleted all {N} papers from database"
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, f"Deleted all {N} papers from database"
     )
     log.info(f"Deleted all {N} papers from database")
     return True
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_evacuate_then_populate_whole_db(
     qv_map: dict[int, dict[int | str, int]],
     *,
     tracker_pk: int,
-    task: huey.api.Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Evacuate then populate the database in a background Huey chore.
 
@@ -159,8 +154,8 @@ def huey_evacuate_then_populate_whole_db(
     # EVACUATE
     assert task is not None
 
-    PopulateEvacuateDBChore.transition_to_running(
-        tracker_pk, task.id, msg="Deleting all papers from database..."
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, "Deleting all papers from database..."
     )
     all_papers = Paper.objects.all().prefetch_related("papersegment_set")
     num_papers_old = all_papers.count()
@@ -171,6 +166,8 @@ def huey_evacuate_then_populate_whole_db(
                 tracker_pk, f"Deleted {idx} of {num_papers_old} papers from database"
             )
             log.info(f"Deleted {idx} of {num_papers_old} papers from database")
+            if huey.is_revoked(task):
+                raise CancelExecution(retry=False)
 
     PopulateEvacuateDBChore.set_message(
         tracker_pk, f"Deleted all {num_papers_old} papers from database"
@@ -198,6 +195,8 @@ def huey_evacuate_then_populate_whole_db(
                     f"Populated {idx} of {num_papers_new} papers in database",
                 )
                 log.info(f"Populated {idx} of {num_papers_new} papers in database")
+                if huey.is_revoked(task):
+                    raise CancelExecution(retry=False)
     except KeyError as e:
         # increase verbosity, else it just prints like "4"
         PopulateEvacuateDBChore.set_message(
@@ -212,17 +211,8 @@ def huey_evacuate_then_populate_whole_db(
         )
         raise
 
-    # TODO: currently we let the catch-all in Base/models.py handle exceptions but
-    # we could do so here, avoiding errors in Huey logs... Which is better?
-    # except Exception as e:
-    #     PopulateEvacuateDBChore.transition_chore_to_error(
-    #          tracker_pk,
-    #          f"Something went wrong building database: {e}",
-    #     )
-    #     return True
-
-    PopulateEvacuateDBChore.transition_to_complete(
-        tracker_pk, msg=f"Populated all {num_papers_new} papers in database"
+    PopulateEvacuateDBChore.set_message(
+        tracker_pk, f"Populated all {num_papers_new} papers in database"
     )
     log.info(f"Populated all {num_papers_new} papers in database")
     return True
@@ -556,12 +546,8 @@ class PaperCreatorService:
                 status=PopulateEvacuateDBChore.STARTING,
                 action=PopulateEvacuateDBChore.POPULATE,
             )
-            tracker_pk = tr.pk
 
-        res = huey_populate_whole_db(qv_map, tracker_pk=tracker_pk)
-        log.info(f"Just enqueued Huey populate-database task id={res.id}")
-
-        PopulateEvacuateDBChore.transition_to_queued_or_running(tracker_pk, res.id)
+        huey_populate_whole_db(qv_map, tracker_pk=tr.pk)
 
     @classmethod
     def remove_all_papers_from_db(cls, *, background: bool = True) -> None:
@@ -599,12 +585,8 @@ class PaperCreatorService:
                 status=PopulateEvacuateDBChore.STARTING,
                 action=PopulateEvacuateDBChore.EVACUATE,
             )
-            tracker_pk = tr.pk
 
-        res = huey_evacuate_whole_db(tracker_pk=tracker_pk)
-        log.info(f"Just enqueued Huey evacuate-database task id={res.id}")
-
-        PopulateEvacuateDBChore.transition_to_queued_or_running(tracker_pk, res.id)
+        huey_evacuate_whole_db(tracker_pk=tr.pk)
 
     @classmethod
     def replace_all_papers_in_qv_map(
@@ -658,9 +640,5 @@ class PaperCreatorService:
                 status=PopulateEvacuateDBChore.STARTING,
                 action=PopulateEvacuateDBChore.EVACUATE,
             )
-            tracker_pk = tr.pk
 
-        res = huey_evacuate_then_populate_whole_db(qv_map, tracker_pk=tracker_pk)
-        log.info(f"Just enqueued Huey evacuate-populate-database task id={res.id}")
-
-        PopulateEvacuateDBChore.transition_to_queued_or_running(tracker_pk, res.id)
+        huey_evacuate_then_populate_whole_db(qv_map, tracker_pk=tr.pk)

@@ -19,11 +19,10 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
 from django.db import transaction
-from django.db.models import Q
 from django.utils.text import slugify
-from django_huey import db_task, get_queue
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.contrib.djhuey import HUEY as huey
+from huey.api import Task as HueyTask
 import zipfly
 
 from plom.finish import make_cover_page, reassemble
@@ -536,7 +535,7 @@ class ReassembleService:
             chore.save()
             tracker_pk = chore.pk
 
-        res = huey_reassemble_paper(
+        huey_reassemble_paper(
             paper_num,
             tracker_pk=tracker_pk,
             build_student_report=build_student_report,
@@ -544,8 +543,6 @@ class ReassembleService:
             question_score_lists=question_score_lists,
             _debug_be_flaky=False,
         )
-        log.info(f"Just enqueued Huey reassembly task id={res.id}")
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     @staticmethod
     def get_single_reassembled_file(paper_number: int) -> tuple[File, str]:
@@ -611,10 +608,7 @@ class ReassembleService:
         )
         chore.set_as_obsolete()
         if chore.huey_id:
-            queue = get_queue("chores")
-            queue.revoke_by_id(str(chore.huey_id))
-        if chore.status in (ReassemblePaperChore.STARTING, ReassemblePaperChore.QUEUED):
-            chore.transition_to_error("never ran: forcibly dequeued")
+            huey.revoke_by_id(str(chore.huey_id))
 
     def try_to_cancel_all_queued_chores(self) -> int:
         """Loop over all not-yet-running chores, marking them obsolete and cancelling (if possible) any in Huey.
@@ -630,16 +624,13 @@ class ReassembleService:
             before the reached the queue).
         """
         N = 0
-        queue = get_queue("chores")
         with transaction.atomic(durable=True):
             for chore in ReassemblePaperChore.objects.filter(
-                Q(status=ReassemblePaperChore.STARTING)
-                | Q(status=ReassemblePaperChore.QUEUED)
+                status__in=[ReassemblePaperChore.STARTING, ReassemblePaperChore.QUEUED],
             ).select_for_update():
                 chore.set_as_obsolete()
                 if chore.huey_id:
-                    queue.revoke_by_id(str(chore.huey_id))
-                chore.transition_to_error("never ran: forcibly dequeued")
+                    huey.revoke_by_id(str(chore.huey_id))
                 N += 1
         return N
 
@@ -668,9 +659,7 @@ class ReassembleService:
         ).get()
         chore.set_as_obsolete()
         if chore.status == HueyTaskTracker.QUEUED:
-            queue = get_queue("chores")
-            queue.revoke_by_id(str(chore.huey_id))
-            chore.transition_to_error("never ran: forcibly dequeued")
+            huey.revoke_by_id(str(chore.huey_id))
         if chore.status == HueyTaskTracker.RUNNING:
             if wait is None:
                 log.info(
@@ -679,7 +668,7 @@ class ReassembleService:
                 )
             else:
                 log.info(f"Chore running: {chore.huey_id}, we will wait for {wait}s...")
-                r = queue.result(
+                r = huey.result(
                     str(chore.huey_id), blocking=True, timeout=wait, preserve=True
                 )
                 log.info(
@@ -722,8 +711,6 @@ class ReassembleService:
         tries = 10
         blocking_wait = total_wait - tries * 1
 
-        queue = get_queue("chores")
-
         # I believe all this is racey and we cannot prevent something from slipping
         # between cases: we do multiple passes through to hopefully resolve that but
         # it still feels sloppy.  Perhaps this code should be looking on the queue,
@@ -733,7 +720,7 @@ class ReassembleService:
             how_many_running = 0
             for task in ReassemblePaperChore.objects.filter(obsolete=False).all():
                 if task.status == HueyTaskTracker.QUEUED:
-                    queue.revoke_by_id(str(task.huey_id))
+                    huey.revoke_by_id(str(task.huey_id))
                 elif task.status == HueyTaskTracker.RUNNING:
                     how_many_running += 1
                     log.info(f"There is a running task: {task.huey_id}")
@@ -759,7 +746,7 @@ class ReassembleService:
                     f"There is STILL a running task: {task.huey_id}, "
                     f"blocking wait for {blocking_wait}s before exception!"
                 )
-                r = queue.result(
+                r = huey.result(
                     str(task.huey_id),
                     blocking=True,
                     timeout=blocking_wait,
@@ -921,7 +908,7 @@ class ReassembleService:
 
 # The decorated function returns a ``huey.api.Result``
 # TODO: investigate "preserve=True" here if we want to wait on them?
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_reassemble_paper(
     paper_number: int,
     *,
@@ -930,7 +917,7 @@ def huey_reassemble_paper(
     total_score_list: None | list[float] = None,
     question_score_lists: None | dict[int, list[float]] = None,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Reassemble a single paper, updating the database with progress and resulting PDF.
 
@@ -958,8 +945,6 @@ def huey_reassemble_paper(
         paper_obj = Paper.objects.get(paper_number=paper_number)
     except Paper.DoesNotExist:
         raise ValueError("No paper with that number") from None
-
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
 
     with tempfile.TemporaryDirectory() as tempdir:
         save_path = ReassembleService().reassemble_paper(
@@ -1001,5 +986,4 @@ def huey_reassemble_paper(
                         chore.report_display_filename = report_path.name
                         chore.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True

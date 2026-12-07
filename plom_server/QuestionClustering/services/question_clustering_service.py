@@ -19,9 +19,8 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.forms.models import model_to_dict
 from django.db import transaction
-from django_huey import db_task
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.api import Task as HueyTask
 from django.db.models import Count, Max
 from django.db.models import QuerySet
 
@@ -131,7 +130,7 @@ class QuestionClusteringJobService:
             )
             tracker_pk = x.pk
 
-        res = huey_cluster_single_qv(
+        huey_cluster_single_qv(
             question_idx=question_idx,
             version=version,
             page_num=page_num,
@@ -140,7 +139,6 @@ class QuestionClusteringJobService:
             clustering_model=clustering_model,
             _debug_be_flaky=False,
         )
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     @transaction.atomic
     def get_clustering_job(self, task_id: int) -> dict[str, Any]:
@@ -1707,7 +1705,7 @@ class QuestionClusteringService:
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_cluster_single_qv(
     question_idx: int,
     version: int,
@@ -1717,7 +1715,7 @@ def huey_cluster_single_qv(
     *,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Build a cluster mapping for a single clustering job.
 
@@ -1744,7 +1742,6 @@ def huey_cluster_single_qv(
     """
     assert task is not None
 
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
     clustering_job = QuestionClusteringChore.objects.get(pk=tracker_pk)
     qcs = QuestionClusteringService()
     qcs.cluster_qv(
@@ -1757,5 +1754,4 @@ def huey_cluster_single_qv(
         mcq_metadata=clustering_job.mcq_metadata,
     )
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True
