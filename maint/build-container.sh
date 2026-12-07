@@ -5,9 +5,10 @@
 
 # Run from the project root to build the Plom server container image:
 #    ./maint/build-container.sh myregistry/my_plom_img_name:0.1.0
+# --push is optional and pushes the built image directly to the registry.
 
 if [ "$#" -ne 1 ]; then
-	echo "Usage: $0 <image_reference>"
+	echo "Usage: $0 <image_reference> [--push]"
 	exit 1
 fi
 
@@ -16,7 +17,13 @@ if [ -z "$1" ]; then
 	exit 1
 fi
 
+if [ -n "$2" ] && [ "$2" != "--push" ]; then
+	echo '"--push" is the only acceptable flag'
+	exit 1
+fi
+
 IMAGE_REF="$1"
+PUSH="$2"
 
 ##################################################################
 # gather container annotations
@@ -89,4 +96,4 @@ docker build --build-arg BASE_IMAGE=${BASE_IMAGE} \
        --label "org.opencontainers.image.description=$ORG_OPENCONTAINERS_IMAGE_DESCRIPTION" \
        --label "org.opencontainers.image.base.name=$ORG_OPENCONTAINERS_IMAGE_BASE_NAME" \
        --label "org.opencontainers.image.base.digest=$ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST" \
-       --tag $IMAGE_REF . -f Containerfile
+       --tag $IMAGE_REF . -f Containerfile $PUSH

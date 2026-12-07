@@ -62,7 +62,7 @@ container-image:
     DOCKER_DRIVER: ""
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-    - ./maint/build-container.sh $IM
+    - ./maint/build-container.sh $IM --push
     - docker push $IM
     - echo "check the container details"
     - docker buildx imagetools inspect $IM
