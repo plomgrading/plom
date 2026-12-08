@@ -11,6 +11,7 @@
 # without any warranty.
 
 FROM ubuntu:24.04
+# Core deps for Plom server
 RUN apt-get -y update && \
     DEBIAN_FRONTEND=noninteractive apt-get -y install tzdata && \
     apt-get --no-install-recommends -y install \
@@ -27,6 +28,7 @@ RUN apt-get -y update && \
         python3-pytest && \
     apt-get -yq autoclean
 
+# Core python deps for Plom server
 COPY requirements.txt /src/
 WORKDIR /src
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
@@ -41,8 +43,8 @@ RUN apt-get -y update && \
     libglib2.0-0  && \
     apt-get -yq autoclean
 
+# Plom source code
 COPY . /src
-WORKDIR /src
 RUN pip install --no-cache-dir .
 
 # Pre-populate js/css so the running container is more self-contained
@@ -50,8 +52,17 @@ RUN pip install --no-cache-dir .
 RUN mkdir -p /var/lib/plom/static && \
     python3 plom_server/get_js.py /var/lib/plom/static
 
-EXPOSE 41984
-
+# Container state should be written here
 RUN mkdir /exam
+
+# non-root user
+RUN useradd --create-home --uid 1001 plom && \
+    chown plom:plom /exam
+
+# WET: manually enter $HOME because it's not set until the user opens a shell
+ENV PATH="/home/plom/.local/bin:$PATH"
+
+USER plom
+EXPOSE 8000
 WORKDIR /exam
 CMD ["plom-server"]
