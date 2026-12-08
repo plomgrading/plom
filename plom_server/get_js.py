@@ -32,29 +32,29 @@ log = logging.getLogger(__name__)
 table = [
     {
         "name": "Bootstrap-js",
-        "license": "MIT",
+        "spdx_license": "MIT",
         "files": [
             {
-                "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js",
-                "hash": "sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI",
+                "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js",
+                "hash": "sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu",
             },
             {
-                "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js.map",
-                "hash": "sha256-xhEj5YzApLZdc3ugcMSFkRs9vsbXuAK99mKDlavZwIs=",
+                "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js.map",
+                "hash": "sha256-tCsVyZ8KpKirGf9chlEUvDvkEvAORYMU50JVT3qDW18=",
             },
             {
-                "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css",
-                "hash": "sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB",
+                "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css",
+                "hash": "sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX",
             },
             {
-                "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css.map",
-                "hash": "sha256-SBRPr2qg+zzSznSNlzAjj4iPSrcV8F2r0cmvLFZxmIo=",
+                "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css.map",
+                "hash": "sha256-GPWEkikz5CTzLslITJtKzf2icG0wPG7RvfLbG/CretM=",
             },
         ],
     },
     {
         "name": "Bootstrap-Icons",
-        "license": "MIT",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.css",
@@ -72,7 +72,7 @@ table = [
     },
     {
         "name": "HTMX",
-        "license": "0BSD",
+        "spdx_license": "0BSD",
         "files": [
             {
                 "url": "https://unpkg.com/htmx.org@2.0.11/dist/htmx.js",
@@ -82,7 +82,7 @@ table = [
     },
     {
         "name": "htmx-ext-response-targets",
-        "license": "0BSD",  # ?? probably same as htmx
+        "spdx_license": "0BSD",  # ?? probably same as htmx
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/htmx-ext-response-targets@2.0.4/dist/response-targets.js",
@@ -92,29 +92,29 @@ table = [
     },
     {
         "name": "Alpine",
-        "license": "MIT",
+        "spdx_license": "MIT",
         "files": [
             {
-                "url": "https://unpkg.com/alpinejs@3.17.4/dist/cdn.min.js",
+                "url": "https://unpkg.com/alpinejs@3.17.5/dist/cdn.min.js",
                 "filename": "alpine.js",
-                "hash": "sha256-IyUZOUxsj9um82Kx2doWEG21E82/iZAR8A2qtAUd8xw=",
+                "hash": "sha256-tANunprCL6b2rhuikuAV4fPpyF0Neec+TI65uxObUi4=",
             },
         ],
     },
     {
         "name": "chart.js",
-        "license": "MIT",
+        "spdx_license": "MIT",
         "files": [
             {
-                "url": "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.js",
-                "hash": "sha256-7MPNHuuMNNIXjj9Z/WPsWj2ENYwRcwrwuZWNyIbXZSo=",
+                "url": "https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.js",
+                "hash": "sha256-M4OZ+1uv5ZjSHPxHGwWQthzrMhqYX63k9oSZsVH2f78=",
             },
         ],
     },
     {
         # Sorttable by Stuart Langridge, https://github.com/stuartlangridge/sorttable
         "name": "sorttable",
-        "license": "X11",  # https://www.kryogenix.org/code/browser/sorttable/#licence
+        "spdx_license": "X11",  # https://www.kryogenix.org/code/browser/sorttable/#licence
         # No, blocks direct download:
         # "url": "https://www.kryogenix.org/code/browser/sorttable/sorttable.js",
         "hash": "sha256-n3657FhpVO0BrpRmnXeQho7yfKvMVBh0QcoYkQr2O8w=",
@@ -124,7 +124,7 @@ table = [
     {
         # SortableJS (note not Sorttable!) https://github.com/SortableJS/Sortable
         "name": "SortableJS",
-        "license": "MIT",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js",
@@ -135,7 +135,7 @@ table = [
     {
         # Unfortunate that we use both "Tablesort" and "sorttable"; they seem similar
         "name": "Tablesort",
-        "license": "MIT",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/tablesort@5.7.1/dist/tablesort.min.js",
@@ -149,7 +149,7 @@ table = [
     },
     {
         "name": "select2",
-        "license": "MIT",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/js/select2.min.js",
@@ -164,7 +164,7 @@ table = [
     # Not many pages use this, so those that import it should be checked if this is bumped
     {
         "name": "JQuery",
-        "license": "MIT",
+        "spdx_license": "MIT",
         "files": [
             {
                 "url": "https://code.jquery.com/jquery-3.7.1.min.js",
@@ -261,6 +261,27 @@ def check_file(f, hash: str | None = None) -> None:
             )
 
 
+def third_party_static_path(filename: str) -> str:
+    """Return the static-relative path for a downloaded third-party file.
+
+    e.g. ``bootstrap.bundle.min.js`` -> ``js3rdparty/bootstrap.bundle.min.js``,
+    ``bootstrap.min.css`` -> ``css3rdparty/bootstrap.min.css``, and
+    ``bootstrap-icons.woff2`` -> ``css3rdparty/fonts/bootstrap-icons.woff2``.
+
+    Raises:
+        RuntimeError: for unexpected filetypes.
+    """
+    fcf = filename.casefold()
+    if fcf.endswith(".js") or fcf.endswith(".js.map"):
+        return f"js3rdparty/{filename}"
+    elif fcf.endswith(".css") or fcf.endswith(".css.map"):
+        return f"css3rdparty/{filename}"
+    elif fcf.endswith(".woff") or fcf.endswith(".woff2"):
+        return f"css3rdparty/fonts/{filename}"
+    else:
+        raise RuntimeError(f"unexpected filetype: {filename}")
+
+
 def download_javascript_and_css_to_static(
     destdir: None | str = None, *, check_only: bool = False
 ):
@@ -272,13 +293,9 @@ def download_javascript_and_css_to_static(
         # Note: defaults to same dir mentioned in plom_server/settings.py
         destdir = "plom_extra_static"
     static_js = Path(destdir) / "js3rdparty"
-    static_css = Path(destdir) / "css3rdparty"
-    static_css_fonts = Path(destdir) / "css3rdparty/fonts"
 
     Path(destdir).mkdir(exist_ok=True)
     static_js.mkdir(exist_ok=True)
-    static_css.mkdir(exist_ok=True)
-    static_css_fonts.mkdir(exist_ok=True)
     if check_only:
         log.info("Checking for vendored JavaScript and CSS:")
     else:
@@ -290,24 +307,14 @@ def download_javascript_and_css_to_static(
                 filename = f.get("filename")
                 if not filename:
                     filename = f["url"].split("/")[-1]
-                fcf = filename.casefold()
-                if fcf.endswith(".js"):
-                    where = static_js
-                elif fcf.endswith(".js.map"):
-                    where = static_js
-                elif fcf.endswith(".css"):
-                    where = static_css
-                elif fcf.endswith(".css.map"):
-                    where = static_css
-                elif fcf.endswith(".woff") or fcf.endswith(".woff2"):
-                    where = static_css_fonts
-                else:
-                    raise RuntimeError(f"unexpected filetype: {f}")
+                relpath = third_party_static_path(filename)
+                where = Path(destdir) / relpath
+                where.parent.mkdir(parents=True, exist_ok=True)
                 if check_only:
-                    check_present(where / filename, hash=f.get("hash"))
+                    check_present(where, hash=f.get("hash"))
                 else:
                     check_or_download_file(
-                        f["url"], where, filename, hash=f.get("hash")
+                        f["url"], where.parent, filename, hash=f.get("hash")
                     )
         elif row.get("zip"):
             # special case for zip

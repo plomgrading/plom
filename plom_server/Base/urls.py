@@ -9,6 +9,7 @@ from .views import (
     Home,
     HueyTaskView,
     HueyPendingTaskBulkView,
+    JavascriptLicensingView,
     ResetView,
     ServerStatusView,
 )
@@ -31,5 +32,10 @@ urlpatterns = [
         "external_service_status/<str:service_name>",
         ExternalServiceStatusView.as_view(),
         name="external_service_status",
+    ),
+    path(
+        "javascript_licensing",
+        JavascriptLicensingView.as_view(),
+        name="javascript_licensing",
     ),
 ]

@@ -1,0 +1,69 @@
+{% extends "base/base.html" %}
+{% comment %}
+    SPDX-License-Identifier: AGPL-3.0-or-later
+    Copyright (C) 2026 Colin B. Macdonald
+{% endcomment %}
+{% load static %}
+{% block title %}
+    JavaScript licensing
+{% endblock title %}
+{% block page_heading %}
+    JavaScript licensing
+{% endblock page_heading %}
+{% block main_content %}
+    <div class="card m-2">
+        <div class="card-body">
+            <h4 class="card-title">Free JavaScript</h4>
+            <p>
+                <a href="https://plom.readthedocs.io">Plom</a> is
+                <a href="https://www.gnu.org/philosophy/free-sw.html">free software</a>,
+                licensed under the
+                <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General
+                    Public License version 3 (or later)</a>.  All of its JavaScript
+                and JavaScript dependencies are also Free Software.  This page can
+                be read by <a href="https://www.gnu.org/software/librejs/">GNU LibreJS</a>
+                and other tools to verify that Plom's scripts are free.
+            </p>
+            <p>
+                Plom's own JavaScript is licensed under the
+                <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General
+                    Public License version 3 (or later)</a>; the third-party libraries
+                Plom downloads are licensed under their own free licences, as
+                listed on this page.
+            </p>
+        </div>
+    </div>
+    <div class="card m-2">
+        <div class="card-body">
+            <h4 class="card-title">Scripts</h4>
+            <table class="table table-striped table-hover" id="jslicense-labels1">
+                <thead>
+                    <tr>
+                        <th>Script</th>
+                        <th>License</th>
+                        <th>Source</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in js_license_entries %}
+                        <tr>
+                            <td>
+                                <a href="{% static entry.script %}">{{ entry.script }}</a>
+                            </td>
+                            <td>
+                                {% if entry.license_url %}
+                                    <a href="{{ entry.license_url }}">{{ entry.license_name }}</a>
+                                {% else %}
+                                    {{ entry.license_name }}
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{{ entry.source_url }}">{{ entry.source_url }}</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock main_content %}
