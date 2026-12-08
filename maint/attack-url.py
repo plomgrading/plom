@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Aidan Murphy
+# Copyright (C) 2026 Colin B. Macdonald
 
 """Attempt to access all url without authentication, for debugging."""
 
@@ -25,6 +26,8 @@ ALLOW_LIST = [
     "/info/server/",
     # the equivalent of "login" for Plom API clients
     "/get_token/",
+    # public list of javascript served from our server
+    "/javascript_licensing/",
 ]
 
 # replace Django url matching stuff with these
