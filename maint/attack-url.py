@@ -27,7 +27,7 @@ ALLOW_LIST = [
     # the equivalent of "login" for Plom API clients
     "/get_token/",
     # public list of javascript served from our server
-    "/javascript_licensing/",
+    "/javascript_licensing",
 ]
 
 # replace Django url matching stuff with these
