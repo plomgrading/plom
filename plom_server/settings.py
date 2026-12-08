@@ -418,6 +418,7 @@ HUEY = {
 }
 
 HUEY_STATS = {
+    "filename": PLOM_BASE_DIR / "huey-stats.db",
     "retention_hours": 48,
     "max_events": 2000,
 }
