@@ -60,7 +60,8 @@ container-image:
   stage: build
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-    - docker build --tag $IM . -f Containerfile
+    - VERSION=$(awk -F'"' '/^__version__[[:space:]]*=/{print $2; exit}' plom_server/__init__.py)
+    - docker build --label "org.opencontainers.image.version=${VERSION}" --tag $IM . -f Containerfile
     - docker push $IM
 
 
@@ -341,8 +342,7 @@ migrations-uptodate:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - apt-get update
-    - apt-get --no-install-recommends --yes install git
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - pip install black
   script:
     - PYTHONPATH=. python3 manage.py makemigrations --update --check
@@ -592,8 +592,6 @@ webplom_demo:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - apt-get update
-    - apt-get --no-install-recommends --yes install git
     # pip install plom-client
     # but we might need a more recent one if API recently changed
     - pip install -U git+https://gitlab.com/plom/plom-common.git@$PLOMCOMMON_BRANCHNAME
@@ -708,8 +706,9 @@ docs_sphinx:
   needs: ["container-image"]
   image: $IM
   before_script:
-    - apt-get update
-    - apt-get --no-install-recommends --yes install tex-gyre
+    # needed for latexpdf - uncomment if using `make latexpdf`
+    # apt-get update
+    # apt-get --no-install-recommends --yes install tex-gyre
     - pip install -r doc/requirements.txt
   script:
     - pushd doc
