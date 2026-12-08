@@ -56,8 +56,6 @@ class ProgressMarkHome(MarkerOrManagerView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Render the page with all the marking stats cards for all questions and versions."""
-        context = self.build_context()
-
         # TODO: could extract this from the "task_counts", save a little bit of DB
         missing_task_count = ProgressOverviewService.n_missing_marking_tasks()
 
@@ -77,19 +75,15 @@ class ProgressMarkHome(MarkerOrManagerView):
                 _data[ver] = _should_be_in_a_service(qidx, ver, max_mark)
 
         who_marked = MarkingStatsService.get_lists_of_users_who_marked()
-        context.update(
-            {
-                "versions": versions,
-                "question_labels_html": question_labels_html,
-                "missing_task_count": missing_task_count,
-                "task_counts": task_counts,
-                "data_for_histograms": data_for_histograms,
-                "who_marked_how_many": who_marked,
-            }
-        )
-
+        context = {
+            "versions": versions,
+            "question_labels_html": question_labels_html,
+            "missing_task_count": missing_task_count,
+            "task_counts": task_counts,
+            "data_for_histograms": data_for_histograms,
+            "who_marked_how_many": who_marked,
+        }
         context.update(self._build_task_table_context())
-
         return render(request, "Progress/Mark/mark_overview.html", context)
 
 
@@ -98,11 +92,10 @@ class ProgressStartMarkingIdentifying(IdentifierOrMarkerOrManagerView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Respond to Get method requests to the Mark Papers page."""
-        context = self.build_context()
         server_link = AuthService.get_base_link(
             default_host=get_current_site(request).domain
         )
-        context.update({"server_link": server_link})
+        context = {"server_link": server_link}
         return render(request, "Progress/start_marking_identifying.html", context)
 
 
@@ -153,8 +146,6 @@ class ProgressMarkStatsView(MarkerOrManagerView):
         self, request: HttpRequest, *, question_idx: int, version: int
     ) -> HttpResponse:
         """Render a single marking stats card for one question version pair."""
-        context = self.build_context()
-
         status_counts = ProgressOverviewService.get_mark_task_status_counts_restricted(
             question_idx, version
         )
@@ -165,15 +156,13 @@ class ProgressMarkStatsView(MarkerOrManagerView):
         qlabel, qlabel_html = SpecificationService.get_question_label_str_and_html(
             question_idx
         )
-        context.update(
-            {
-                "question_idx": question_idx,
-                "question_label_html": qlabel_html,
-                "version": version,
-                "task_status_counts": status_counts,
-                "histogram_data": histogram_data,
-            }
-        )
+        context = {
+            "question_idx": question_idx,
+            "question_label_html": qlabel_html,
+            "version": version,
+            "task_status_counts": status_counts,
+            "histogram_data": histogram_data,
+        }
         return render(request, "Progress/Mark/mark_stats_card.html", context)
 
 
@@ -181,7 +170,6 @@ class ProgressMarkDetailsView(LeadMarkerOrManagerView):
     def get(
         self, request: HttpRequest, *, question_idx: int, version: int
     ) -> HttpResponse:
-        context = self.build_context()
         mss = MarkingStatsService()
         stats = mss.get_basic_marking_stats(question_idx, version=version)
         histogram = mss.get_mark_histogram(question_idx, version=version)
@@ -213,28 +201,24 @@ class ProgressMarkDetailsView(LeadMarkerOrManagerView):
             question_idx, version
         )
 
-        context.update(
-            {
-                "question_idx": question_idx,
-                "question_label": question_label,
-                "question_label_html": question_label_html,
-                "version": version,
-                "stats": stats,
-                "hist_keys": list(hist_keys),
-                "hist_values": list(hist_values),
-                "user_hists": user_hists_and_stats,
-                "remaining_tasks": remaining_tasks,
-                "task_status_counts": status_counts,
-            }
-        )
-
+        context = {
+            "question_idx": question_idx,
+            "question_label": question_label,
+            "question_label_html": question_label_html,
+            "version": version,
+            "stats": stats,
+            "hist_keys": list(hist_keys),
+            "hist_values": list(hist_values),
+            "user_hists": user_hists_and_stats,
+            "remaining_tasks": remaining_tasks,
+            "task_status_counts": status_counts,
+        }
         return render(request, "Progress/Mark/mark_details.html", context)
 
 
 class ProgressMarkVersionCompareView(LeadMarkerOrManagerView):
     def get(self, request: HttpRequest, *, question_idx: int) -> HttpResponse:
         version = 1
-        context = self.build_context()
         mss = MarkingStatsService()
         stats = mss.get_basic_marking_stats(question_idx, version=None)
         histogram = mss.get_mark_histogram(question_idx, version=None)
@@ -263,18 +247,15 @@ class ProgressMarkVersionCompareView(LeadMarkerOrManagerView):
         question_label, question_label_html = (
             SpecificationService.get_question_label_str_and_html(question_idx)
         )
-        context.update(
-            {
-                "question_idx": question_idx,
-                "question_label": question_label,
-                "question_label_html": question_label_html,
-                "version": version,
-                "stats": stats,
-                "hist_keys": list(hist_keys),
-                "hist_values": list(hist_values),
-                "version_hists": version_hists_and_stats,
-                "task_status_counts": status_counts,
-            }
-        )
-
+        context = {
+            "question_idx": question_idx,
+            "question_label": question_label,
+            "question_label_html": question_label_html,
+            "version": version,
+            "stats": stats,
+            "hist_keys": list(hist_keys),
+            "hist_values": list(hist_values),
+            "version_hists": version_hists_and_stats,
+            "task_status_counts": status_counts,
+        }
         return render(request, "Progress/Mark/mark_compare_versions.html", context)

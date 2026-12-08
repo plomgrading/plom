@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2025 Andrew Rechnitzer
 # Copyright (C) 2023-2026 Colin B. Macdonald
-# Copyright (C) 2025 Aidan Murphy
+# Copyright (C) 2025-2026 Aidan Murphy
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.shortcuts import render
@@ -23,12 +23,10 @@ from plom_server.Scan.services import ManageScanService
 class ReassemblePapersView(ManagerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
         # Note: uses the symbolic constants defined in HueyTaskTracker
-
-        context = self.build_context()
         try:
             n_questions = SpecificationService.get_n_questions()
         except ObjectDoesNotExist:
-            return render(request, "Finish/finish_no_spec.html", context=context)
+            return render(request, "Finish/finish_no_spec.html")
         all_paper_status = ReassembleService.get_all_paper_status_for_reassembly()
         # Compute some counts required for the page
         n_papers = sum([1 for x in all_paper_status if x["used"]])
@@ -70,9 +68,7 @@ class ReassemblePapersView(ManagerRequiredView):
             [X["paper_num"] for X in all_paper_status if X["used"]],
             default=None,
         )
-        partially_scanned_papers = list(
-            ManageScanService.get_all_incomplete_papers().keys()
-        )
+        partially_scanned_papers = ManageScanService.get_incomplete_papernumbers()
         partially_scanned_papers_abbrev_list = format_int_list_with_runs(
             partially_scanned_papers
         )
@@ -84,25 +80,23 @@ class ReassemblePapersView(ManagerRequiredView):
             if p["report_filesize"] is not None:
                 decompressed_reassembled_zip_size += p["report_filesize"]
 
-        context.update(
-            {
-                "papers": all_paper_status,
-                "decompressed_reassembled_zip_size": decompressed_reassembled_zip_size,
-                "partially_scanned_papers": partially_scanned_papers,
-                "partially_scanned_papers_abbrev_list": partially_scanned_papers_abbrev_list,
-                "n_papers": n_papers,
-                "n_not_ready": n_not_ready,
-                "n_ready": n_ready,
-                "n_outdated": n_outdated,
-                "n_complete_less_outdated": n_complete - n_outdated,
-                "n_errors": n_errors,
-                "n_complete": n_complete,
-                "n_queued": n_queued,
-                "min_paper_number": min_paper_number,
-                "max_paper_number": max_paper_number,
-                "n_questions": n_questions,
-            }
-        )
+        context = {
+            "papers": all_paper_status,
+            "decompressed_reassembled_zip_size": decompressed_reassembled_zip_size,
+            "partially_scanned_papers": partially_scanned_papers,
+            "partially_scanned_papers_abbrev_list": partially_scanned_papers_abbrev_list,
+            "n_papers": n_papers,
+            "n_not_ready": n_not_ready,
+            "n_ready": n_ready,
+            "n_outdated": n_outdated,
+            "n_complete_less_outdated": n_complete - n_outdated,
+            "n_errors": n_errors,
+            "n_complete": n_complete,
+            "n_queued": n_queued,
+            "min_paper_number": min_paper_number,
+            "max_paper_number": max_paper_number,
+            "n_questions": n_questions,
+        }
         return render(request, "Finish/reassemble_paper_pdfs.html", context=context)
 
 

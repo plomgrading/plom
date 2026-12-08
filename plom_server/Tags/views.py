@@ -20,7 +20,6 @@ class TagLandingPageView(ManagerRequiredView):
         template_name = "Tags/tags_landing.html"
         ts = TagService()
 
-        context = self.build_context()
         text_field_form = TagFormFilter()
 
         tag_filter_text = request.session.get("tag_filter_text", "")
@@ -39,17 +38,15 @@ class TagLandingPageView(ManagerRequiredView):
         papers = ts.get_papers_from_task_tags(task_tags)
         tag_counts = ts.get_task_tags_counts()
 
-        context.update(
-            {
-                "tag_count": task_tags.__len__(),
-                "task_tags": task_tags,
-                "papers": papers,
-                "tag_counts": tag_counts,
-                "text_field_form": text_field_form,
-                "tag_filter_text": tag_filter_text,
-                "tag_filter_strict": tag_filter_strict,
-            }
-        )
+        context = {
+            "tag_count": task_tags.__len__(),
+            "task_tags": task_tags,
+            "papers": papers,
+            "tag_counts": tag_counts,
+            "text_field_form": text_field_form,
+            "tag_filter_text": tag_filter_text,
+            "tag_filter_strict": tag_filter_strict,
+        }
 
         return render(request, template_name, context=context)
 
@@ -72,10 +69,8 @@ class TagItemView(ManagerRequiredView):
         template_name = "Tags/tag_item.html"
         ts = TagService()
 
-        context = self.build_context()
-
         tag = ts.get_tag_from_id(tag_id=tag_id)
-        context.update({"tag": tag, "form": TagEditForm(instance=tag)})
+        context = {"tag": tag, "form": TagEditForm(instance=tag)}
 
         return render(request, template_name, context=context)
 

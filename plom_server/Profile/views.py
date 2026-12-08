@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import User
 from django.contrib.sites.shortcuts import get_current_site
+from django.forms.models import model_to_dict
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render, redirect
 from django.views.generic import View
@@ -78,20 +79,20 @@ class PasswordChangeRedirectView(LoginRequiredMixin, View):
 class ProfileView(ManagerRequiredView):
     """Actions related to public facing user profiles."""
 
-    def get(self, request: HttpRequest, *, username: str) -> HttpResponse:
+    def get(self, request: HttpRequest, *, user_id: int) -> HttpResponse:
         """Get the profile page as seen by another user.
 
         Args:
             request: an Http request.
 
         Keyword Args:
-            username: the username of the user's profile to fetch.
+            user_id: which user's profile to fetch.
 
         Returns:
             An HTML page.
         """
-        user = User.objects.get(username__iexact=username)
-        user_dict = UsersService.get_user_as_dict(username)
+        user = User.objects.get(id=user_id)
+        user_dict = model_to_dict(user)
         user_groups = UsersService.get_user_obj_as_dict_manual(user)["groups"]
         all_groups_list = AuthService.plom_user_groups_list
         # TODO: maybe we should manually-ish filter out "demo"?
@@ -111,7 +112,7 @@ class ProfileView(ManagerRequiredView):
         }
         return render(request, "Profile/profile.html", context)
 
-    def post(self, request: HttpRequest, *, username: str) -> HttpResponse:
+    def post(self, request: HttpRequest, *, user_id: int) -> HttpResponse:
         """Manager users can post changes to the groups of a particular user.
 
         On success, it triggers a reload of the `get` method.
@@ -129,10 +130,10 @@ class ProfileView(ManagerRequiredView):
                 new_groups.append(g)
         try:
             PermissionChanger.change_user_groups(
-                username, new_groups, whoami=request.user.username
+                user_id, new_groups, whoami=request.user.username
             )
         except (RuntimeError, ValueError) as err:
             # TODO: what should the error handling be?
             messages.error(request, err)
             return redirect("home")
-        return redirect("profile", username)
+        return redirect("profile", user_id)

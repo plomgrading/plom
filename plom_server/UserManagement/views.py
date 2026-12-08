@@ -68,16 +68,15 @@ class UserPage(ManagerRequiredView):
         }
         return render(request, "UserManagement/users.html", context)
 
-    def post(self, request: HttpRequest, *, username: str) -> HttpResponse:
+    def post(self, request: HttpRequest, *, user_id: int) -> HttpResponse:
         """Set user to active or inactive."""
-        PermissionChanger.toggle_user_active(username)
-
+        PermissionChanger.toggle_user_active(user_id)
         return HttpResponseClientRefresh()
 
-    def delete(self, request: HttpRequest, *, username: str) -> HttpResponse:
+    def delete(self, request: HttpRequest, *, user_id: int) -> HttpResponse:
         """Delete user."""
         try:
-            delete_user(username, request.user.id)
+            delete_user(user_id, request.user.id)
         except (ValueError, ObjectDoesNotExist) as e:
             messages.error(request, e, extra_tags="danger")
         return HttpResponseClientRefresh()
@@ -122,11 +121,11 @@ class BulkDisableScannersView(ManagerRequiredView):
 class UserToggleGroup(ManagerRequiredView):
     """Class to toggle group membership."""
 
-    def post(self, request: HttpRequest, *, username: str, group: str) -> HttpResponse:
-        """Post a username and group to toggle membership."""
+    def post(self, request: HttpRequest, *, user_id: int, group: str) -> HttpResponse:
+        """Post a user_id and group to toggle membership."""
         try:
             PermissionChanger.toggle_group_membership(
-                username, group, whoami=request.user.username
+                user_id, group, whoami=request.user.username
             )
         except (ValueError, RuntimeError) as e:
             return HttpResponse(f"<b>Error:</b> {e}", status=400)
@@ -151,13 +150,13 @@ class UserToggleLeadMarker(ManagerRequiredView):
 class PasswordResetPage(ManagerRequiredView):
     """View for displaying the password reset page."""
 
-    def get(self, request: HttpRequest, *, username: str) -> HttpResponse:
+    def get(self, request: HttpRequest, *, user_id: int) -> HttpResponse:
         """Get the password reset page for a particular user."""
-        user_obj = User.objects.get(username=username)
+        user_obj = User.objects.get(id=user_id)
         request_domain = get_current_site(request).domain
         link = AuthService.generate_link(user_obj, request_domain)
         context = {
-            "username": username,
+            "username": user_obj.username,
             "link": link,
             "link_expiry_period": humanize_seconds(settings.PASSWORD_RESET_TIMEOUT),
         }

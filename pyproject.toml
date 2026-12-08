@@ -49,7 +49,7 @@ dependencies = [
     "django-filter>=23.2",
     "django-htmx>=1.14.0",
     "django-mathfilters>=1.0.0",
-    "django-huey>=1.1.1",
+    "huey[stats]>=3.4.0",
     "djangorestframework>=3.14.0",
     "django-tables2>=2.7.0",
     "exif>=1.6.1",
@@ -57,15 +57,15 @@ dependencies = [
     "imutils>=0.5.4",
     "matplotlib>=3.6.3",
     "model_bakery>=1.11.0",
+    # "mysqlclient>=2.1.0",  # uncomment this if using mysql/mariadb
     "numpy>=1.26.4",
     "opencv-python-headless>=4.7.0.72",
     "packaging>=23.0",
     "pandas>=2.1.4",
     "Pillow>=10.2",
-    "plom-common>=0.23.0.dev0",
+    "plom-common>=0.23.0",
     "pyyaml>=6.0.3",
     "pymupdf>=1.25.3",
-    "PyMySQL>=1.0.2",
     "pytest>=7.2.0",
     "pytest_mock>=3.14.1",
     "pytest-qt>=4.2.0",
@@ -221,7 +221,6 @@ version = {attr = 'plom_server.__init__.__version__'}
 
 [project.scripts]
 plom-create = "plom.create.__main__:main"
-plom-finish = "plom.finish.__main__:main"
 plom-server = "plom_server.scripts.launch_plom_server:main"
 plom-new-server = "plom_server.scripts.launch_plom_server:main"
 plom-new-demo = "plom_server.scripts.launch_plom_demo_server:main"

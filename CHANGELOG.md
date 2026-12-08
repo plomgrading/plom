@@ -9,26 +9,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+
+### Removed
+
+### Changed
+
+### Fixed
+
+
+
+## [0.23.1] 2026-11-25
+
+### Fixed
+* The ID predictor can now extract ID boxes
+
+
+
+## [0.23.0] 2026-11-19
+
+### Added
 * The `plomgrading/server` container now contains the "static" javascript and css dependencies baked in.
 
 ### Removed
+* The `plom-finish` command line tool, mostly legacy deprecated stuff.
 
 ### Changed
 * Background chores automatically timeout after a certain time (currently 60 minutes by default).
 * Decreased total number of Huey jobs by default (by removal of parent workers), leads to lower server resource usage.
 * Background chores for splitting PDF files are simplified, removing the parent-child structure.
 
-### Fixed
 
 
-
-## [0.22.5]
+## [0.22.5] 2026-11-13
 
 ### Changed
 * Refactoring of some Views to be more homogeneous with the rest of the code.
 
 ### Fixed
 * Server 500 error and client crash on rubric duplication due to newlines appearing in the error message.
+* Prevent unauthorized users from accessing aggregate "report" data.
+* Prevent unauthorized users from viewing/changing task priorities.
 
 
 
@@ -1782,6 +1802,9 @@ in most cases.
 This is the first release of Plom, Paperless Open Marking.
 
 
+[Unreleased]: https://gitlab.com/plom/plom/-/compare/v0.23.1...main
+[0.23.1]: https://gitlab.com/plom/plom/-/compare/v0.23.0...v0.23.1
+[0.23.0]: https://gitlab.com/plom/plom/-/compare/v0.22.5...v0.23.0
 [0.22.5]: https://gitlab.com/plom/plom/-/compare/v0.22.4...v0.22.5
 [0.22.4]: https://gitlab.com/plom/plom/-/compare/v0.22.3...v0.22.4
 [0.22.3]: https://gitlab.com/plom/plom/-/compare/v0.22.2...v0.22.3

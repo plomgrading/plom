@@ -29,7 +29,6 @@ from ..services import ScanService, ManageScanService
 
 class ScannerOverview(ScannerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         total_papers = ManageScanService.get_total_papers()
         completed_papers = ManageScanService.get_number_completed_papers()
         incomplete_papers = ManageScanService.get_number_incomplete_papers()
@@ -38,22 +37,19 @@ class ScannerOverview(ScannerRequiredView):
         unpushed_bundles = mss.get_number_unpushed_bundles()
         discards = mss.get_discarded_page_info()
 
-        context.update(
-            {
-                "total_papers": total_papers,
-                "completed_papers": completed_papers,
-                "incomplete_papers": incomplete_papers,
-                "pushed_bundles": pushed_bundles,
-                "unpushed_bundles": unpushed_bundles,
-                "number_of_discards": len(discards),
-            }
-        )
+        context = {
+            "total_papers": total_papers,
+            "completed_papers": completed_papers,
+            "incomplete_papers": incomplete_papers,
+            "pushed_bundles": pushed_bundles,
+            "unpushed_bundles": unpushed_bundles,
+            "number_of_discards": len(discards),
+        }
         return render(request, "Scan/overview.html", context)
 
 
 class ScannerStagedView(ScannerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         scanner = ScanService()
         staged_bundles = []
         for bundle in scanner.get_all_staging_bundles():
@@ -78,13 +74,12 @@ class ScannerStagedView(ScannerRequiredView):
                     "is_push_locked": bundle.is_push_locked,
                 }
             )
-        context["staged_bundles"] = staged_bundles
+        context = {"staged_bundles": staged_bundles}
         return render(request, "Scan/show_staged_bundles.html", context)
 
 
 class ScannerPushedView(ScannerRequiredView):
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         pushed_bundles = []
 
         for bundle in ManageScanService.get_pushed_bundles_w_staging_prefetch():
@@ -107,21 +102,18 @@ class ScannerPushedView(ScannerRequiredView):
                     "n_discards": n_discards,
                 }
             )
-        context["pushed_bundles"] = pushed_bundles
+        context = {"pushed_bundles": pushed_bundles}
         return render(request, "Scan/show_pushed_bundles.html", context)
 
 
 class ScannerUploadView(ScannerRequiredView):
-    def build_context(self) -> dict[str, Any]:
-        context = super().build_context()
+    def _build_context(self) -> dict[str, Any]:
         scanner = ScanService()
-        context.update(
-            {
-                "papers_have_been_printed": PapersPrinted.have_papers_been_printed(),
-                "bundle_size_limit": settings.MAX_BUNDLE_SIZE / 1024 / 1024,
-                "bundle_page_limit": settings.MAX_BUNDLE_PAGES,
-            }
-        )
+        context = {
+            "papers_have_been_printed": PapersPrinted.have_papers_been_printed(),
+            "bundle_size_limit": settings.MAX_BUNDLE_SIZE / 1024 / 1024,
+            "bundle_page_limit": settings.MAX_BUNDLE_PAGES,
+        }
         uploaded_bundles = []
         for bundle in scanner.get_all_staging_bundles():
             date_time = timezone.make_aware(datetime.fromtimestamp(bundle.timestamp))
@@ -141,7 +133,7 @@ class ScannerUploadView(ScannerRequiredView):
         return context
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
+        context = self._build_context()
         return render(request, "Scan/bundle_upload.html", context)
 
     def post(self, request: HttpRequest) -> HttpResponse:
@@ -236,9 +228,11 @@ class GetStagedBundleFragmentView(ScannerRequiredView):
             _ = PagesToImagesChore.objects.get(bundle=bundle)
             _proc_status = _.get_status_display()
             _proc_msg = _.message
+            _proc_start_delta = timezone.now() - _.created
         except PagesToImagesChore.DoesNotExist:
             _proc_status = None
             _proc_msg = ""
+            _proc_start_delta = None
         try:
             _ = ManageParseQRChore.objects.get(bundle=bundle)
             _read_status = _.get_status_display()
@@ -247,9 +241,13 @@ class GetStagedBundleFragmentView(ScannerRequiredView):
             _read_status = None
             _read_msg = ""
 
+        is_possibly_stuck = False
         is_waiting_or_processing = False
         if _proc_status in ("Queued", "Starting", "Running"):
             is_waiting_or_processing = True
+            if _proc_start_delta.total_seconds() > settings.PLOM_HUEY_TIMEOUT:
+                is_possibly_stuck = True
+
         if _read_status in ("Queued", "Starting", "Running"):
             is_waiting_or_processing = True
         is_error = _proc_status == "Error" or _read_status == "Error"
@@ -262,11 +260,13 @@ class GetStagedBundleFragmentView(ScannerRequiredView):
             "when": arrow.get(bundle.timestamp).humanize(),
             "username": bundle.user.username,
             "proc_chore_status": _proc_status,
+            "proc_chore_start_delta": _proc_start_delta,
             "readQR_chore_status": _read_status,
             "number_of_pages": bundle.number_of_pages,
             "has_been_processed": bundle.has_page_images,
             "has_qr_codes": bundle.has_qr_codes,
             "is_waiting_or_processing": is_waiting_or_processing,
+            "is_possibly_stuck": is_possibly_stuck,
             "is_error": is_error,
             "error_msg": error_msg,
             "is_mid_qr_read": scanner.is_bundle_mid_qr_read(bundle.pk),

@@ -145,7 +145,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # for more sophisticated mathematics in templates (eg progressbars)
     "mathfilters",
-    "django_huey",
+    "huey.contrib.djhuey",
+    "huey.contrib.djhuey.stats",
     "django_htmx",
     # REST framework
     "rest_framework",
@@ -220,7 +221,12 @@ WSGI_APPLICATION = "plom_server.wsgi.application"
 
 plom_database_name = os.environ.get("PLOM_DATABASE_NAME") or "plom_db"
 
-DATABASES = {
+# Django considers all of these to be valid, usable databases, and
+# somewhere around 6.0 it started checking that it can connect to
+# all of them whenever using a manage.py command.
+# We define the configs here, and then assign whichever is chosen to
+# DATABASES["default"] .
+_database_options = {
     "postgres": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": plom_database_name,
@@ -229,17 +235,27 @@ DATABASES = {
         "HOST": os.environ.get("PLOM_DATABASE_HOSTNAME") or "127.0.0.1",
         "PORT": os.environ.get("PLOM_DATABASE_PORT") or "5432",
     },
+    "mysql": {
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": plom_database_name,
+        # TODO: change from root
+        "USER": os.environ.get("PLOM_DATABASE_USER") or "root",
+        "PASSWORD": os.environ.get("PLOM_DATABASE_PASSWORD") or "password",
+        "HOST": os.environ.get("PLOM_DATABASE_HOSTNAME") or "127.0.0.1",
+        "PORT": os.environ.get("PLOM_DATABASE_PORT") or "3306",
+    },
     "sqlite": {
         "ENGINE": "django.db.backends.sqlite3",
         # TODO: note semantic difference: here the filename, above just the name
         "NAME": PLOM_BASE_DIR / f"{plom_database_name}.sqlite3",
     },
 }
+
 # Users can choose a database backend via env var
-default = os.environ.get("PLOM_DATABASE_BACKEND")
-if not default:
-    default = "postgres"
-DATABASES["default"] = DATABASES[default]
+backend = os.environ.get("PLOM_DATABASE_BACKEND")
+if not backend:
+    backend = "postgres"
+DATABASES = {"default": _database_options[backend]}
 
 # Password validation
 # https://docs.djangoproject.com/en/4.0/ref/settings/#auth-password-validators
@@ -381,33 +397,32 @@ else:
 # a bundle, reading the QR codes, and building versioned PDF files.
 _num_huey_workers = int(os.environ.get("PLOM_HUEY_WORKERS", 4))
 
-HUEY = {"immediate": False}
-DJANGO_HUEY = {
-    "default": "chores",
-    "queues": {
-        "chores": {
-            "huey_class": "huey.SqliteHuey",
-            "filename": PLOM_BASE_DIR / "hueydb.sqlite3",
-            "results": True,
-            "store_none": False,
-            "immediate": False,
-            "utc": True,
-            "consumer": {
-                "workers": _num_huey_workers,
-                "worker_type": "process",
-                "initial_delay": 0.1,
-                "backoff": 1.15,
-                "max_delay": 10.0,
-                "scheduler_interval": 60,
-                "periodic": False,
-                "check_worker_health": True,
-                "health_check_interval": 300,
-            },
-        },
+HUEY = {
+    "huey_class": "huey.SqliteHuey",
+    "filename": PLOM_BASE_DIR / "hueydb.sqlite3",
+    "results": True,
+    "store_none": False,
+    "immediate": False,
+    "utc": True,
+    "consumer": {
+        "workers": _num_huey_workers,
+        "worker_type": "process",
+        "initial_delay": 0.1,
+        "backoff": 1.15,
+        "max_delay": 10.0,
+        "scheduler_interval": 60,
+        "periodic": False,
+        "check_worker_health": True,
+        "health_check_interval": 300,
     },
 }
 
-# This var is used as the default timeout for many individual asynchronous
+HUEY_STATS = {
+    "retention_hours": 48,
+    "max_events": 2000,
+}
+
+# This var is used as the default timeout in seconds for asynchronous
 # huey jobs. A default timeout (seemingly) isn't a standard huey feature,
 # so we copy this variable manually into each "chore" definition.
 

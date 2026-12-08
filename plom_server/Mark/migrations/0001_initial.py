@@ -142,7 +142,7 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("time", models.DateField(default=django.utils.timezone.now)),
+                ("time", models.DateTimeField(default=django.utils.timezone.now)),
                 ("text", models.TextField()),
                 ("task", models.ManyToManyField(to="Mark.markingtask")),
                 (

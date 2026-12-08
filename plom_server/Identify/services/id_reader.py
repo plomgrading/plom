@@ -23,9 +23,10 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist, MultipleObjectsReturned
 from django.db import transaction
-from django_huey import db_task
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.exceptions import CancelExecution
+from huey.api import Task as HueyTask
+from huey.contrib.djhuey import HUEY as huey
 
 from plom_server.Base.models import HueyTaskTracker
 from plom_server.ML.services.client import (
@@ -371,25 +372,23 @@ class IDReaderService:
         )
         tracker_pk = new_idht.pk
         # now build the actual huey task
-        res = huey_id_reading_task(
+        huey_id_reading_task(
             user,
             box_versions,
             use_existing_heatmaps=use_existing_heatmaps,
             tracker_pk=tracker_pk,
         )
-        # and update the status
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_id_reading_task(
     user: User,
     box_versions: dict[int, dict[str, float] | None],
     use_existing_heatmaps: bool,
     *,
     tracker_pk: int,
-    task: huey.api.Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Run the id reading process in the background via Huey.
 
@@ -413,8 +412,8 @@ def huey_id_reading_task(
         block or detect whether a task has finished".
     """
     assert task is not None
-    HueyTaskTracker.transition_to_running(
-        tracker_pk, task.id, msg="ID Reading task has started. Getting ID boxes."
+    HueyTaskTracker.set_message(
+        tracker_pk, "ID Reading task has started. Getting ID boxes."
     )
 
     HueyTaskTracker.set_message(tracker_pk, "Extracting ID boxes from scanned pages.")
@@ -427,10 +426,13 @@ def huey_id_reading_task(
     )
     # check if we got any ID boxes (eg no scanned papers, or all prenamed)
     if len(id_box_image_dict) == 0:
-        HueyTaskTracker.transition_to_complete(
-            tracker_pk, msg="No ID-boxes found. Cannot make predictions."
+        HueyTaskTracker.set_message(
+            tracker_pk, "No ID-boxes found. Cannot make predictions."
         )
         return True
+
+    if huey.is_revoked(huey):
+        raise CancelExecution(retry=False)
 
     if use_existing_heatmaps:
         HueyTaskTracker.set_message(
@@ -442,34 +444,25 @@ def huey_id_reading_task(
             tracker_pk, "ID boxes images saved. Computing ALL heatmaps..."
         )
 
-    try:
-        probabilities = IDBoxProcessorService.get_or_compute_probability_heatmaps(
-            id_box_image_dict, use_existing_heatmaps=use_existing_heatmaps
-        )
-    except PlomDigitServiceError as e:
-        HueyTaskTracker.transition_chore_to_error(
-            tracker_pk, f"Digit recognition service error: {e}"
-        )
-        return True
+    if huey.is_revoked(task):
+        raise CancelExecution(retry=False)
+
+    probabilities = IDBoxProcessorService.get_or_compute_probability_heatmaps(
+        id_box_image_dict, use_existing_heatmaps=use_existing_heatmaps
+    )
 
     HueyTaskTracker.set_message(
         tracker_pk, "Heatmaps saved.  Computing ID predictions..."
     )
 
-    try:
-        if not probabilities:
-            raise ValueError("No digit probability heatmaps available")
-        IDBoxProcessorService.compute_id_predictions(user, probabilities)
-    except ValueError as e:
-        HueyTaskTracker.transition_chore_to_error(
-            tracker_pk, f"ID prediction failed: {e}"
-        )
-        return True
+    if not probabilities:
+        raise ValueError("No digit probability heatmaps available")
+    IDBoxProcessorService.compute_id_predictions(user, probabilities)
 
     # short pause, unlikely to help w/ Issue #4165 (cannot reproduce)
     time.sleep(0.1)
 
-    HueyTaskTracker.transition_to_complete(tracker_pk, msg="ID predictions complete.")
+    HueyTaskTracker.set_message(tracker_pk, "ID predictions complete.")
     return True
 
 
@@ -532,7 +525,7 @@ class IDBoxProcessorService:
             paper_numbers = [
                 pn
                 for pn in PaperInfoService.get_paper_numbers_containing_page(
-                    id_page_number, version=v, scanned=True
+                    id_page_number, version=v
                 )
                 if pn not in exclude_papers
             ]

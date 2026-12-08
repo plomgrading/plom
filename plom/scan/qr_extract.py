@@ -4,17 +4,14 @@
 # Copyright (C) 2023 Natalie Balashov
 # Copyright (C) 2026 Jax Lim
 
-from packaging.version import Version
 from statistics import mean
 from typing import Any
 
 import zxingcpp
 from PIL import Image
 
-import plom.common
 from plom.common.tpv_utils import (
     parseTPV,
-    parseExtraPageCode,  # deprecated, remove in 0.23.x
     getPaperPageVersion,
     isValidTPV,
     isValidExtraPageCode,
@@ -252,10 +249,7 @@ def _parse_raw_qr_string(raw_qr_string: str) -> dict[str, Any]:
         }
 
     elif isValidExtraPageCode(raw_qr_string):
-        if Version(plom.common.__version__) <= Version("0.22.0"):
-            corner = int(parseExtraPageCode(raw_qr_string))
-        else:
-            corner = getExtraPageOrientation(raw_qr_string)
+        corner = getExtraPageOrientation(raw_qr_string)
         return {
             "page_type": "plom_extra",
             "quadrant": corner,
@@ -263,10 +257,7 @@ def _parse_raw_qr_string(raw_qr_string: str) -> dict[str, Any]:
         }
 
     elif isValidScrapPaperCode(raw_qr_string):
-        if Version(plom.common.__version__) <= Version("0.22.0"):
-            corner = int(parseExtraPageCode(raw_qr_string))
-        else:
-            corner = getScrapPaperOrientation(raw_qr_string)
+        corner = getScrapPaperOrientation(raw_qr_string)
         return {
             "page_type": "plom_scrap",
             "quadrant": corner,
@@ -274,10 +265,7 @@ def _parse_raw_qr_string(raw_qr_string: str) -> dict[str, Any]:
         }
 
     elif isValidBundleSeparatorPaperCode(raw_qr_string):
-        if Version(plom.common.__version__) <= Version("0.22.0"):
-            corner = int(parseExtraPageCode(raw_qr_string))
-        else:
-            corner = getBundleSeparatorPaperOrientation(raw_qr_string)
+        corner = getBundleSeparatorPaperOrientation(raw_qr_string)
         return {
             "page_type": "plom_bundle_separator",
             "quadrant": corner,

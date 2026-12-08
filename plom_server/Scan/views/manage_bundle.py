@@ -2,7 +2,7 @@
 # Copyright (C) 2022 Edith Coates
 # Copyright (C) 2022-2023 Brennen Chiu
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2024-2025 Colin B. Macdonald
+# Copyright (C) 2024-2026 Colin B. Macdonald
 # Copyright (C) 2024-2025 Philip D. Loewen
 # Copyright (C) 2025 Deep Shah
 # Copyright (C) 2025-2026 Aidan Murphy
@@ -74,20 +74,15 @@ class ThumbnailContainerFragmentView(ScannerRequiredView):
 class BundleThumbnailsView(ScannerRequiredView):
     """Handles the creation and perhaps some of the interaction with a page of thumbnails of a bundle."""
 
-    def build_context(
+    def _build_context(
         self,
         *,
         bundle_id: int | None = None,
     ) -> dict[str, Any]:
-        """Build a context for a particular bundle.
-
-        Keyword Args:
-            bundle_id: which bundle.
-        """
+        """Build a context for a particular bundle."""
         # TODO: not clear if superclass forbids this?
         assert bundle_id is not None, "bundle_id must be specified (?)"
 
-        context = super().build_context()
         scanner = ScanService()
         bundle = scanner.get_bundle_from_pk(bundle_id)
         n_pages = scanner.get_n_images(bundle)
@@ -124,34 +119,32 @@ class BundleThumbnailsView(ScannerRequiredView):
             ]
         ]
 
-        context.update(
-            {
-                "is_pushed": bundle.pushed,
-                "is_perfect": scanner.is_bundle_perfect(bundle.pk),
-                "slug": bundle.slug,
-                "bundle_id": bundle.pk,
-                "timestamp": bundle.timestamp,
-                "pages": bundle_pages_info_list,
-                "papers_info_list": bundle_papers_info_list,
-                "incomplete_papers_list": bundle_incomplete_papers_list,
-                "n_incomplete": len(bundle_incomplete_papers_list),
-                "colliding_image_orders": bundle_colliding_images,
-                "colliding_images_nice_format": format_int_list_with_runs(
-                    bundle_colliding_images
-                ),
-                "n_collisions": len(bundle_colliding_images),
-                "total_pages": n_pages,
-                "known_pages": known_pages,
-                "unread_pages": unread_pages,
-                "unknown_pages": unknown_pages,
-                "extra_pages": extra_pages,
-                "discard_pages": discard_pages,
-                "error_pages": error_pages,
-                "has_page_images": bundle.has_page_images,
-                "finished_reading_qr": bundle.has_qr_codes,
-                "filter_options": filter_options,
-            }
-        )
+        context = {
+            "is_pushed": bundle.pushed,
+            "is_perfect": scanner.is_bundle_perfect(bundle.pk),
+            "slug": bundle.slug,
+            "bundle_id": bundle.pk,
+            "timestamp": bundle.timestamp,
+            "pages": bundle_pages_info_list,
+            "papers_info_list": bundle_papers_info_list,
+            "incomplete_papers_list": bundle_incomplete_papers_list,
+            "n_incomplete": len(bundle_incomplete_papers_list),
+            "colliding_image_orders": bundle_colliding_images,
+            "colliding_images_nice_format": format_int_list_with_runs(
+                bundle_colliding_images
+            ),
+            "n_collisions": len(bundle_colliding_images),
+            "total_pages": n_pages,
+            "known_pages": known_pages,
+            "unread_pages": unread_pages,
+            "unknown_pages": unknown_pages,
+            "extra_pages": extra_pages,
+            "discard_pages": discard_pages,
+            "error_pages": error_pages,
+            "has_page_images": bundle.has_page_images,
+            "finished_reading_qr": bundle.has_qr_codes,
+            "filter_options": filter_options,
+        }
         return context
 
     def get(self, request: HttpRequest, *, bundle_id: int) -> HttpResponse:
@@ -172,7 +165,7 @@ class BundleThumbnailsView(ScannerRequiredView):
         :class:`ThumbnailContainerFragmentView`.
         """
         try:
-            context = self.build_context(bundle_id=bundle_id)
+            context = self._build_context(bundle_id=bundle_id)
         except ObjectDoesNotExist as e:
             raise Http404(e)
 
@@ -187,7 +180,6 @@ class BundleThumbnailsSummaryFragmentView(ScannerRequiredView):
 
     def get(self, request: HttpRequest, *, bundle_id: int) -> HttpResponse:
 
-        context = self.build_context()
         scanner = ScanService()
         bundle = scanner.get_bundle_from_pk(bundle_id)
 
@@ -198,32 +190,29 @@ class BundleThumbnailsSummaryFragmentView(ScannerRequiredView):
         ]
         bundle_colliding_images = scanner.get_bundle_colliding_images(bundle)
 
-        context.update(
-            {
-                "slug": bundle.slug,
-                "n_collisions": len(bundle_colliding_images),
-                "n_incomplete": len(bundle_incomplete_papers_list),
-                "colliding_images_nice_format": format_int_list_with_runs(
-                    bundle_colliding_images
-                ),
-                "total_pages": scanner.get_n_images(bundle),
-                "known_pages": scanner.get_n_known_images(bundle),
-                "unread_pages": scanner.get_n_unread_images(bundle),
-                "unknown_pages": scanner.get_n_unknown_images(bundle),
-                "extra_pages": scanner.get_n_extra_images(bundle),
-                "discard_pages": scanner.get_n_discard_images(bundle),
-                "error_pages": scanner.get_n_error_images(bundle),
-                "papers_info_list": bundle_papers_info_list,
-                "is_pushed": bundle.pushed,
-                "is_perfect": scanner.is_bundle_perfect(bundle.pk),
-                "has_page_images": bundle.has_page_images,
-                "finished_reading_qr": bundle.has_qr_codes,
-                "bundle": bundle,
-                "bundle_id": bundle.pk,
-                "incomplete_papers_list": bundle_incomplete_papers_list,
-            }
-        )
-
+        context = {
+            "slug": bundle.slug,
+            "n_collisions": len(bundle_colliding_images),
+            "n_incomplete": len(bundle_incomplete_papers_list),
+            "colliding_images_nice_format": format_int_list_with_runs(
+                bundle_colliding_images
+            ),
+            "total_pages": scanner.get_n_images(bundle),
+            "known_pages": scanner.get_n_known_images(bundle),
+            "unread_pages": scanner.get_n_unread_images(bundle),
+            "unknown_pages": scanner.get_n_unknown_images(bundle),
+            "extra_pages": scanner.get_n_extra_images(bundle),
+            "discard_pages": scanner.get_n_discard_images(bundle),
+            "error_pages": scanner.get_n_error_images(bundle),
+            "papers_info_list": bundle_papers_info_list,
+            "is_pushed": bundle.pushed,
+            "is_perfect": scanner.is_bundle_perfect(bundle.pk),
+            "has_page_images": bundle.has_page_images,
+            "finished_reading_qr": bundle.has_qr_codes,
+            "bundle": bundle,
+            "bundle_id": bundle.pk,
+            "incomplete_papers_list": bundle_incomplete_papers_list,
+        }
         return render(request, "Scan/fragments/bundle_summary.html", context)
 
 
@@ -258,7 +247,6 @@ class GetBundlePageFragmentView(ScannerRequiredView):
     """Return the image display fragment from a user-uploaded bundle."""
 
     def get(self, request: HttpRequest, *, bundle_id: int, index: int) -> HttpResponse:
-        context = self.build_context()
         scanner = ScanService()
         paper_info = PaperInfoService()
         bundle = scanner.get_bundle_from_pk(bundle_id)
@@ -287,21 +275,19 @@ class GetBundlePageFragmentView(ScannerRequiredView):
                     break
 
         current_page = scanner.get_bundle_single_page_info(bundle, index)
-        context.update(
-            {
-                "is_pushed": bundle.pushed,
-                "is_push_locked": bundle.is_push_locked,
-                "slug": bundle.slug,
-                "bundle_id": bundle.pk,
-                "bundle_timestamp": bundle.timestamp,
-                "index": index,
-                "total_pages": n_pages,
-                "current_page": current_page,
-                "timestamp": datetime.now().timestamp(),
-                "prev_paper_number": prev_paper_number,
-                "next_paper_number": next_paper_number,
-            }
-        )
+        context = {
+            "is_pushed": bundle.pushed,
+            "is_push_locked": bundle.is_push_locked,
+            "slug": bundle.slug,
+            "bundle_id": bundle.pk,
+            "bundle_timestamp": bundle.timestamp,
+            "index": index,
+            "total_pages": n_pages,
+            "current_page": current_page,
+            "timestamp": datetime.now().timestamp(),
+            "prev_paper_number": prev_paper_number,
+            "next_paper_number": next_paper_number,
+        }
         # If page is an extra page then we grab some data for the
         # set-extra-page-info form stuff
         if current_page["status"] == "extra":
@@ -325,11 +311,13 @@ class BundleLockView(ScannerRequiredView):
     """Display an error message that a bundle is locked."""
 
     def get(self, request: HttpResponse, *, bundle_id: int) -> HttpResponse:
-        context = self.build_context()
         bundle = ScanService.get_bundle_from_pk(bundle_id)
-        context.update({"slug": bundle.slug, "bundle_id": bundle_id})
         reasons = [f"{msg}" for msg in messages.get_messages(request)]
-        context.update({"reasons": reasons})
+        context = {
+            "slug": bundle.slug,
+            "bundle_id": bundle_id,
+            "reasons": reasons,
+        }
         return render(request, "Scan/bundle_is_locked.html", context)
 
 
@@ -372,7 +360,6 @@ class HandwritingComparisonView(ScannerRequiredView):
             An HttpResponse rendering the 'handwriting_comparison.html' template with context
             including the extra page and its neighboring known papers (if any).
         """
-        context = self.build_context()
         scanner = ScanService()
         bundle = scanner.get_bundle_from_pk(bundle_id)
         n_pages = scanner.get_n_images(bundle)
@@ -444,19 +431,17 @@ class HandwritingComparisonView(ScannerRequiredView):
             next_paper_first_page_index = nearest_next_known_index
             next_paper_first_page_info = "(could not find ID page; showing nearest)"
 
-        context.update(
-            {
-                "bundle_id": bundle_id,
-                "extra_page_index": index,
-                "prev_paper_number": prev_paper_number,
-                "next_paper_number": next_paper_number,
-                "prev_paper_first_page_index": prev_paper_first_page_index,
-                "next_paper_first_page_index": next_paper_first_page_index,
-                "prev_paper_first_page_info": prev_paper_first_page_info,
-                "next_paper_first_page_info": next_paper_first_page_info,
-                "current_page": current_page,
-            }
-        )
+        context = {
+            "bundle_id": bundle_id,
+            "extra_page_index": index,
+            "prev_paper_number": prev_paper_number,
+            "next_paper_number": next_paper_number,
+            "prev_paper_first_page_index": prev_paper_first_page_index,
+            "next_paper_first_page_index": next_paper_first_page_index,
+            "prev_paper_first_page_info": prev_paper_first_page_info,
+            "next_paper_first_page_info": next_paper_first_page_info,
+            "current_page": current_page,
+        }
         return render(request, "Scan/handwriting_comparison.html", context)
 
 

@@ -3,13 +3,17 @@
 # Copyright (C) 2022-2023 Brennen Chiu
 # Copyright (C) 2023-2024 Andrew Rechnitzer
 # Copyright (C) 2023, 2025-2026 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 from django.contrib import admin
 
 from .models.paper_structure import (
     Paper,
+    PaperSegment,
     MobilePage,
+    MobilePageLink,
     FixedPage,
+    FixedPageLink,
 )
 from .models.specifications import (
     SolnSpecification,
@@ -23,12 +27,15 @@ from .models.reference_image import ReferenceImage
 
 # This makes models appear in the admin interface
 admin.site.register(Paper)
+admin.site.register(PaperSegment)
 admin.site.register(SolnSpecification)
 admin.site.register(SolnSpecQuestion)
 admin.site.register(Specification)
 admin.site.register(SpecQuestion)
 admin.site.register(MobilePage)
+admin.site.register(MobilePageLink)
 admin.site.register(FixedPage)
+admin.site.register(FixedPageLink)
 admin.site.register(CreateImageHueyTask)
 admin.site.register(PopulateEvacuateDBChore)
 admin.site.register(Bundle)

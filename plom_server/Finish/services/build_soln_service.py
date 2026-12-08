@@ -21,15 +21,15 @@ from django.core.files import File
 from django.db import transaction
 from django.db.models import Q
 from django.utils.text import slugify
-from django_huey import db_task, get_queue
-import huey
-import huey.api
+from huey.contrib.djhuey import db_task
+from huey.contrib.djhuey import HUEY as huey
+from huey.api import Task as HueyTask
 
 from plom_server.Scan.services import ManageScanService
 from plom_server.Base.models import HueyTaskTracker
 from plom_server.Identify.models import PaperIDTask
-from plom_server.Papers.models import FixedPage, Paper, SolnSpecQuestion
-from plom_server.Papers.services import SpecificationService
+from plom_server.Papers.models import Paper, SolnSpecQuestion
+from plom_server.Papers.services import SpecificationService, PaperInfoService
 from ..models import SolutionSourcePDF, BuildSolutionPDFChore
 from .student_marks_service import StudentMarkService
 from .soln_source import SolnSourceService
@@ -150,11 +150,11 @@ class BuildSolutionService:
             )
         # get the version of each question
         # TODO: careful, not well-defined what happens if shared pages differ in versions
-        qv_map = {}
-        for qp_obj in FixedPage.objects.filter(
-            paper=paper_obj, page_type=FixedPage.QUESTIONPAGE
-        ):
-            qv_map[qp_obj.question_index] = qp_obj.version
+        pqv_map = PaperInfoService.get_pqv_map_dict()
+        qv_map = pqv_map[paper_number]
+        # we only want the question versions
+        qv_map.pop("id")
+
         # get the solution pdfs
         soln_doc = {}
         for spdf_obj in SolutionSourcePDF.objects.all():
@@ -226,9 +226,7 @@ class BuildSolutionService:
         ).get()
         chore.set_as_obsolete()
         if chore.status == HueyTaskTracker.QUEUED:
-            queue = get_queue("chores")
-            queue.revoke_by_id(str(chore.huey_id))
-            chore.transition_to_error("never ran: forcibly dequeued")
+            huey.revoke_by_id(str(chore.huey_id))
         if chore.status == HueyTaskTracker.RUNNING:
             if wait is None:
                 log.info(
@@ -237,7 +235,7 @@ class BuildSolutionService:
                 )
             else:
                 log.info(f"Chore running: {chore.huey_id}, we will wait for {wait}s...")
-                r = queue.result(
+                r = huey.result(
                     str(chore.huey_id), blocking=True, timeout=wait, preserve=True
                 )
                 log.info(
@@ -304,11 +302,9 @@ class BuildSolutionService:
             chore.save()
             tracker_pk = chore.pk
 
-        res = huey_build_soln_for_paper(
+        huey_build_soln_for_paper(
             paper_num, tracker_pk=tracker_pk, _debug_be_flaky=False
         )
-        log.info(f"Just enqueued Huey solution build task id={res.id}")
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     def queue_all_solution_builds(self) -> None:
         """Queue the solution build for all all papers that have been used."""
@@ -368,13 +364,7 @@ class BuildSolutionService:
         )
         chore.set_as_obsolete()
         if chore.huey_id:
-            queue = get_queue("chores")
-            queue.revoke_by_id(str(chore.huey_id))
-        if chore.status in (
-            BuildSolutionPDFChore.STARTING,
-            BuildSolutionPDFChore.QUEUED,
-        ):
-            chore.transition_to_error("never ran: forcibly dequeued")
+            huey.revoke_by_id(str(chore.huey_id))
 
     @staticmethod
     def try_to_cancel_all_queued_chores() -> int:
@@ -394,7 +384,7 @@ class BuildSolutionService:
             Not expected to raise anything.
         """
         N = 0
-        queue = get_queue("chores")
+        queue = huey
         with transaction.atomic(durable=True):
             for chore in BuildSolutionPDFChore.objects.filter(
                 Q(status=BuildSolutionPDFChore.STARTING)
@@ -403,7 +393,6 @@ class BuildSolutionService:
                 chore.set_as_obsolete()
                 if chore.huey_id:
                     queue.revoke_by_id(str(chore.huey_id))
-                chore.transition_to_error("never ran: forcibly dequeued")
                 N += 1
         return N
 
@@ -445,13 +434,13 @@ class BuildSolutionService:
 
 # The decorated function returns a ``huey.api.Result``
 # TODO: investigate "preserve=True" here if we want to wait on them?
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_build_soln_for_paper(
     paper_number: int,
     *,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Build a solution pdf for a single paper, updating the database with progress and resulting PDF.
 
@@ -477,8 +466,6 @@ def huey_build_soln_for_paper(
     except Paper.DoesNotExist:
         raise ValueError("No paper with that number") from None
 
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
-
     bss = BuildSolutionService()
     pdf_bytes, soln_pdf_name = bss.assemble_solution_for_paper(
         paper_number, watermark=True
@@ -501,5 +488,4 @@ def huey_build_soln_for_paper(
             chore.display_filename = soln_pdf_name
             chore.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True

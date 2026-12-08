@@ -34,10 +34,10 @@ from django.db.models import QuerySet
 from django.forms import ValidationError
 from django.utils import timezone
 from django.utils.text import slugify
-from django_huey import db_task
-import huey
-import huey.api
-import huey.exceptions
+from huey.contrib.djhuey import db_task
+from huey.exceptions import CancelExecution
+from huey.api import Task as HueyTask
+from huey.contrib.djhuey import HUEY as huey
 import pymupdf
 
 
@@ -47,7 +47,6 @@ from plom.scan import QRextract_corners
 from plom.scan import render_page_to_bitmap, try_to_extract_image
 
 from plom_server.Papers.services import ImageBundleService, SpecificationService
-from plom_server.Papers.models import MobilePage
 from plom_server.Scan.services.cast_service import ScanCastService
 from plom_server.Base.models import HueyTaskTracker, BaseImage
 from ..models import (
@@ -336,14 +335,12 @@ class ScanService:
                 status=HueyTaskTracker.STARTING,
             )
             tracker_pk = x.pk
-        res = huey_split_bundle_chore(
+        huey_split_bundle_chore(
             bundle_pk,
             tracker_pk=tracker_pk,
             read_after=read_after,
             _debug_be_flaky=False,
         )
-        # print(f"Just enqueued Huey parent_split_and_save task id={res.id}")
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     @transaction.atomic
     def get_bundle_split_completions(self, bundle_pk: int) -> int:
@@ -692,12 +689,9 @@ class ScanService:
             )
             tracker_pk = x.pk
 
-        log.info("starting the read_qr_codes_chore...")
-        res = huey_read_qr_codes_chore(
+        huey_read_qr_codes_chore(
             bundle_pk, tracker_pk=tracker_pk, _debug_be_flaky=False
         )
-        # print(f"Just enqueued Huey parent_read_qr_codes task id={res.id}")
-        HueyTaskTracker.transition_to_queued_or_running(tracker_pk, res.id)
 
     @staticmethod
     def map_bundle_page(
@@ -726,11 +720,8 @@ class ScanService:
             papernum: the number of the target paper.
             question_indices: a variable-length list of which questions (by
                 one-based question index) to attach the page to.
-                It is an error if the list is empty.
-                If the list is the singleton [MobilePage.DNM_qidx], the page
-                gets attached to the DNM group for the given papernum.
-                See comments in the code about this interpretation: other parts
-                of the source tree do things differently!!
+                If the list is empty, the page is interpreted as being
+                a "Do-Not-Mark" page for the given papernum.
 
         Raises:
             ObjectDoesNotExist: no such BundleImage, e.g., invalid bundle id or page
@@ -742,18 +733,14 @@ class ScanService:
             f"and target papernum={papernum}, question_indices={question_indices}."
         )
 
-        if not question_indices:
+        if question_indices is None:
             raise ValueError("You must supply a list of question indices")
 
         with transaction.atomic():
             page_img = StagingImage.objects.get(bundle__pk=bundle_id, bundle_order=page)
 
-            # TODO: Check design assumptions here. We interpret [MobilePage.DNM_qidx]
-            # as DNM. But the downstream bundle-pusher expects [] to indicate DNM.
-            # Shout-out to check_question_list() found in plom/scan/question_list_utils.py,
-            # where competing interpretations can be found.
-            if question_indices == [MobilePage.DNM_qidx]:
-                question_indices = []
+            # TODO: Check design assumptions here. We interpret []
+            # as DNM. But previously an enum singleton was used.
             log.info(
                 f"Mapping page with id {page_img.pk} and type {page_img.image_type} "
                 f"to paper {papernum} with list {question_indices}."
@@ -1330,9 +1317,6 @@ class ScanService:
                     label += f" {info['paper_number']}."
                     qidx_list = info["question_idx_list"]
                     if not qidx_list:
-                        # TODO: seems to use [] rather than the MobilePage.DNM_qidx
-                        # not quite sure why but seems like something that might
-                        # bite us later
                         label += "DNM"
                     elif len(qidx_list) == 1:
                         label += f"qidx{qidx_list[0]}"
@@ -1713,14 +1697,14 @@ class ScanService:
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_split_bundle_chore(
     bundle_pk: int,
     *,
     tracker_pk: int,
     read_after: bool = False,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Split a PDF document into individual page images.
 
@@ -1771,11 +1755,11 @@ def huey_split_bundle_chore(
     assert bundle_length is not None, "Should know bundle length before processing"
     assert bundle_length > 0, "Bundle length should be non-zero"
 
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
+    # debugging, pls remove me
+    time.sleep(30)
 
     with tempfile.TemporaryDirectory() as _tmpdir:
         tmpdir = Path(_tmpdir)
-        print(tmpdir)
         rendered_page_info = []
         with pymupdf.open(bundle_obj.pdf_file.path) as pdf_doc:
             for i, page in enumerate(pdf_doc):
@@ -1841,6 +1825,8 @@ def huey_split_bundle_chore(
                     _task.save()
                 # TODO: I don't like how this reaches 100% but then lots of DB work
                 # still to do, see also read_qr
+                if order % 50 == 0 and huey.is_revoked(task):
+                    raise CancelExecution(retry=False)
 
         # don't interlace these writes so we can do an atomic operation
         # (I think if we interleaved, we would not be able to update the progress?)
@@ -1869,7 +1855,10 @@ def huey_split_bundle_chore(
             _write_bundle.time_to_make_page_images = time.time() - start_time
             _write_bundle.save()
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
+    # #4308 - tasks could be chained by a caller, rather than nested.
+    # This isn't blocking (right now), but it's probably better
+    # if a worker doesn't add work to its own queue.
+
     # if requested automatically queue qr-code reading
     if read_after:
         ScanService.start_background_read_qr_codes(bundle_pk)
@@ -1877,13 +1866,13 @@ def huey_split_bundle_chore(
 
 
 # The decorated function returns a ``huey.api.Result``
-@db_task(queue="chores", context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
+@db_task(context=True, timeout=settings.PLOM_HUEY_TIMEOUT)
 def huey_read_qr_codes_chore(
     bundle_pk: int,
     *,
     tracker_pk: int,
     _debug_be_flaky: bool = False,
-    task: huey.api.Task | None = None,
+    task: HueyTask | None = None,
 ) -> bool:
     """Read the QR codes of a bunch of pages.
 
@@ -1919,8 +1908,6 @@ def huey_read_qr_codes_chore(
 
     start_time = time.time()
 
-    HueyTaskTracker.transition_to_running(tracker_pk, task.id)
-
     bundle_obj = StagingBundle.objects.get(pk=bundle_pk)
 
     img_ids_and_paths = [
@@ -1949,6 +1936,8 @@ def huey_read_qr_codes_chore(
                 )
                 _task.completed_pages = count
                 _task.save()
+            if huey.is_revoked(task):
+                raise CancelExecution(retry=False)
 
     with transaction.atomic():
         for X in results:
@@ -1973,5 +1962,4 @@ def huey_read_qr_codes_chore(
     # by the general catch-all handler
     QRService.classify_staging_images_based_on_QR_codes(bundle_obj)
 
-    HueyTaskTracker.transition_to_complete(tracker_pk)
     return True

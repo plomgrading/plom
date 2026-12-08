@@ -94,16 +94,11 @@ def get_user_obj_as_dict_manual(user: User) -> dict[str, Any]:
     }
 
 
-def get_user_as_dict(username: str) -> dict[str, Any]:
-    """Get a User object as a dict."""
-    return model_to_dict(User.objects.get_by_natural_key(username))
-
-
-def delete_user(username: str, requester_id: int | None = None) -> str:
+def delete_user(user_id: int, requester_id: int | None = None) -> str:
     """Delete a user.
 
     Args:
-        username: The username of the user to delete.
+        user_id: The user id of the user to delete.
         requester_id: The db id of the user making this request.  This is
             optional: if `None` than fewer checks will be performed, for
             example this is used to prevent users from deleting themselves.
@@ -117,20 +112,20 @@ def delete_user(username: str, requester_id: int | None = None) -> str:
             they've already logged in;
             they've requested self-deletion.
     """
-    user_to_delete = User.objects.get_by_natural_key(username)
+    user_to_delete = User.objects.get(id=user_id)
 
     # prevent soft lock
     if user_to_delete.id == requester_id:
         raise ValueError("Users may not delete themselves.")
 
     if user_to_delete.is_superuser:
-        raise ValueError(f"User: {username} is an admin and cannot be deleted.")
+        raise ValueError(f"User id {user_id} is an admin and cannot be deleted.")
 
     # don't let users login in between checking and deletion
     with transaction.atomic():
         if user_to_delete.last_login:
             raise ValueError(
-                f"User: {username} has at least 1 successful login,"
+                f"User id {user_id} has at least 1 successful login,"
                 " they can no longer be deleted."
             )
 

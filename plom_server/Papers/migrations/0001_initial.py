@@ -172,16 +172,16 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("name", models.TextField()),
-                ("pdf_hash", models.CharField(max_length=64)),
+                ("name", models.TextField(unique=True)),
                 ("_is_system", models.BooleanField(default=False)),
                 ("time_of_last_update", models.DateTimeField(auto_now=True)),
                 (
                     "staging_bundle",
                     models.ForeignKey(
                         null=True,
-                        on_delete=django.db.models.deletion.SET_NULL,
+                        on_delete=django.db.models.deletion.RESTRICT,
                         to="Scan.stagingbundle",
+                        unique=True,
                     ),
                 ),
                 (
@@ -250,6 +250,27 @@ class Migration(migrations.Migration):
             ],
         ),
         migrations.CreateModel(
+            name="FixedPage",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("page_number", models.PositiveIntegerField()),
+                (
+                    "image",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, to="Papers.image"
+                    ),
+                ),
+            ],
+        ),
+        migrations.CreateModel(
             name="DiscardPage",
             fields=[
                 (
@@ -284,26 +305,18 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("question_index", models.IntegerField()),
-                ("version", models.IntegerField(default=None, null=True)),
                 (
                     "image",
                     models.ForeignKey(
                         null=True,
-                        on_delete=django.db.models.deletion.SET_NULL,
+                        on_delete=django.db.models.deletion.CASCADE,
                         to="Papers.image",
-                    ),
-                ),
-                (
-                    "paper",
-                    models.ForeignKey(
-                        on_delete=django.db.models.deletion.CASCADE, to="Papers.paper"
                     ),
                 ),
             ],
         ),
         migrations.CreateModel(
-            name="FixedPage",
+            name="PaperSegment",
             fields=[
                 (
                     "id",
@@ -314,28 +327,14 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("page_number", models.PositiveIntegerField()),
                 ("version", models.PositiveIntegerField()),
                 (
-                    "page_type",
+                    "segment_type",
                     models.CharField(
-                        choices=[
-                            ("QP", "QuestionPage"),
-                            ("ID", "IDPage"),
-                            ("DNM", "DNMPage"),
-                        ],
-                        max_length=3,
+                        choices=[("Q", "Q"), ("ID", "ID"), ("DNM", "DNM")], max_length=3
                     ),
                 ),
                 ("question_index", models.PositiveIntegerField(blank=True, null=True)),
-                (
-                    "image",
-                    models.ForeignKey(
-                        null=True,
-                        on_delete=django.db.models.deletion.SET_NULL,
-                        to="Papers.image",
-                    ),
-                ),
                 (
                     "paper",
                     models.ForeignKey(
@@ -344,12 +343,74 @@ class Migration(migrations.Migration):
                 ),
             ],
         ),
-        migrations.AddConstraint(
-            model_name="bundle",
-            constraint=models.UniqueConstraint(
-                condition=models.Q(("_is_system", True)),
-                fields=("name", "pdf_hash"),
-                name="unique_system_bundles",
+        migrations.CreateModel(
+            name="MobilePageLink",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "mobile_page",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to="Papers.mobilepage",
+                    ),
+                ),
+                (
+                    "paper_segment",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to="Papers.papersegment",
+                    ),
+                ),
+            ],
+        ),
+        migrations.AddField(
+            model_name="mobilepage",
+            name="paper_segments",
+            field=models.ManyToManyField(
+                through="Papers.MobilePageLink", to="Papers.papersegment"
+            ),
+        ),
+        migrations.CreateModel(
+            name="FixedPageLink",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "fixed_page",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to="Papers.fixedpage",
+                    ),
+                ),
+                (
+                    "paper_segment",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to="Papers.papersegment",
+                    ),
+                ),
+            ],
+        ),
+        migrations.AddField(
+            model_name="fixedpage",
+            name="paper_segments",
+            field=models.ManyToManyField(
+                through="Papers.FixedPageLink", to="Papers.papersegment"
             ),
         ),
     ]

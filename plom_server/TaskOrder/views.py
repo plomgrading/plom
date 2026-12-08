@@ -24,7 +24,6 @@ class TaskOrderPageView(ManagerRequiredView):
         """Get the main page for task ordering."""
         template_name = "TaskOrder/task_order_landing.html"
 
-        context = self.build_context()
         order_form = TaskOrderForm()
         upload_form = UploadFileForm()
 
@@ -33,15 +32,12 @@ class TaskOrderPageView(ManagerRequiredView):
         )
         paper_to_priority_dict = TaskOrderService.get_paper_number_to_priority_list()
 
-        context.update(
-            {
-                "order_form": order_form,
-                "upload_form": upload_form,
-                "qlabels": SpecificationService.get_question_html_label_triples(),
-                "paper_to_priority_dict": paper_to_priority_dict,
-            }
-        )
-
+        context = {
+            "order_form": order_form,
+            "upload_form": upload_form,
+            "qlabels": SpecificationService.get_question_html_label_triples(),
+            "paper_to_priority_dict": paper_to_priority_dict,
+        }
         return render(request, template_name, context=context)
 
 

@@ -21,7 +21,6 @@ class PrenamingConfigView(ManagerRequiredView):
     """Configure and mock prenaming settings."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        context = self.build_context()
         version = 1
         try:
             prenaming_config = PrenameSettingService.get_prenaming_config()
@@ -30,12 +29,10 @@ class PrenamingConfigView(ManagerRequiredView):
             )
             png_as_string = base64.b64encode(png_bytes).decode("ascii")
 
-            context.update(
-                {
-                    "prename_config": prenaming_config,
-                    "mock_id_image": png_as_string,
-                }
-            )
+            context = {
+                "prename_config": prenaming_config,
+                "mock_id_image": png_as_string,
+            }
             return render(request, "Preparation/prenaming_configuration.html", context)
         except PlomDependencyConflict as err:
             messages.add_message(request, messages.ERROR, f"{err}")

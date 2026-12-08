@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2023-2024 Andrew Rechnitzer
-# Copyright (C) 2023, 2025 Colin B. Macdonald
+# Copyright (C) 2023, 2025-2026 Colin B. Macdonald
 # Copyright (C) 2024 Aden Chan
 # Copyright (C) 2025 Bryan Tanady
 
@@ -16,8 +16,7 @@ class MiscellaneaView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Get the rendered miscellanea page."""
-        context = self.build_context()
-        return render(request, "Preparation/miscellanea.html", context)
+        return render(request, "Preparation/miscellanea.html")
 
 
 class MiscellaneaDownloadExtraPageView(ManagerRequiredView):

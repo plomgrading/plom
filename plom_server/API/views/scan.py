@@ -16,7 +16,6 @@ from plom.common.exceptions import (
     PlomBundleLockedException,
 )
 
-from plom_server.Papers.models import MobilePage
 from plom_server.Papers.services import SpecificationService
 from plom_server.Scan.services import ScanService, ManageScanService
 from .utils import _error_response
@@ -212,7 +211,8 @@ class ScanMapBundle(APIView):
                 1 + j for j in range(SpecificationService.get_n_questions())
             ]
         elif page_dest == "dnm":
-            question_idx_list = [MobilePage.DNM_qidx]
+            # This is eventually interpreted as DNM
+            question_idx_list = []
         else:
             return _error_response(
                 f"Cannot construct list of questions from {data}",
@@ -244,11 +244,12 @@ class ScanListPapers(APIView):
     def get(self, request: Request) -> Response:
         """API request for scanning status of papers.
 
-        The contents returned by this endpoint are subject to change!
+        This endpoint returns a dict with three keys: "unused", "complete",
+        "incomplete", each corresponding to a list of integer Paper numbers.
         """
-        unused_papers_list = ManageScanService.get_all_unused_papers()
-        complete_papers_list = ManageScanService.get_all_complete_papers()
-        incomplete_papers_list = ManageScanService.get_all_incomplete_papers()
+        unused_papers_list = ManageScanService.get_all_unused_papernumbers()
+        complete_papers_list = ManageScanService.get_complete_papernumbers()
+        incomplete_papers_list = ManageScanService.get_incomplete_papernumbers()
 
         papers_catalogue = {
             "unused": unused_papers_list,

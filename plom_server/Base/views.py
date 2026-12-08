@@ -3,9 +3,11 @@
 # Copyright (C) 2024 Aden Chan
 # Copyright (C) 2024 Andrew Rechnitzer
 # Copyright (C) 2025 Philip D. Loewen
+# Copyright (C) 2026 Aidan Murphy
 
 from datetime import datetime, timezone
 import importlib.metadata
+import logging
 
 from django.contrib import messages
 from django.contrib.sites.shortcuts import get_current_site
@@ -15,7 +17,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.generic import View
 from django_htmx.http import HttpResponseClientRedirect
-from django_huey import get_queue
+from huey.contrib.djhuey import HUEY as huey
 
 from plom.common.exceptions import PlomDependencyConflict, PlomDatabaseCreationError
 from plom_server.Authentication.services import AuthService
@@ -28,38 +30,14 @@ from plom_server.Scan.services import ScanService
 from .base_group_views import ManagerRequiredView
 from .services import big_red_button
 
+log = logging.getLogger(__name__)
+
 
 class Home(RoleRequiredView):
     """The landing page for logged in users."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
         return render(request, "base/home.html")
-
-
-class TroublesAfootGenericErrorView(View):
-    """View class for some kludgey error handling, hopefully not used much."""
-
-    def get(self, request: HttpRequest, *, hint: str) -> HttpResponse:
-        """Render an unexpected or semi-expected "error page" using kludges.
-
-        We'd probably like to show a real error page, like 404 or 500.
-        But for technical reasons we might not know how (yet!).
-        Code calling this should be improved if possible.
-
-        Args:
-            request: the incoming request.
-
-        Keyword Args:
-            hint: a short hint about why this is happening.  Its going
-                to be recovered from inside the URL so its probably
-                something easy to encode like
-                ``"oh-snap-x-can-be-negative"``.
-
-        Returns:
-            A rendered HTML page.
-        """
-        context = {"hint": hint}
-        return render(request, "base/troubles_afoot.html", context)
 
 
 class ExternalServiceStatusView(ManagerRequiredView):
@@ -104,32 +82,30 @@ class ServerStatusView(ManagerRequiredView):
         from django import __version__ as django_version
         from pymupdf import __version__ as pymupdf_version
 
-        context = self.build_context()
-        # TODO: need a service?
-        queues = []
-        for queue_name in ("chores",):
-            # TODO: fails with KeyError if no such queue...
-            queue = get_queue(queue_name)
-            # state = "ok?"
-            # print("= = " * 80)
-            # print(queue_name)
-            # print(queue)
-            # print(queue.storage.enqueued_items())
-            # print(type(queue.storage.enqueued_items()))
-            # print(queue.result_store_size())
-            pending3 = queue.pending(limit=3)
-            # TODO: is a list of of things like
-            # <class 'plom_server.Finish.services.reassemble_service.huey_reassemble_paper'>
-            # <ckass 'plom_server.Papers.services.paper_creator.huey_populate_whole_db'>
-            info = {
-                "name": queue_name,
-                "queue": queue,
-                "length": len(queue),
-                "result_count": queue.result_count(),
-                "other_info": queue.storage_kwargs,
-                "pending3": pending3,
-            }
-            queues.append(info)
+        # TODO: need a service
+        huey_info = {
+            "name": "huey",
+            "length": len(huey),
+            "result_count": huey.result_count(),
+            "other_info": huey.storage_kwargs,
+            "pending3": huey.pending(limit=3),
+        }
+
+        # stats are behind huey._stats , can change without notice...
+        # https://github.com/coleifer/huey/blob/09f28bb17cd77f537e0ee438e5f7b087a211ef3d/huey/contrib/djhuey/stats/admin.py#L54
+        # otherwise can use maintainer's suggestion:
+        # https://github.com/coleifer/huey/issues/488#issuecomment-1011381796
+        huey_stats = getattr(huey, "_stats", None)
+        if huey_stats:
+            huey_info["inflight"] = huey_stats.inflight()
+
+        all_pending_huey_tasks = huey.pending()
+        huey_pending_task_counts: dict[str, int] = {}
+        for t in all_pending_huey_tasks:
+            huey_pending_task_counts[t.name] = (
+                huey_pending_task_counts.get(t.name, 0) + 1
+            )
+        huey_info["pending_counts"] = huey_pending_task_counts
 
         # Caution: nginx might be in the way
         # server_url = f"{request.scheme}://{request.get_host()}"
@@ -140,21 +116,48 @@ class ServerStatusView(ManagerRequiredView):
 
         external_services_map = externalStatusService.get_external_service_map()
 
-        context.update(
-            {
-                "server_url": server_url,
-                "django_version": django_version,
-                "huey_version": importlib.metadata.version("huey"),
-                "pymupdf_version": pymupdf_version,
-                "zxingcpp_version": importlib.metadata.version("zxing-cpp"),
-                "queues": queues,
-                "papersize": Settings.get_paper_size(),
-                "papersize_pts": Settings.get_paper_size_in_pts(),
-                "database_metadata": database_service.get_database_metadata(),
-                "external_services_map": external_services_map,
-            }
-        )
+        context = {
+            "server_url": server_url,
+            "django_version": django_version,
+            "huey_version": importlib.metadata.version("huey"),
+            "pymupdf_version": pymupdf_version,
+            "zxingcpp_version": importlib.metadata.version("zxing-cpp"),
+            "huey_info": huey_info,
+            "papersize": Settings.get_paper_size(),
+            "papersize_pts": Settings.get_paper_size_in_pts(),
+            "database_metadata": database_service.get_database_metadata(),
+            "external_services_map": external_services_map,
+        }
         return render(request, "base/server_status.html", context)
+
+
+class HueyTaskView(ManagerRequiredView):
+    """Class for managing huey Tasks."""
+
+    def delete(self, request: HttpRequest, *, task_id: str) -> HttpResponse:
+        """Revoke a huey task by id."""
+        huey.revoke_by_id(task_id)
+        log.debug(f"Revoked task: ({task_id})")
+        return HttpResponse("Revoked")
+
+
+class HueyPendingTaskBulkView(ManagerRequiredView):
+    """Class for managing pending huey tasks in bulk."""
+
+    def delete(self, request: HttpRequest, *, task_name: str) -> HttpResponse:
+        """Revoke all pending huey tasks with a given task name."""
+        count = 0
+        # django db objects
+        # TODO: this is really slow, not sure how to fix.
+        # Possibly some handlers on the signal could improve it.
+        for t_obj in huey.pending():
+            if t_obj.name != task_name:
+                continue
+            log.debug(f" attempting to revoke pending task: {t_obj.name} ({t_obj.id})")
+            huey.revoke_by_id(t_obj.id)
+            count += 1
+
+        return HttpResponse(f"Revoked {count} tasks")
 
 
 class ResetView(ManagerRequiredView):
@@ -162,7 +165,6 @@ class ResetView(ManagerRequiredView):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Handles the GET request for the reset confirmation view."""
-        context = self.build_context()
         try:
             reset_phrase = SpecificationService.get_shortname()
             have_spec = True
@@ -170,13 +172,11 @@ class ResetView(ManagerRequiredView):
             reset_phrase = "yes"
             have_spec = False
         have_bundles_staged = ScanService().staging_bundles_exist()
-        context.update(
-            {
-                "have_spec": have_spec,
-                "bundles_staged": have_bundles_staged,
-                "reset_phrase": reset_phrase,
-            }
-        )
+        context = {
+            "have_spec": have_spec,
+            "bundles_staged": have_bundles_staged,
+            "reset_phrase": reset_phrase,
+        }
         return render(request, "base/reset.html", context=context)
 
     def post(self, request: HttpRequest) -> HttpResponse:
@@ -210,7 +210,7 @@ class ResetView(ManagerRequiredView):
 
 
 class JavascriptLicensingView(View):
-    """Render a "Web Labels" page describing the JavaScript licences.
+    """Render a "Web Labels" page describing the JavaScript licences, to anyone.
 
     LibreJS (and other free-JavaScript tools) look for a
     ``<link rel="jslicense" href="...">`` element in the page and fetch
