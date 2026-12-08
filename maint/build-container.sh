@@ -40,23 +40,21 @@ ORG_OPENCONTAINERS_IMAGE_URL="https://hub.docker.com/r/plomgrading/server"
 # TODO: somewhere to exclusively document the container or env vars?
 ORG_OPENCONTAINERS_IMAGE_DOCUMENTATION=""
 
-ORG_OPENCONTAINERS_IMAGE_SOURCE="https://gitlab.com/plom/plom/"
+ORG_OPENCONTAINERS_IMAGE_SOURCE=$(awk -F'"' '/^Repository[[:space:]]*=/{print $2; exit}' pyproject.toml)
 
 ORG_OPENCONTAINERS_IMAGE_REVISION="$(git rev-parse HEAD)"
 
 # vendor and authors are the same, so leave this blank
 ORG_OPENCONTAINERS_IMAGE_VENDOR=""
 
-# TODO: probably some way to get this from the LICENSE.md, or pyproject.toml
-ORG_OPENCONTAINERS_IMAGE_LICENSES="AGPL-3.0-or-later"
+ORG_OPENCONTAINERS_IMAGE_LICENSES=$(awk -F'"' '/^license[[:space:]]*=/{print $2; exit}' pyproject.toml)
 
 # not relevant
 # ORG_OPENCONTAINERS_IMAGE_REF_NAME=""
 
-# TODO: scrape from pyproject.toml?
-ORG_OPENCONTAINERS_IMAGE_TITLE="Plom"
+ORG_OPENCONTAINERS_IMAGE_TITLE=$(awk -F"'" '/^name[[:space:]]*=/{print $2; exit}' pyproject.toml)
 
-ORG_OPENCONTAINERS_IMAGE_DESCRIPTION="Plom is Paperless Open Marking"
+ORG_OPENCONTAINERS_IMAGE_DESCRIPTION=$(awk -F"'" '/^description[[:space:]]*=/{print $2; exit}' pyproject.toml)
 
 ORG_OPENCONTAINERS_IMAGE_BASE_NAME="$(awk -F'"' '/^ARG[[:space:]]BASE_IMAGE*=/{print $2; exit}' Containerfile)"
 
@@ -69,6 +67,7 @@ ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST=$(docker buildx imagetools inspect $ORG_OPE
 BASE_IMAGE="${ORG_OPENCONTAINERS_IMAGE_BASE_NAME}@${ORG_OPENCONTAINERS_IMAGE_BASE_DIGEST}"
 echo "Using base image ${BASE_IMAGE}"
 
+# TODO: probably a better way to do this, but it needs to run in bare shell, not bash
 docker build --build-arg BASE_IMAGE=${BASE_IMAGE} \
        --annotation "manifest,manifest-descriptor:org.opencontainers.image.version=$ORG_OPENCONTAINERS_IMAGE_VERSION" \
        --annotation "manifest,manifest-descriptor:org.opencontainers.image.created=$ORG_OPENCONTAINERS_IMAGE_CREATED" \
