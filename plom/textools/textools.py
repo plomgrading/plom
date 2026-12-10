@@ -109,29 +109,33 @@ def texFragmentToPNG(
             "openout_any": "p",
         }
 
-        returncode, output = _run_tex(
-            [
-                # don't call latexmk - spawns child+grandchild processes
-                "pdflatex",
-                "-interaction=nonstopmode",
-                "-no-shell-escape",
-                "-output-format=dvi",
-                "frag.tex",
-            ],
-            cwd=tmpdir,
-            env=env,
-            timeout=timeout,
-        )
-        if returncode != 0:
-            log.warning(
-                "latexmk failed (rc=%s) on fragment:\n%s\n%s",
-                returncode,
-                tex,
-                output,
+        # we do 4 passes with plain latex
+        # do not use latexmk - spawns child processes and user submitted
+        # code could be dangerous.
+        for i in [1, 2, 3, 4]:
+            returncode, output = _run_tex(
+                [
+                    # don't call latexmk - spawns child+grandchild processes
+                    "latex",
+                    "-interaction=nonstopmode",
+                    "-no-shell-escape",
+                    "-output-format=dvi",
+                    "frag.tex",
+                ],
+                cwd=tmpdir,
+                env=env,
+                timeout=timeout,
             )
-            if returncode is None:
-                return (False, "LaTeX compilation timed out")
-            return (False, "LaTeX compilation failed")
+            if returncode != 0:
+                log.warning(
+                    "latexmk failed (rc=%s) on fragment:\n%s\n%s",
+                    returncode,
+                    tex,
+                    output,
+                )
+                if returncode is None:
+                    return (False, "LaTeX compilation timed out")
+                return (False, "LaTeX compilation failed")
 
         returncode, output = _run_tex(
             [
