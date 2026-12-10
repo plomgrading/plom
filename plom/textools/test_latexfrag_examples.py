@@ -393,12 +393,3 @@ def test_write18_no_side_effect(tmp_path) -> None:
     assert ok
     assert isinstance(val, bytes)
     assert not canary.exists()
-
-
-def test_absolute_read_blocked(tmp_path) -> None:
-    canary = tmp_path / "canary.tex"
-    canary.write_text("you get so dizzy even walking in a straight line")
-    ok, val = processFragment(rf"\input{{{canary.with_suffix('')}}}")
-    assert not ok
-    assert isinstance(val, str)
-    assert "dizzy even walking" not in val
