@@ -38,7 +38,6 @@ services:
 # $CI_REGISTRY_IMAGE is:
 # registry.gitlab.com/plom/plom
 variables:
-  DOCKER_DRIVER: overlay2
   IM: $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG
   IM_LATEST: $CI_REGISTRY_IMAGE:latest
   PLOM_NO_SSL_VERIFY: 1
@@ -58,11 +57,14 @@ stages:
 
 container-image:
   stage: build
+  variables:
+    # Aidan thinks gitlab runners specify overlay2 rather than defaulting to containerd
+    DOCKER_DRIVER: ""
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-    - VERSION=$(awk -F'"' '/^__version__[[:space:]]*=/{print $2; exit}' plom_server/__init__.py)
-    - docker build --label "org.opencontainers.image.version=${VERSION}" --tag $IM . -f Containerfile
-    - docker push $IM
+    - ./maint/build-container.sh $IM --push
+    - echo "check the container details"
+    - docker buildx imagetools inspect $IM
 
 
 codespell:
@@ -169,9 +171,7 @@ gitlab-container-registry-tag-latest:
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
-    - docker pull $IM
-    - docker tag $IM $IM_LATEST
-    - docker push $IM_LATEST
+    - docker buildx imagetools create $IM --tag $IM_LATEST
   only:
     - main
     - tags
@@ -184,19 +184,19 @@ push-to-docker-io:
    - if: $CI_COMMIT_TAG
   before_script:
     - docker login -u $DOCKER_IO_REGISTRY_USER -p $DOCKER_IO_REGISTRY_TOKEN docker.io
+  variables:
+    TARGET_IMAGE_PATH: "plomgrading/server"
   script:
     - echo $CI_COMMIT_TAG
-    - docker pull $IM
     # strip the leading v in vx.y.z
     - export VER=${CI_COMMIT_TAG:1}
     # strip the .z in x.y.z
     - export VER_MINOR=`echo $VER | sed -e "s/^\(\d*\.\d*\).\d*/\1/"`
-    - docker tag $IM plomgrading/server:$VER
-    - docker tag plomgrading/server:$VER plomgrading/server:$VER_MINOR
-    - docker tag plomgrading/server:$VER plomgrading/server:latest
-    - docker push plomgrading/server:$VER
-    - docker push plomgrading/server:$VER_MINOR
-    - docker push plomgrading/server:latest
+    - |
+      docker buildx imagetools create $IM \
+             --tag $TARGET_IMAGE_PATH:$VER \
+             --tag $TARGET_IMAGE_PATH:$VER_MINOR \
+             --tag $TARGET_IMAGE_PATH:latest
 
 
 # to ensure the pypi job works, make sure we can package
