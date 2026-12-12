@@ -18,7 +18,6 @@ from rest_framework.request import Request
 from rest_framework import status
 
 from plom_server import Plom_API_Version
-from plom_server import __version__
 from plom_server.Base.services import Settings
 from plom_server.Mark.services import MarkingTaskService
 from plom_server.Identify.services import IdentifyTaskService
@@ -27,8 +26,8 @@ from ..services import TokenService
 from .utils import _error_response
 
 
-def _version_string() -> str:
-    return f"Plom server version {__version__} with API {Plom_API_Version}"
+def _API_version_string() -> str:
+    return f"Plom server with API {Plom_API_Version}"
 
 
 def _client_reject_list() -> list[dict[str, Any]]:
@@ -121,7 +120,7 @@ class ServerVersion(APIView):
     permission_classes = [AllowAnyReadOnly]
 
     def get(self, request: Request) -> HttpResponse:
-        return HttpResponse(_version_string(), content_type="text/plain")
+        return HttpResponse(_API_version_string(), content_type="text/plain")
 
 
 class ServerInfo(APIView):
@@ -136,9 +135,9 @@ class ServerInfo(APIView):
     def get(self, request: Request) -> Response:
         info: dict[str, Any] = {
             "product_string": "Plom Server",
-            "version": __version__,
+            "version": "[redacted]",  # Deprecated but 2026-era clients query
             "API_version": str(Plom_API_Version),  # TODO: does client expect str?
-            "version_string": _version_string(),
+            "version_string": _API_version_string(),
             "client-reject-list": _client_reject_list(),
         }
         return Response(info)
