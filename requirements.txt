@@ -37,7 +37,7 @@ model-bakery==1.25.1
 # mysqlclient==2.3.2  # uncomment this if using mysql/mariadb
 numpy==2.4.6
 opencv-python-headless==4.13.0.92
-packaging==26.3
+packaging==26.4
 pandas==2.3.3
 Pillow==13.0.0
 # We often need git main branch during dev, but ensure its back to a pin before release
@@ -46,7 +46,7 @@ plom-common==0.23.0
 psycopg[binary]==3.3.10
 pydyf==0.13.0
 pymupdf==1.28.2
-pyyaml==6.0.3
+pyyaml==6.0.4
 random-username==1.0.2
 requests==2.34.2
 scikit-image==0.26.0
@@ -56,7 +56,7 @@ seaborn==0.13.2
 segno==1.6.6
 stdiomask==0.0.6
 tabulate==0.10.0
-tomlkit==0.15.2
+tomlkit==0.15.3
 tqdm==4.70.1
 urllib3==2.8.0
 weasyprint==70.0
