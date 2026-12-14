@@ -110,12 +110,10 @@ def texFragmentToPNG(
         }
 
         # we do 4 passes with plain latex
-        # do not use latexmk - spawns child processes and user submitted
-        # code could be dangerous.
+        # we used to use `latexmk` but it spawns child processes: keep it simple
         for i in [1, 2, 3, 4]:
             returncode, output = _run_tex(
                 [
-                    # don't call latexmk - spawns child+grandchild processes
                     "latex",
                     "-interaction=nonstopmode",
                     "-no-shell-escape",
@@ -128,7 +126,7 @@ def texFragmentToPNG(
             )
             if returncode != 0:
                 log.warning(
-                    "latexmk failed (rc=%s) on fragment:\n%s\n%s",
+                    "latex failed (rc=%s) on fragment:\n%s\n%s",
                     returncode,
                     tex,
                     output,

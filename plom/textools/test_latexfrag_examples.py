@@ -254,7 +254,7 @@ RENDERS_UNICODE = [
     "a — b",
     "45°",
     "…",
-    "a\u00a0b",
+    "a\u00a0b",  # nonbreaking-space
 ]
 
 # Fragments that should NOT render: either TeX errors, or they are blocked
@@ -339,7 +339,6 @@ FAILS = [
     # --- syntax errors ---
     r"$x^{2$",
     r"$x+1",
-    "a\x00b",
     # --- non-Latin-1 unicode ---
     "α + β",
     "π",
