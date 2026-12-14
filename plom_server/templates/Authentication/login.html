@@ -57,7 +57,9 @@
                                            type="checkbox">
                                     <label class="form-label" for="remember">Remember me</label>
                                 </div>
-                                {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
+                                {% if request.GET.next %}
+                                    <input type="hidden" name="next" value="{{ request.GET.next }}">
+                                {% endif %}
                                 <button class="btn btn-lg btn-plom-purple text-centre" type="submit">
                                     <span class="m-5"><span class="bi-box-arrow-in-right"></span>
                                     Login</span>

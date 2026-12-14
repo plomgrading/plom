@@ -58,7 +58,9 @@
                    href="{% url 'scan_list_incomplete' %}">
                     <p class="fs-4">
                         View incomplete pushed papers ({{ incomplete_papers }} available)
-                        {% if incomplete_papers %}<i class="bi bi-exclamation-diamond-fill text-warning"></i>{% endif %}
+                        {% if incomplete_papers %}
+                            <i class="bi bi-exclamation-diamond-fill text-warning"></i>
+                        {% endif %}
                     </p>
                     {% if incomplete_papers %}
                         <p>{% if user_is_manager %}&mdash; A manager can repair incomplete papers.{% endif %}</p>
