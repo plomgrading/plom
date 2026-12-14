@@ -257,7 +257,7 @@ if not backend:
     backend = "postgres"
 DATABASES = {"default": _database_options[backend]}
 
-# get rid of spammy hints recommended OneToOneFields
+# 2026-12: On Django 6.1: get rid of spammy hints recommended OneToOneFields
 SILENCED_SYSTEM_CHECKS = ["fields.W342"]
 
 
