@@ -32,6 +32,12 @@ loggers:
     handlers:
     - console
     level: DEBUG
+  # show log messages in plom and plom-common modules
+  # notably includes latex compilation stuff.
+  plom:
+    handlers:
+    - console
+    level: DEBUG
   # show log messages for the "launcher" scripts
   launcher:
     handlers:

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2020-2026 Colin B. Macdonald
+# Copyright (C) 2026 Aidan Murphy
 
 import tempfile
 from importlib import resources
@@ -31,6 +32,18 @@ def test_frag_broken_tex() -> None:
     assert not r
     assert not isinstance(err, bytes)
     # TODO: still influx, probably a string or a dict but anyway not image
+
+
+def test_frag_cannot_read_arbitrary_file(tmp_path: Path) -> None:
+    r"""A fragment must not be able to \input an arbitrary file."""
+    canary = tmp_path / "canary.tex"
+    canary.write_text("you get so dizzy even walking in a straight line")
+    assert canary.is_file()
+
+    r, err = processFragment(rf"\input{{{canary.with_suffix('')}}}")
+    assert not r
+    assert not isinstance(err, bytes)
+    assert "dizzy even walking" not in err
 
 
 def test_frag_image_size() -> None:
