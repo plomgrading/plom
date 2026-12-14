@@ -11,7 +11,7 @@ from plom.textools import texFragmentToPNG
 from .utils import _error_response
 
 # Generous for a marking comment; also caps request body / TeX work.
-_MAX_FRAGMENT_LENGTH = 20_000
+_MAX_FRAGMENT_CHARS = 20_000
 
 
 class MlatexFragment(APIView):
@@ -24,9 +24,9 @@ class MlatexFragment(APIView):
                 'post: json must contain a "fragment" string',
                 status.HTTP_400_BAD_REQUEST,
             )
-        if len(fragment) > _MAX_FRAGMENT_LENGTH:
+        if len(fragment) > _MAX_FRAGMENT_CHARS:
             return _error_response(
-                f"fragment too long (max {_MAX_FRAGMENT_LENGTH} characters)",
+                f"fragment too long (max {_MAX_FRAGMENT_CHARS} characters)",
                 status.HTTP_400_BAD_REQUEST,
             )
 
