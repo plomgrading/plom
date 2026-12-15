@@ -21,7 +21,9 @@
         <a class="btn btn-warning" href="{% url 'remove_huey_debug' %}">Remove all jobs (For DEBUG)</a>
     </div>
     <div class="card my-2">
-        <div class="card-body">{% include "QuestionClustering/fragments/clustering_jobs_table.html" with tasks=tasks %}</div>
+        <div class="card-body">
+            {% include "QuestionClustering/fragments/clustering_jobs_table.html" with tasks=tasks %}
+        </div>
     </div>
     {% include "QuestionClustering/fragments/error_detail_modal.html" %}
 {% endblock main_content %}

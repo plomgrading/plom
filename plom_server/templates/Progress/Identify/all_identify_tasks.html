@@ -59,7 +59,9 @@
                             {% if data.status == "Complete" %}
                                 <td>
                                     {{ data.student_id }}
-                                    {% if not data.student_id %}<i class="bi bi-exclamation-diamond-fill text-warning"></i>{% endif %}
+                                    {% if not data.student_id %}
+                                        <i class="bi bi-exclamation-diamond-fill text-warning"></i>
+                                    {% endif %}
                                 </td>
                                 <td>{{ data.student_name }}</td>
                                 <td>

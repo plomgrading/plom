@@ -19,7 +19,7 @@ module.exports = [
   {
     files: ['**/*.js', '**/*.cjs', '**/*.jsx', '**/*.ts', '**/*.tsx'],
 
-    plugins: { '@stylistic': stylistic, 'jsdoc': jsdoc },
+    plugins: { '@stylistic': stylistic },
     // Source - https://stackoverflow.com/questions/59644872/how-to-specify-my-environment-in-eslint
     // Posted by papillon
     // Retrieved 2025-11-19, License - CC BY-SA 4.0
