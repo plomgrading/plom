@@ -71,4 +71,4 @@ zxing-cpp==3.1.1
 # plom_ml
 huggingface-hub==1.26.1
 onnxruntime==1.28.0
-transformers==5.14.1
+transformers==5.25.0
